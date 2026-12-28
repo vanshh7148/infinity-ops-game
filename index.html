@@ -1012,6 +1012,7 @@
       </div>
     </div>
     <div class="currencyRow" aria-label="Currency">
+      <button class="gearBtn" id="btnSoundHome" aria-label="Sound aur music on ya off" title="Sound / music">♪</button>
       <div class="currency"><b>1 250</b><span class="gem" aria-hidden="true">◆</span><button class="plusBtn" data-home-info="crystals" aria-label="Crystals ki jaankari">+</button></div>
       <div class="currency"><b>2 480</b><span class="gem coin" aria-hidden="true">●</span><button class="plusBtn" data-home-info="coins" aria-label="Coins ki jaankari">+</button></div>
     </div>
@@ -1129,6 +1130,7 @@
   <button class="bigBtn" id="btnResume">▶&nbsp; WAPAS KHEL</button>
   <button class="ghostBtn" id="btnCustomizePause">⚙&nbsp; CONTROL CENTRE</button>
   <button class="ghostBtn" id="btnModeMapPause">🗺&nbsp; MODE / MAP BADLO</button>
+  <button class="ghostBtn" id="btnSoundPause">♪&nbsp; SOUND: ON</button>
   <button class="ghostBtn" id="btnRestart1">SHURU SE KHEL</button>
   <button class="ghostBtn" id="btnMenu1">MAIN MENU</button>
 </div>
@@ -1261,64 +1263,643 @@ function selectedMode(){ return MODES[selMode]; }
 function selectedMap(){ return MAPS[selMap]; }
 
 
-/* ================= AUDIO (synthesized) ================= */
-var AC=null, masterGain=null, jetGain=null, soundOn=true;
+/* ================= AUDIO — premium synthesized sound + music =================
+   Asli recording nahi hai, par har awaaz kai paraton se banti hai:
+   crack + body + sub-bass + mechanical click + reverb (goonj), aur
+   master par compressor hai taaki tez awaazein phatein nahi.
+   Music do alag hain — home par halki dreamy sci-fi dhun, match mein
+   dusri, gehri aur dheemi taaki bandook ki awaaz saaf sune. */
+var AC=null, masterGain=null, sfxBus=null, musicBus=null, duckGain=null;
+var reverbSend=null, delaySend=null, jetGain=null, jetFilter=null;
+var noiseBuf=null, soundOn=true;
+var musicMode='none', musicTimer=null, musicStep=0, musicNextT=0;
+var musicHoldUntil=0, lastSfxAt={}, musicVoices=[];
+function audioNow(){ return AC?AC.currentTime:0; }
+function sfxThrottle(key,ms){
+  var t=performance.now();
+  if(lastSfxAt[key]&&t-lastSfxAt[key]<ms) return true;
+  lastSfxAt[key]=t; return false;
+}
+/* kisi jagah ki awaaz kitni tez aur kis kaan mein aaye */
+function audioDistPan(pos){
+  if(typeof player==='undefined'||!player||!pos)
+    return {dist:0,pan:0,vol:1};
+  var dx=pos.x-player.pos.x, dz=pos.z-player.pos.z;
+  var dist=Math.hypot(dx,dz);
+  var rx=Math.cos(player.yaw), rz=-Math.sin(player.yaw);
+  var pan=dist>0.5?clamp((dx*rx+dz*rz)/dist,-0.85,0.85):0;
+  return {dist:dist,pan:pan,vol:clamp(13/(13+dist),0,1)};
+}
 function initAudio(){
-  if(AC){ if(AC.state==='suspended') AC.resume(); return; }
+  if(AC){
+    if(AC.state==='suspended'){
+      AC.resume();
+      if(musicMode!=='none') musicNextT=AC.currentTime+0.1;
+    }
+    return;
+  }
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
-    masterGain=AC.createGain(); masterGain.gain.value=0.55; masterGain.connect(AC.destination);
-    var len=AC.sampleRate*1.2, buf=AC.createBuffer(1,len,AC.sampleRate), d=buf.getChannelData(0);
-    for(var i=0;i<len;i++) d[i]=Math.random()*2-1;
-    var src=AC.createBufferSource(); src.buffer=buf; src.loop=true;
-    var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900;
+    var comp=AC.createDynamicsCompressor();
+    comp.threshold.value=-17; comp.knee.value=18; comp.ratio.value=7;
+    comp.attack.value=0.003; comp.release.value=0.19;
+    masterGain=AC.createGain();
+    masterGain.gain.value=soundOn?0.92:0;
+    masterGain.connect(comp); comp.connect(AC.destination);
+    sfxBus=AC.createGain(); sfxBus.gain.value=1; sfxBus.connect(masterGain);
+    duckGain=AC.createGain(); duckGain.gain.value=1; duckGain.connect(masterGain);
+    musicBus=AC.createGain(); musicBus.gain.value=0; musicBus.connect(duckGain);
+    /* goonj: chhoti si bani hui impulse response */
+    var irLen=Math.floor(AC.sampleRate*1.9);
+    var ir=AC.createBuffer(2,irLen,AC.sampleRate);
+    for(var ch=0;ch<2;ch++){
+      var d=ir.getChannelData(ch);
+      for(var i=0;i<irLen;i++)
+        d[i]=(Math.random()*2-1)*Math.pow(1-i/irLen,2.6);
+    }
+    var verb=AC.createConvolver(); verb.buffer=ir;
+    var verbOut=AC.createGain(); verbOut.gain.value=0.5;
+    reverbSend=AC.createGain(); reverbSend.gain.value=1;
+    reverbSend.connect(verb); verb.connect(verbOut); verbOut.connect(sfxBus);
+    /* halki echo, sirf music ke pluck notes ke liye */
+    var delay=AC.createDelay(1); delay.delayTime.value=0.34;
+    var fb=AC.createGain(); fb.gain.value=0.3;
+    var fbF=AC.createBiquadFilter(); fbF.type='lowpass'; fbF.frequency.value=2300;
+    delaySend=AC.createGain(); delaySend.gain.value=1;
+    delaySend.connect(delay); delay.connect(fbF); fbF.connect(fb);
+    fb.connect(delay); delay.connect(musicBus);
+    /* safed shor ka ek hi buffer, sab jagah wahi chalta hai */
+    var nLen=AC.sampleRate*2;
+    noiseBuf=AC.createBuffer(1,nLen,AC.sampleRate);
+    var nd=noiseBuf.getChannelData(0), last=0;
+    for(var n=0;n<nLen;n++){
+      var w=Math.random()*2-1;
+      last=(last+0.32*w)/1.32;          /* halka pink jhukaav — kaan ko naram */
+      nd[n]=w*0.72+last*0.85;
+    }
+    /* jetpack ki lagatar hiss */
+    var src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+    jetFilter=AC.createBiquadFilter(); jetFilter.type='bandpass';
+    jetFilter.frequency.value=950; jetFilter.Q.value=0.65;
+    var jetLP=AC.createBiquadFilter(); jetLP.type='lowpass';
+    jetLP.frequency.value=2800;
     jetGain=AC.createGain(); jetGain.gain.value=0;
-    src.connect(f); f.connect(jetGain); jetGain.connect(masterGain); src.start();
+    src.connect(jetFilter); jetFilter.connect(jetLP);
+    jetLP.connect(jetGain); jetGain.connect(sfxBus); src.start();
+    syncMusic();
   }catch(e){ AC=null; }
+}
+/* pehli ungli / pehla key dabte hi awaaz jaag jaye (browser ka niyam) */
+window.addEventListener('pointerdown',function(e){
+  if(e.target&&e.target.closest&&
+     e.target.closest('#btnSound,#btnSoundHome,#btnSoundPause')) return;
+  initAudio();
+},true);
+window.addEventListener('keydown',function(){ initAudio(); },true);
+document.addEventListener('visibilitychange',function(){
+  if(!AC) return;
+  if(document.hidden) AC.suspend();
+  else{ AC.resume(); if(musicMode!=='none') musicNextT=AC.currentTime+0.1; }
+});
+function setSoundOn(on){
+  soundOn=!!on;
+  var b1=$('btnSound'), b2=$('btnSoundHome'), b3=$('btnSoundPause');
+  if(b1) b1.textContent=soundOn?'♪':'✕';
+  if(b2) b2.textContent=soundOn?'♪':'✕';
+  if(b3) b3.innerHTML=soundOn?'♪&nbsp; SOUND: ON':'✕&nbsp; SOUND: OFF';
+  if(AC&&masterGain)
+    masterGain.gain.setTargetAtTime(soundOn?0.92:0,AC.currentTime,0.05);
+  if(!soundOn) setJetSound(false);
+  else{ syncMusic(); setTimeout(function(){ sfx.select(); },70); }
+}
+function duckMusic(amount,dur){
+  if(!AC||!duckGain) return;
+  var t=AC.currentTime;
+  duckGain.gain.cancelScheduledValues(t);
+  duckGain.gain.setTargetAtTime(amount,t,0.03);
+  duckGain.gain.setTargetAtTime(1,t+(dur||0.7),0.3);
+}
+/* ---- chhote madadgaar: har awaaz inhi se banti hai ---- */
+function aOut(pan,rev,muffle){
+  var input=AC.createGain();
+  var head=input;
+  if(muffle&&muffle<1){
+    var lp=AC.createBiquadFilter(); lp.type='lowpass';
+    lp.frequency.value=650+muffle*5200; head.connect(lp); head=lp;
+  }
+  var out=head;
+  if(AC.createStereoPanner){
+    var p=AC.createStereoPanner(); p.pan.value=clamp(pan||0,-0.9,0.9);
+    head.connect(p); out=p;
+  }
+  out.connect(sfxBus);
+  if(rev>0){
+    var send=AC.createGain(); send.gain.value=rev;
+    out.connect(send); send.connect(reverbSend);
+  }
+  return input;
+}
+function envGain(t,dur,vol,attack){
+  var g=AC.createGain();
+  var a=Math.min(attack==null?0.004:attack,dur*0.45);
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+a);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  return g;
+}
+function oscAt(type,f0,f1,t,dur,vol,o){
+  if(!AC||!soundOn||vol<=0) return;
+  o=o||{};
+  var osc=AC.createOscillator(); osc.type=type;
+  osc.frequency.setValueAtTime(Math.max(18,f0),t);
+  if(f1&&f1!==f0)
+    osc.frequency.exponentialRampToValueAtTime(Math.max(18,f1),t+dur);
+  if(o.detune) osc.detune.value=o.detune;
+  var head=osc;
+  if(o.filter){
+    var f=AC.createBiquadFilter(); f.type=o.filter;
+    f.frequency.setValueAtTime(o.ff||1200,t);
+    if(o.ff1) f.frequency.exponentialRampToValueAtTime(o.ff1,t+dur);
+    f.Q.value=o.q||0.8;
+    head.connect(f); head=f;
+  }
+  var g=envGain(t,dur,vol,o.attack);
+  head.connect(g); g.connect(o.dest||aOut(o.pan,o.rev,o.muffle));
+  osc.start(t); osc.stop(t+dur+0.05);
+}
+function noiseAt(t,dur,vol,o){
+  if(!AC||!soundOn||vol<=0) return;
+  o=o||{};
+  var src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+  src.playbackRate.value=o.rate||rand(0.92,1.08);
+  var head=src;
+  if(o.filter!=='none'){
+    var f=AC.createBiquadFilter(); f.type=o.filter||'lowpass';
+    f.frequency.setValueAtTime(o.ff||1600,t);
+    if(o.ff1) f.frequency.exponentialRampToValueAtTime(Math.max(40,o.ff1),t+dur);
+    f.Q.value=o.q||0.7;
+    head.connect(f); head=f;
+  }
+  var g=envGain(t,dur,vol,o.attack);
+  head.connect(g); g.connect(o.dest||aOut(o.pan,o.rev,o.muffle));
+  src.start(t,rand(0,1.4)); src.stop(t+dur+0.05);
+}
+function clickAt(t,vol,freq,o){
+  o=o||{};
+  noiseAt(t,0.045,vol,{filter:'bandpass',ff:freq||2200,q:5,
+    pan:o.pan,rev:o.rev||0.12,muffle:o.muffle});
+  oscAt('triangle',(freq||2200)*0.62,(freq||2200)*0.4,t,0.05,vol*0.4,
+    {pan:o.pan,rev:o.rev||0.12,muffle:o.muffle});
 }
 function tone(freq0,freq1,dur,type,vol,delay){
   if(!AC||!soundOn) return;
-  var t=AC.currentTime+(delay||0);
-  var o=AC.createOscillator(), g=AC.createGain();
-  o.type=type||'square'; o.frequency.setValueAtTime(freq0,t);
-  o.frequency.exponentialRampToValueAtTime(Math.max(20,freq1),t+dur);
-  g.gain.setValueAtTime(vol||0.15,t);
-  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  o.connect(g); g.connect(masterGain); o.start(t); o.stop(t+dur+0.02);
+  oscAt(type||'sine',freq0,freq1,audioNow()+(delay||0),dur,vol||0.12,{rev:0.15});
 }
 function noiseBurst(dur,freq,vol,delay){
   if(!AC||!soundOn) return;
-  var t=AC.currentTime+(delay||0);
-  var len=Math.max(1,Math.floor(AC.sampleRate*dur));
-  var buf=AC.createBuffer(1,len,AC.sampleRate), d=buf.getChannelData(0);
-  for(var i=0;i<len;i++) d[i]=(Math.random()*2-1)*(1-i/len);
-  var src=AC.createBufferSource(); src.buffer=buf;
-  var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
-  var g=AC.createGain(); g.gain.setValueAtTime(vol,t);
-  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
-  src.connect(f); f.connect(g); g.connect(masterGain); src.start(t);
+  noiseAt(audioNow()+(delay||0),dur,vol,{filter:'lowpass',ff:freq,rev:0.2});
+}
+/* ---- bandook ki awaaz: har gun ki apni pehchan ---- */
+function gunSound(id,vol,pan,muffle){
+  if(!AC||!soundOn||vol<=0.004) return;
+  var t=audioNow(), v=rand(0.96,1.045);
+  var o={pan:pan,muffle:muffle};
+  if(id==='pulse'){
+    noiseAt(t,0.07,0.40*vol,{filter:'bandpass',ff:3900*v,ff1:1100,q:0.8,pan:pan,muffle:muffle,rev:0.3});
+    noiseAt(t,0.10,0.26*vol,{filter:'lowpass',ff:2300*v,ff1:500,pan:pan,muffle:muffle,rev:0.25});
+    oscAt('sawtooth',1950*v,340,t,0.085,0.13*vol,{filter:'bandpass',ff:2100,q:1.4,pan:pan,muffle:muffle,rev:0.3});
+    oscAt('sine',125*v,54,t,0.11,0.30*vol,{pan:pan,muffle:muffle});
+    clickAt(t+0.045,0.07*vol,2900,o);
+  }else if(id==='cannon'){
+    noiseAt(t,0.15,0.55*vol,{filter:'bandpass',ff:2600*v,ff1:600,q:0.7,pan:pan,muffle:muffle,rev:0.55});
+    noiseAt(t,0.52,0.78*vol,{filter:'lowpass',ff:950*v,ff1:115,pan:pan,muffle:muffle,rev:0.7});
+    oscAt('sine',108*v,28,t,0.62,0.88*vol,{pan:pan,muffle:muffle,rev:0.35});
+    oscAt('sawtooth',740*v,72,t,0.3,0.17*vol,{filter:'lowpass',ff:1500,ff1:300,pan:pan,muffle:muffle,rev:0.5});
+    noiseAt(t+0.06,0.45,0.24*vol,{filter:'lowpass',ff:520,ff1:140,pan:pan,muffle:muffle,rev:0.65});
+    clickAt(t+0.16,0.10*vol,1300,o);
+    if(vol>0.55) duckMusic(0.55,0.5);
+  }else if(id==='rail'){
+    noiseAt(t,0.11,0.52*vol,{filter:'bandpass',ff:3400*v,ff1:800,q:0.8,pan:pan,muffle:muffle,rev:0.6});
+    oscAt('sawtooth',1180*v,82,t,0.52,0.23*vol,{filter:'bandpass',ff:2700,ff1:480,q:1.6,pan:pan,muffle:muffle,rev:0.85});
+    oscAt('sine',132*v,34,t,0.48,0.62*vol,{pan:pan,muffle:muffle,rev:0.4});
+    oscAt('sine',2450*v,1750,t,0.38,0.05*vol,{pan:pan,muffle:muffle,rev:0.7});
+    noiseAt(t+0.03,0.4,0.3*vol,{filter:'lowpass',ff:1100*v,ff1:220,pan:pan,muffle:muffle,rev:0.7});
+    if(vol>0.55) duckMusic(0.6,0.55);
+  }else{ /* gauss rifle */
+    noiseAt(t,0.095,0.50*vol,{filter:'bandpass',ff:3300*v,ff1:750,q:0.8,pan:pan,muffle:muffle,rev:0.45});
+    noiseAt(t,0.21,0.44*vol,{filter:'lowpass',ff:1700*v,ff1:260,pan:pan,muffle:muffle,rev:0.5});
+    oscAt('sawtooth',1520*v,165,t,0.15,0.16*vol,{filter:'bandpass',ff:1850,q:1.5,pan:pan,muffle:muffle,rev:0.45});
+    oscAt('sine',148*v,43,t,0.25,0.52*vol,{pan:pan,muffle:muffle,rev:0.3});
+    clickAt(t+0.075,0.08*vol,2500,o);
+  }
+}
+function hornNote(freq,t,dur,vol,pan){
+  [-6,5].forEach(function(det){
+    oscAt('sawtooth',freq,freq,t,dur,vol,
+      {filter:'lowpass',ff:1350,q:0.6,attack:0.07,detune:det,pan:pan||0,rev:0.55});
+  });
+  oscAt('triangle',freq/2,freq/2,t,dur,vol*0.8,{attack:0.05,pan:pan||0,rev:0.4});
 }
 var sfx={
-  ui:function(){ tone(700,980,0.08,'sine',0.12); },
-  shoot:function(gd){ var f=gd&&gd.sound?gd.sound:1450; tone(f,Math.max(90,f*0.14),gd&&gd.id==='cannon'?0.24:0.13,'sawtooth',gd&&gd.id==='cannon'?0.19:0.13); noiseBurst(gd&&gd.id==='cannon'?0.22:0.08,3800,0.10); },
-  eshoot:function(){ tone(620,140,0.18,'sawtooth',0.05); },
-  hit:function(){ tone(1900,1500,0.05,'square',0.07); },
-  kill:function(){ tone(880,1320,0.12,'square',0.10); tone(1320,1760,0.14,'square',0.09,0.07); noiseBurst(0.35,700,0.20); },
-  hurt:function(){ tone(220,90,0.18,'sawtooth',0.16); noiseBurst(0.12,900,0.12); },
-  boom:function(){ noiseBurst(0.6,420,0.34); tone(120,34,0.55,'sine',0.30); },
-  throwG:function(){ noiseBurst(0.22,1600,0.13); tone(420,900,0.16,'sine',0.05); },
-  grenadeBoom:function(){ noiseBurst(0.16,2800,0.20); noiseBurst(0.95,300,0.52,0.02); tone(96,27,0.85,'sine',0.42,0.02); noiseBurst(0.5,900,0.16,0.06); },
-  pickup:function(){ tone(660,660,0.09,'sine',0.13); tone(990,990,0.10,'sine',0.13,0.08); tone(1320,1320,0.14,'sine',0.12,0.16); },
-  reload:function(){ tone(320,180,0.07,'square',0.09); tone(520,760,0.07,'square',0.09,0.35); tone(760,520,0.07,'square',0.10,0.8); },
-  empty:function(){ tone(900,700,0.05,'square',0.07); },
-  jump:function(){ noiseBurst(0.28,1400,0.16); tone(180,520,0.22,'sine',0.08); },
-  wave:function(){ tone(196,196,0.32,'sawtooth',0.13); tone(294,294,0.32,'sawtooth',0.13,0.16); tone(392,392,0.45,'sawtooth',0.14,0.32); },
-  over:function(){ tone(392,392,0.4,'sawtooth',0.13); tone(311,311,0.4,'sawtooth',0.13,0.35); tone(233,155,0.8,'sawtooth',0.14,0.7); }
+  ui:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    clickAt(t,0.10,2600); oscAt('sine',720,940,t,0.07,0.045,{rev:0.1});
+  },
+  select:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    clickAt(t,0.11,2800);
+    oscAt('sine',660,660,t,0.09,0.06,{rev:0.18});
+    oscAt('sine',990,990,t+0.07,0.13,0.06,{rev:0.22});
+  },
+  back:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    clickAt(t,0.09,2100);
+    oscAt('sine',540,540,t,0.08,0.05,{rev:0.15});
+    oscAt('sine',392,392,t+0.06,0.12,0.05,{rev:0.18});
+  },
+  pauseSfx:function(){ tone(440,330,0.16,'triangle',0.09); },
+  resumeSfx:function(){ tone(330,495,0.16,'triangle',0.09); },
+  scope:function(on){
+    if(!AC||!soundOn) return; var t=audioNow();
+    clickAt(t,0.12,on?3200:2200);
+    noiseAt(t,0.14,0.07,{filter:'bandpass',ff:on?900:2100,ff1:on?2400:800,q:2.2,rev:0.15});
+  },
+  shoot:function(gd){ gunSound(gd?gd.id:'gauss',1,0,1); },
+  eshoot:function(gunId,dist,pan){
+    if(dist>58||sfxThrottle('eshoot',28)) return;
+    var vol=clamp(15/(15+dist),0,1)*0.92;
+    gunSound(gunId||'gauss',vol,pan,clamp(1-dist/65,0.18,1));
+  },
+  hit:function(head){
+    if(!AC||!soundOn||sfxThrottle('hit',45)) return; var t=audioNow();
+    clickAt(t,0.09,head?4200:3300);
+    oscAt('sine',head?2350:1850,head?1900:1500,t,0.05,0.05,{rev:0.1});
+  },
+  kill:function(head){
+    if(!AC||!soundOn) return; var t=audioNow();
+    oscAt('triangle',740,740,t,0.1,0.09,{rev:0.3});
+    oscAt('triangle',1108,1108,t+0.07,0.16,0.09,{rev:0.35});
+    if(head) oscAt('sine',1660,1660,t+0.14,0.18,0.06,{rev:0.4});
+    oscAt('sine',130,55,t,0.2,0.22,{rev:0.25});
+  },
+  hurt:function(shieldHit){
+    if(!AC||!soundOn||sfxThrottle('hurt',90)) return; var t=audioNow();
+    if(shieldHit){
+      oscAt('sine',1320,840,t,0.16,0.11,{rev:0.35});
+      noiseAt(t,0.1,0.09,{filter:'bandpass',ff:2600,ff1:1200,q:2,rev:0.3});
+    }else{
+      oscAt('sine',118,52,t,0.2,0.3,{rev:0.2});
+      noiseAt(t,0.14,0.16,{filter:'lowpass',ff:750,ff1:220,rev:0.25});
+    }
+  },
+  shieldBreak:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    [1760,1240,830].forEach(function(f,i){
+      oscAt('triangle',f,f*0.82,t+i*0.06,0.2,0.08,{rev:0.45});
+    });
+    noiseAt(t,0.22,0.1,{filter:'highpass',ff:4200,rev:0.4});
+  },
+  boom:function(dist){
+    if(!AC||!soundOn) return;
+    var vol=dist==null?0.8:clamp(16/(16+dist),0,1);
+    if(vol<0.05||sfxThrottle('boom',70)) return;
+    var t=audioNow();
+    noiseAt(t,0.5,0.62*vol,{filter:'lowpass',ff:820,ff1:105,rev:0.65});
+    oscAt('sine',102,29,t,0.55,0.72*vol,{rev:0.4});
+    noiseAt(t,0.12,0.3*vol,{filter:'bandpass',ff:2400,ff1:600,q:0.8,rev:0.5});
+  },
+  throwG:function(dist,pan){
+    if(!AC||!soundOn) return;
+    var vol=dist==null?1:clamp(13/(13+dist),0,1);
+    if(vol<0.06) return;
+    var t=audioNow();
+    clickAt(t,0.13*vol,3400,{pan:pan||0});       /* pin nikla */
+    noiseAt(t+0.03,0.16,0.10*vol,{filter:'bandpass',ff:650,ff1:1900,q:1.8,pan:pan||0,rev:0.2});
+    noiseAt(t+0.18,0.18,0.07*vol,{filter:'bandpass',ff:1900,ff1:700,q:1.8,pan:pan||0,rev:0.2});
+  },
+  grenadeBeep:function(dist){
+    if(!AC||!soundOn) return;
+    var vol=dist==null?0.06:clamp(10/(10+dist),0,1)*0.09;
+    oscAt('sine',2150,2150,audioNow(),0.07,vol,{rev:0.2});
+  },
+  grenadeBounce:function(dist,pan,force){
+    if(!AC||!soundOn||sfxThrottle('gbounce',80)) return;
+    var vol=clamp(11/(11+(dist||0)),0,1)*clamp(force||0.5,0.15,1);
+    clickAt(audioNow(),0.16*vol,1500,{pan:pan||0,rev:0.3});
+  },
+  grenadeBoom:function(dist){
+    if(!AC||!soundOn) return;
+    var vol=dist==null?1:clamp(20/(20+dist),0.08,1);
+    var t=audioNow();
+    noiseAt(t,0.16,0.6*vol,{filter:'bandpass',ff:2900,ff1:650,q:0.7,rev:0.6});
+    noiseAt(t+0.02,0.95,0.9*vol,{filter:'lowpass',ff:760,ff1:82,rev:0.8});
+    oscAt('sine',98,25,t+0.02,0.9,0.95*vol,{rev:0.45});
+    noiseAt(t+0.1,0.7,0.28*vol,{filter:'lowpass',ff:1500,ff1:300,rev:0.75});
+    if(vol>0.4) duckMusic(0.35,0.8);
+  },
+  pickup:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    [660,880,1175].forEach(function(f,i){
+      oscAt('triangle',f,f,t+i*0.07,0.16,0.075,{rev:0.4});
+    });
+  },
+  reload:function(dur,dist,pan){
+    if(!AC||!soundOn) return;
+    var d=dur||1.35;
+    var vol=dist==null?1:clamp(12/(12+dist),0,1);
+    if(vol<0.07) return;
+    var t=audioNow(), o={pan:pan||0,rev:0.22,
+      muffle:dist==null?1:clamp(1-dist/45,0.3,1)};
+    clickAt(t,0.17*vol,1900,o);                                   /* mag release */
+    noiseAt(t+d*0.1,d*0.14,0.09*vol,{filter:'bandpass',ff:1150,ff1:700,q:1.6,pan:o.pan,rev:0.2,muffle:o.muffle});
+    clickAt(t+d*0.34,0.13*vol,950,o);                             /* purana mag bahar */
+    oscAt('sine',135,70,t+d*0.56,0.11,0.2*vol,{pan:o.pan,rev:0.2,muffle:o.muffle});
+    clickAt(t+d*0.56,0.18*vol,1500,o);                            /* naya mag andar */
+    noiseAt(t+d*0.76,d*0.13,0.1*vol,{filter:'bandpass',ff:800,ff1:2100,q:1.8,pan:o.pan,rev:0.2,muffle:o.muffle});
+    clickAt(t+d*0.9,0.2*vol,2700,o);                              /* charge handle */
+  },
+  empty:function(){
+    if(!AC||!soundOn||sfxThrottle('empty',120)) return; var t=audioNow();
+    clickAt(t,0.15,2300);
+    oscAt('sine',920,610,t,0.05,0.035,{rev:0.15});
+  },
+  jet:function(boost,dist,pan){
+    if(!AC||!soundOn) return;
+    var vol=dist==null?1:clamp(13/(13+dist),0,1);
+    if(vol<0.06||(dist!=null&&sfxThrottle('botjet',110))) return;
+    var t=audioNow(), dur=boost?0.58:0.36;
+    noiseAt(t,dur,(boost?0.26:0.17)*vol,{filter:'bandpass',ff:520,ff1:1750,q:0.9,pan:pan||0,rev:0.3,attack:0.03});
+    noiseAt(t+dur*0.45,dur*0.55,0.11*vol,{filter:'bandpass',ff:1600,ff1:620,q:0.9,pan:pan||0,rev:0.3});
+    oscAt('sine',boost?112:94,48,t,dur,0.2*vol,{pan:pan||0,rev:0.2});
+  },
+  jump:function(){ sfx.jet(false); },
+  land:function(intensity,dist,pan){
+    if(!AC||!soundOn||sfxThrottle('land',120)) return;
+    var vol=clamp(intensity||0.5,0.1,1)*
+      (dist==null?1:clamp(11/(11+dist),0,1));
+    if(vol<0.04) return;
+    var t=audioNow();
+    oscAt('sine',96,44,t,0.16,0.3*vol,{pan:pan||0,rev:0.2});
+    noiseAt(t,0.11,0.14*vol,{filter:'lowpass',ff:620,ff1:180,pan:pan||0,rev:0.2});
+  },
+  step:function(sprint){
+    if(!AC||!soundOn) return;
+    noiseAt(audioNow(),0.075,sprint?0.045:0.032,
+      {filter:'lowpass',ff:rand(520,760),ff1:190,rev:0.08,rate:rand(0.85,1.1)});
+  },
+  heartbeat:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    oscAt('sine',74,46,t,0.14,0.34,{rev:0.1});
+    oscAt('sine',68,44,t+0.19,0.12,0.24,{rev:0.1});
+  },
+  impact:function(dist,pan){
+    if(!AC||!soundOn||sfxThrottle('impact',60)) return;
+    var vol=clamp(13/(13+(dist||0)),0,1)*0.5;
+    if(vol<0.04) return;
+    clickAt(audioNow(),0.16*vol,1050,{pan:pan||0,rev:0.35});
+    noiseAt(audioNow(),0.09,0.1*vol,{filter:'lowpass',ff:900,ff1:300,pan:pan||0,rev:0.3});
+  },
+  whiz:function(pan){
+    if(!AC||!soundOn||sfxThrottle('whiz',140)) return;
+    noiseAt(audioNow(),0.13,0.09,
+      {filter:'bandpass',ff:2600,ff1:850,q:3.2,pan:pan||0,rev:0.15});
+  },
+  captureTick:function(pct){
+    if(!AC||!soundOn) return;
+    oscAt('sine',820+pct*3.2,820+pct*3.2,audioNow(),0.055,0.045,{rev:0.2});
+  },
+  capture:function(win){
+    if(!AC||!soundOn) return; var t=audioNow();
+    var notes=win?[523.25,659.25,783.99,1046.5]:[392,329.63,261.63];
+    notes.forEach(function(f,i){
+      oscAt('triangle',f,f,t+i*0.11,0.34,0.1,{rev:0.5,attack:0.012});
+      if(win) hornNote(f/2,t+i*0.11,0.34,0.035,0);
+    });
+    if(win) noiseAt(t+0.34,0.7,0.045,{filter:'highpass',ff:6500,rev:0.6});
+  },
+  tick:function(final){
+    if(!AC||!soundOn) return;
+    oscAt('sine',final?1560:1180,final?1560:1180,audioNow(),0.07,
+      final?0.09:0.055,{rev:0.2});
+  },
+  matchStart:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    noiseAt(t,0.42,0.07,{filter:'bandpass',ff:420,ff1:2600,q:1.7,rev:0.4,attack:0.08});
+    oscAt('sawtooth',196,392,t,0.42,0.035,{filter:'lowpass',ff:1600,rev:0.4,attack:0.08});
+    [146.83,220,293.66,440].forEach(function(f){ hornNote(f,t+0.42,1.05,0.062,0); });
+    oscAt('sine',128,42,t+0.42,0.5,0.5,{rev:0.4});
+    noiseAt(t+0.42,0.85,0.055,{filter:'highpass',ff:6200,rev:0.65});
+    duckMusic(0.45,1.1);
+  },
+  wave:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    hornNote(196,t,0.34,0.07,0);
+    hornNote(293.66,t+0.17,0.5,0.07,0);
+    oscAt('sine',98,49,t,0.4,0.3,{rev:0.35});
+  },
+  waveClear:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    [523.25,659.25,783.99].forEach(function(f,i){
+      oscAt('triangle',f,f,t+i*0.1,0.4,0.09,{rev:0.5,attack:0.012});
+    });
+  },
+  victory:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    var melody=[523.25,659.25,783.99,1046.5];
+    melody.forEach(function(f,i){
+      hornNote(f,t+i*0.27,i===3?1.5:0.34,0.075,0);
+      hornNote(f/2,t+i*0.27,i===3?1.5:0.34,0.05,0);
+    });
+    [261.63,329.63,392,523.25].forEach(function(f){
+      hornNote(f,t+0.81,1.55,0.045,0);
+    });
+    [0,0.27,0.54,0.81].forEach(function(dt2){
+      oscAt('sine',122,44,t+dt2,0.34,0.4,{rev:0.4});
+    });
+    noiseAt(t+0.81,1.2,0.06,{filter:'highpass',ff:6000,rev:0.7});
+    duckMusic(0.3,2.2);
+  },
+  defeat:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    var melody=[293.66,261.63,220,174.61];
+    melody.forEach(function(f,i){
+      oscAt('sawtooth',f,f,t+i*0.42,i===3?1.3:0.5,0.055,
+        {filter:'lowpass',ff:850,attack:0.09,rev:0.6});
+      oscAt('triangle',f/2,f/2,t+i*0.42,i===3?1.3:0.5,0.07,
+        {attack:0.07,rev:0.5});
+    });
+    oscAt('sine',73.42,36,t+1.26,1.2,0.4,{rev:0.45});
+    duckMusic(0.35,1.8);
+  },
+  draw:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    hornNote(392,t,0.5,0.06,0); hornNote(392,t+0.42,0.8,0.06,0);
+  },
+  over:function(){ sfx.defeat(); },
+  death:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    oscAt('sawtooth',330,82,t,0.75,0.09,{filter:'lowpass',ff:1400,ff1:300,rev:0.55,attack:0.02});
+    oscAt('sine',110,34,t,0.7,0.55,{rev:0.4});
+    noiseAt(t,0.5,0.2,{filter:'lowpass',ff:1100,ff1:160,rev:0.5});
+    duckMusic(0.4,1.0);
+  },
+  respawn:function(){
+    if(!AC||!soundOn) return; var t=audioNow();
+    noiseAt(t,0.34,0.08,{filter:'bandpass',ff:600,ff1:2800,q:1.8,rev:0.4,attack:0.05});
+    [523.25,783.99].forEach(function(f,i){
+      oscAt('triangle',f,f,t+0.22+i*0.1,0.3,0.08,{rev:0.45});
+    });
+  }
 };
-function setJetSound(on){
+function setJetSound(on,boost){
   if(!AC||!jetGain) return;
-  var target=(on&&soundOn)?0.20:0;
-  jetGain.gain.setTargetAtTime(target,AC.currentTime,0.06);
+  var target=(on&&soundOn)?(boost?0.23:0.15):0;
+  jetGain.gain.setTargetAtTime(target,AC.currentTime,on?0.045:0.09);
+  if(jetFilter)
+    jetFilter.frequency.setTargetAtTime(boost?1450:950,AC.currentTime,0.08);
+}
+/* ================= MUSIC — home aur match, dono alag =================
+   Home: F# minor ki dreamy dhun, garam pad + halke pluck.
+   Match: D minor ki gehri bass pulse, bohot halki — gun upar rahegi. */
+var HOME_CHORDS=[
+  {bass:92.5, notes:[185,220,277.18]},
+  {bass:73.42,notes:[146.83,220,293.66]},
+  {bass:110,  notes:[220,277.18,329.63]},
+  {bass:82.41,notes:[164.81,246.94,329.63]}];
+var HOME_PLUCK=[369.99,440,554.37,659.25,739.99,554.37];
+var HOME_PATTERN=[0,-1,2,-1,3,-1,2,1, 4,-1,3,-1,2,-1,1,-1,
+                  0,-1,2,-1,5,-1,3,2, 1,-1,2,-1,0,-1,-1,-1];
+var MATCH_CHORDS=[
+  {bass:73.42,notes:[146.83,174.61,220]},
+  {bass:58.27,notes:[116.54,146.83,174.61]},
+  {bass:49,   notes:[98,116.54,146.83]},
+  {bass:55,   notes:[110,138.59,164.81]}];
+function musicPad(freq,t,dur,vol,type,cutoff){
+  [-5,4].forEach(function(det){
+    var o=AC.createOscillator(); o.type=type; o.frequency.value=freq;
+    o.detune.value=det;
+    var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cutoff;
+    var g=AC.createGain();
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(vol,t+dur*0.32);
+    g.gain.setValueAtTime(vol,t+dur*0.72);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+    o.connect(f); f.connect(g); g.connect(musicBus);
+    musicVoices.push({g:g,end:t+dur});
+    o.start(t); o.stop(t+dur+0.05);
+  });
+}
+function musicTone(type,f0,f1,t,dur,vol,cutoff,echo){
+  var o=AC.createOscillator(); o.type=type;
+  o.frequency.setValueAtTime(f0,t);
+  if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
+  var head=o;
+  if(cutoff){
+    var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cutoff;
+    head.connect(f); head=f;
+  }
+  var g=envGain(t,dur,vol,0.012);
+  head.connect(g); g.connect(musicBus);
+  musicVoices.push({g:g,end:t+dur});
+  if(echo){
+    var send=AC.createGain(); send.gain.value=echo;
+    g.connect(send); send.connect(delaySend);
+  }
+  o.start(t); o.stop(t+dur+0.05);
+}
+function musicNoise(t,dur,vol,filter,ff){
+  var src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
+  var f=AC.createBiquadFilter(); f.type=filter; f.frequency.value=ff;
+  var g=envGain(t,dur,vol,0.003);
+  src.connect(f); f.connect(g); g.connect(musicBus);
+  musicVoices.push({g:g,end:t+dur});
+  src.start(t,rand(0,1.4)); src.stop(t+dur+0.05);
+}
+function scheduleMusicStep(step,t){
+  if(!soundOn) return;
+  var bar=Math.floor(step/8)%4, beat=step%8;
+  if(musicMode==='home'){
+    var chord=HOME_CHORDS[bar], barDur=8*0.417;
+    if(beat===0){
+      chord.notes.forEach(function(f){ musicPad(f,t,barDur+0.5,0.030,'triangle',1500); });
+      musicTone('sine',chord.bass,chord.bass,t,barDur,0.055,420,0);
+      musicTone('triangle',chord.bass*2,chord.bass*2,t,barDur*0.8,0.02,700,0);
+    }
+    if(beat===4)
+      musicTone('sine',chord.bass*1.5,chord.bass*1.5,t,0.7,0.028,500,0);
+    var pi=HOME_PATTERN[step%32];
+    if(pi>=0){
+      var f=HOME_PLUCK[pi];
+      musicTone('triangle',f,f,t,0.85,0.042,2600,0.5);
+      musicTone('sine',f*2,f*2,t,0.5,0.012,3200,0.35);
+    }
+  }else if(musicMode==='match'){
+    var mc=MATCH_CHORDS[bar], mBar=8*0.268;
+    if(beat===0){
+      mc.notes.forEach(function(f){ musicPad(f,t,mBar+0.35,0.016,'sawtooth',720); });
+    }
+    var pulse=[1,0,1,0,1,0,1,1][beat];
+    if(pulse)
+      musicTone('sawtooth',mc.bass,mc.bass,t,0.21,0.052,330,0);
+    if(beat===0||beat===4)
+      musicTone('sine',118,43,t,0.24,0.055,300,0);
+    if(beat===2||beat===6)
+      musicNoise(t,0.05,0.008,'highpass',6800);
+    if(step===14||step===30)
+      musicTone('triangle',beat===6?466.16:440,beat===6?466.16:440,t,0.7,0.016,1800,0.4);
+  }
+}
+function scheduleMusic(){
+  if(!AC||musicMode==='none') return;
+  if(musicVoices.length>90)
+    musicVoices=musicVoices.filter(function(v){
+      return v.end>AC.currentTime-0.2; });
+  var stepDur=musicMode==='home'?0.417:0.268;
+  while(musicNextT<AC.currentTime+0.38){
+    if(musicNextT>=AC.currentTime-0.05)
+      scheduleMusicStep(musicStep,musicNextT);
+    musicStep=(musicStep+1)%32;
+    musicNextT+=stepDur;
+  }
+}
+function setMusicMode(mode,volScale){
+  if(!AC) { musicMode=mode; return; }
+  var vol=mode==='home'?0.9:(mode==='match'?0.66:0);
+  if(volScale!=null) vol*=volScale;
+  musicBus.gain.setTargetAtTime(vol,AC.currentTime,0.55);
+  if(mode===musicMode&&(mode==='none'||musicTimer)) return;
+  var nowT=AC.currentTime;
+  musicVoices.forEach(function(v){
+    try{
+      v.g.gain.cancelScheduledValues(nowT);
+      v.g.gain.setTargetAtTime(0.0001,nowT,0.14);
+    }catch(e){}
+  });
+  musicVoices.length=0;
+  musicMode=mode; musicStep=0;
+  musicNextT=AC.currentTime+0.12;
+  if(musicTimer){ clearInterval(musicTimer); musicTimer=null; }
+  if(mode!=='none'){
+    scheduleMusic();
+    musicTimer=setInterval(scheduleMusic,90);
+  }
+}
+function desiredMusicMode(){
+  var st=(typeof state!=='undefined')?state:'menu';
+  if(st==='playing') return 'match';
+  if(st==='paused') return 'match';
+  if(st==='over') return performance.now()<musicHoldUntil?'none':'home';
+  return 'home';
+}
+function syncMusic(){
+  if(!AC) return;
+  var st=(typeof state!=='undefined')?state:'menu';
+  setMusicMode(desiredMusicMode(),st==='paused'?0.42:1);
+}
+function holdMusicForFanfare(ms){
+  musicHoldUntil=performance.now()+(ms||3000);
+  setMusicMode('none');
+  setTimeout(function(){ syncMusic(); },(ms||3000)+60);
 }
 
 /* ================= THREE SETUP ================= */
@@ -3829,7 +4410,7 @@ function selectCharacter(i){
   refreshHomeCharacter();
   rebuildViewGun();
   renderEquipment();
-  sfx.ui();
+  sfx.select();
   homeToast(selectedCharacter().hero+' equip ho gaya — battle mein yahi character hoga.');
 }
 function selectGun(i){
@@ -3839,7 +4420,7 @@ function selectGun(i){
   refreshHomeCharacter();
   rebuildViewGun();
   renderEquipment();
-  sfx.ui();
+  sfx.select();
   homeToast(selectedGun().name+' equip ho gayi — battle mein yahi gun chalegi.');
 }
 function openEquipment(){
@@ -3853,6 +4434,7 @@ function openEquipment(){
     '<span class="diamond" aria-hidden="true"></span>To battle!';
   renderEquipment();
   syncPixelRatio();
+  syncMusic();
   sfx.ui();
 }
 function closeEquipment(){
@@ -3866,7 +4448,8 @@ function closeEquipment(){
     $('deathScreen').classList.remove('hidden');
     syncPixelRatio();
     updateLoadoutUI();
-    sfx.ui();
+    syncMusic();
+    sfx.back();
     return;
   }
   state='menu';
@@ -3874,7 +4457,8 @@ function closeEquipment(){
   $('menuScreen').classList.remove('hidden');
   syncPixelRatio();
   updateLoadoutUI();
-  sfx.ui();
+  syncMusic();
+  sfx.back();
 }
 $('btnEquipment').addEventListener('click',openEquipment);
 $('btnEquipmentBack').addEventListener('click',closeEquipment);
@@ -3989,7 +4573,7 @@ function renderBattleSetup(){
       '<div class="mName">'+m.name+'</div><div class="mDesc">'+m.desc+'</div>'+
       '<div class="mMeta">'+m.meta+'</div>';
     b.addEventListener('click',function(){
-      initAudio(); selMode=i; renderBattleSetup(); sfx.ui();
+      initAudio(); selMode=i; renderBattleSetup(); sfx.select();
     });
     mr.appendChild(b);
   });
@@ -4002,7 +4586,7 @@ function renderBattleSetup(){
       '<div class="mapInfo"><div class="mapName">'+m.name+'</div>'+
       '<div class="mapDesc">'+m.desc+'</div></div>';
     b.addEventListener('click',function(){
-      initAudio(); selMap=i; renderBattleSetup(); updateLoadoutUI(); sfx.ui();
+      initAudio(); selMap=i; renderBattleSetup(); updateLoadoutUI(); sfx.select();
     });
     kr.appendChild(b);
   });
@@ -4020,6 +4604,7 @@ function openBattleSetup(from){
   $('overScreen').classList.add('hidden');
   $('battleScreen').classList.remove('hidden');
   renderBattleSetup();
+  syncMusic();
   sfx.ui();
 }
 function closeBattleSetup(){
@@ -4038,7 +4623,8 @@ function closeBattleSetup(){
     $('menuScreen').classList.remove('hidden');
     updateLoadoutUI();
   }
-  sfx.ui();
+  syncMusic();
+  sfx.back();
 }
 $('btnBattleBack').addEventListener('click',closeBattleSetup);
 $('btnStartBattle').addEventListener('click',function(){ startGame(); });
@@ -4129,11 +4715,16 @@ function updateTracers(dt){
    helmet, jetpack, haath mein gun, naam aur health bar sir ke upar.
    Team: 'blue' = tumhari team, 'red' = dushman team, 'ffa' = sabke dushman. */
 var enemies=[]; /* saare bots isi list mein (allies bhi) */
+/* Bots par bhi wahi niyam jo player par: chhoti jump bina recharge,
+   double-tap boost ke baad 2.5s recharge, gravity sab par, magazine
+   khatm to reload (reload mein goli nahi), grenade kul 3.
+   Koi bot hawa mein latka nahi rahega. */
 var BOT_TYPES={
-  trooper:{hp:100,speed:5.3,dmg:7,range:16,score:100,bulk:1,fireEvery:1.5,fly:false,burst:2,reaction:0.38,label:'TROOPER'},
-  saboteur:{hp:82,speed:6.7,dmg:6,range:14,score:150,bulk:0.88,fireEvery:1.15,fly:true,burst:2,reaction:0.26,label:'SCOUT'},
-  tank:{hp:330,speed:3.5,dmg:11,range:18,score:400,bulk:1.3,fireEvery:2.0,fly:false,burst:3,reaction:0.55,label:'HEAVY'}
+  trooper:{hp:100,speed:5.3,dmg:7,range:16,score:100,bulk:1,fireEvery:1.5,burst:2,reaction:0.38,jet:1.15,label:'TROOPER'},
+  saboteur:{hp:82,speed:6.7,dmg:6,range:14,score:150,bulk:0.88,fireEvery:1.15,burst:2,reaction:0.26,jet:1.05,label:'SCOUT'},
+  tank:{hp:330,speed:3.5,dmg:11,range:18,score:400,bulk:1.3,fireEvery:2.0,burst:3,reaction:0.55,jet:0.85,label:'HEAVY'}
 };
+function botGunDef(type){ return GUNS[type==='tank'?2:(type==='saboteur'?1:0)]; }
 var BOT_NAMES=['ARJUN','KABIR','ZARA','VEER','TARA','DEV','IRA','YASH',
   'NOOR','ADIL','MIRA','ROHAN','SANA','KIAN','OM','RIYA'];
 var FFA_COLORS=[0xff8c1a,0xb45cff,0x00e676,0xff2d78,0xffe600,0x00c8ff,0xff5252,0x7cff4d];
@@ -4563,7 +5154,7 @@ function spawnBot(opts){
     armor:built.armor,armor2:built.armor2,tip:built.tip,flames:built.flames,
     accent:built.accent,
     pos:new THREE.Vector3(spawn.x+(opts.jitter?rand(-2.5,2.5):0),
-      (spawn.y||0)+(cfg.fly?3.4:0),
+      spawn.y||0,
       spawn.z+(opts.jitter?rand(-2.5,2.5):0)),
     homeSpawn:spawn,
     hp:cfg.hp*waveScale,maxHp:cfg.hp*waveScale,
@@ -4573,14 +5164,20 @@ function spawnBot(opts){
     shootT:rand(0.9,1.9),burstLeft:0,burstT:0,contactT:0,
     strafeDir:Math.random()<0.5?-1:1,strafeT:rand(1.2,2.6),
     walkPhase:rand(0,6),flash:0,spawnT:0,dead:false,respawnT:0,
-    hoverBase:(spawn.y||0)+3.4,range:cfg.range*rand(0.85,1.1),
+    range:cfg.range*rand(0.85,1.1),
     seed:rand(0,100),kills:0,deaths:0,score:0,
-    objective:null,thinkT:rand(0,0.4),thinkDt:0.4,targetBot:null,jetT:0,stuckT:0,
+    objective:null,thinkT:rand(0,0.4),thinkDt:0.4,targetBot:null,stuckT:0,
     seesTarget:false,lastSeenX:0,lastSeenY:0,lastSeenZ:0,lastSeenT:-99,
     aimFocus:0,reactionT:0,prevTargetKey:null,tPrevX:null,tPrevZ:null,
     targetVelX:0,targetVelZ:0,tX:null,tY:0,tZ:null,
     coverT:0,coverCd:rand(1,3),coverX:0,coverZ:0,coverY:0,crouchMix:0,
-    dodgeT:0,dodgeX:0,dodgeZ:0,jetCd:0,hopCd:rand(2,5),
+    dodgeT:0,dodgeX:0,dodgeZ:0,hopCd:rand(2,5),
+    /* jetpack: bilkul player wala hisaab */
+    jetCd:0,jetWindowT:0,jetSmallUsed:false,jetBoosted:false,
+    jetFlameT:0,jetBoostIn:-1,onGround:true,escapeCd:0,
+    /* magazine + reload: bilkul player wali gun ke niyam */
+    gunId:botGunDef(type).id,mag:botGunDef(type).mag,
+    ammo:botGunDef(type).mag,reloadT:0,reloadDur:botGunDef(type).reload,
     grenades:3,grenadeCd:rand(20,40), /* kabhi-kabhi hi, match mein 3 */
     goalKind:'none',goalX:spawn.x,goalZ:spawn.z,goalY:spawn.y||0,atGoal:false,
     detourT:0,detourX:0,detourZ:0,idleT:0,watchT:0,watchX:spawn.x,watchZ:spawn.z,
@@ -4624,14 +5221,18 @@ function respawnBot(bot){
     (bot.team==='red'?curMap.spawnsRed:curMap.spawnsFFA);
   var spawn=list[Math.floor(Math.random()*list.length)];
   bot.homeSpawn=spawn;
-  bot.pos.set(spawn.x+rand(-2,2),(spawn.y||0)+(bot.cfg.fly?3.4:0),spawn.z+rand(-2,2));
+  bot.pos.set(spawn.x+rand(-2,2),spawn.y||0,spawn.z+rand(-2,2));
   bot.hp=bot.maxHp; bot.dead=false; bot.spawnT=0; bot.vy=0;
   bot.shootT=rand(1,1.8); bot.burstLeft=0; bot.flash=0;
   bot.seesTarget=false; bot.aimFocus=0; bot.reactionT=0;
   bot.coverT=0; bot.dodgeT=0; bot.lastAttacker=null; bot.prevTargetKey=null;
   bot.grenadeCd=Math.max(bot.grenadeCd,rand(10,20)); /* grenades wapas nahi milte */
   bot.goalKind='none'; bot.detourT=0; bot.idleT=0; bot.watchT=0;
-  bot.watchX=bot.pos.x; bot.watchZ=bot.pos.z; bot.stuckT=0; bot.jetT=0;
+  bot.watchX=bot.pos.x; bot.watchZ=bot.pos.z; bot.stuckT=0;
+  bot.jetCd=0; bot.jetWindowT=0; bot.jetSmallUsed=false;
+  bot.jetBoosted=false; bot.jetFlameT=0; bot.jetBoostIn=-1;
+  bot.onGround=true; bot.escapeCd=0;
+  bot.ammo=bot.mag; bot.reloadT=0;
   bot.roamX=null; bot.roamZ=null; bot.thinkT=rand(0,0.25);
   bot.recoilT=0; bot.flinchT=0; bot.deathT=0;
   bot.rig.rotation.set(0,0,0); bot.rig.position.y=0;
@@ -4641,6 +5242,47 @@ function respawnBot(bot){
   drawNameplate(bot,true);
   spawnParticles(new THREE.Vector3(bot.pos.x,bot.pos.y+1.2,bot.pos.z),
     24,bot.accent,3.2,0.65,3,1.5);
+}
+
+/* Bot ka jetpack dabana — player ke jetPress ka judwa:
+   pehla tap chhoti jump (koi recharge nahi, land par phir taiyaar),
+   0.38s ke andar doosra tap boost jump, phir 2.5s recharge.
+   boostWanted ho aur window band ho to pehle chhoti jump, phir
+   apne aap doosra tap (jetBoostIn) — jaise asli khiladi double-tap kare. */
+function botJetPress(e,boostWanted){
+  if(e.dead||state!=='playing') return false;
+  if(e.jetBoostIn>0) return false; /* doosra tap pehle se taiyaar hai */
+  var f=0.94+(e.cfg.jet-1)*0.35;
+  var dp=audioDistPan(e.pos);
+  if(e.jetWindowT>0&&!e.jetBoosted){
+    if(!boostWanted) return false;
+    e.jetBoosted=true; e.jetWindowT=0; e.jetCd=JET_COOLDOWN;
+    e.jetFlameT=0.55;
+    e.vy=Math.max(e.vy,15.4*f);
+    e.onGround=false;
+    sfx.jet(true,dp.dist,dp.pan);
+    spawnParticles(e.pos,18,0xff9100,2.8,0.6,-2.2,2.5,0.3);
+    return true;
+  }
+  if(e.jetCd<=0&&!e.jetSmallUsed){
+    e.jetBoosted=false; e.jetWindowT=JET_DOUBLE_WINDOW;
+    e.jetSmallUsed=true; e.jetFlameT=0.3;
+    e.vy=Math.max(e.vy,9.4*f);
+    e.onGround=false;
+    if(boostWanted) e.jetBoostIn=0.15;
+    sfx.jet(false,dp.dist,dp.pan);
+    spawnParticles(e.pos,12,0xffb300,2.2,0.5,-1,2,0.3);
+    return true;
+  }
+  return false;
+}
+function startBotReload(e){
+  if(e.reloadT>0||e.ammo===e.mag) return;
+  e.reloadDur=botGunDef(e.type).reload;
+  e.reloadT=e.reloadDur;
+  e.burstLeft=0;
+  var dp=audioDistPan(e.pos);
+  sfx.reload(e.reloadDur,dp.dist,dp.pan);
 }
 
 /* ================= PICKUPS / ENEMY BULLETS ================= */
@@ -4674,7 +5316,7 @@ function spawnPickup(pos,kind){
     m.visible=false; scene.add(m);
     var halo=new THREE.Sprite(new THREE.SpriteMaterial({map:spriteTex,color:0xff2d55,transparent:true,opacity:0.8,depthWrite:false,blending:THREE.AdditiveBlending}));
     halo.scale.set(0.85,0.85,1); halo.visible=false; scene.add(halo);
-    ebullets.push({mesh:m,halo:halo,vel:new THREE.Vector3(),life:0,dmg:0,active:false,team:'red',owner:null});
+    ebullets.push({mesh:m,halo:halo,vel:new THREE.Vector3(),life:0,dmg:0,active:false,team:'red',owner:null,whizzed:false});
   }
 })();
 var ebulletHead=0;
@@ -4686,6 +5328,7 @@ function fireBotBullet(from,targetPos,speed,dmg,team,owner,colorHex){
   b.halo.material.color.setHex(colorHex);
   b.mesh.visible=true; b.halo.visible=true;
   b.life=4; b.dmg=dmg; b.active=true; b.team=team; b.owner=owner||null;
+  b.whizzed=false;
 }
 
 /* ================= GAME STATE ================= */
@@ -4713,6 +5356,7 @@ var jetHeld=false;
 var JET_COOLDOWN=2.5, JET_DOUBLE_WINDOW=0.38;
 var jetCd=0, jetWindowT=0, jetBoosted=false, jetFlameT=0, jetUiCache='';
 var jetSmallUsed=false;
+var stepDist=0, heartT=0;
 var customizing=false;
 var adsOn=false, adsMix=0;
 
@@ -4840,7 +5484,8 @@ function startGame(){
     match.mode==='tdm'?'BLUE TEAM KO JEETAO — 15 KILLS':
     match.mode==='ffa'?'SAB SABKE DUSHMAN — 12 KILLS':'AIM KARO — GOLI KHUD CHALEGI!');
   banner(selectedMode().name,sub,2800);
-  sfx.wave();
+  setMusicMode('match');       /* match ka music home se bilkul alag */
+  sfx.matchStart();
   syncPixelRatio();
   updateHUD(true);
   drawMinimap();
@@ -4848,6 +5493,7 @@ function startGame(){
 function pauseGame(){
   if(state!=='playing'||deathActive) return; /* death screen par pause nahi */
   state='paused'; clearAutoShoot(); setJetSound(false); resetAllInputs();
+  syncMusic(); sfx.pauseSfx();
   $('pauseScreen').classList.remove('hidden');
   if(document.pointerLockElement) document.exitPointerLock();
 }
@@ -4855,6 +5501,7 @@ function resumeGame(){
   if(state!=='paused') return;
   initAudio();
   state='playing';
+  syncMusic(); sfx.resumeSfx();
   $('pauseScreen').classList.add('hidden');
 }
 function toMenu(){
@@ -4874,6 +5521,7 @@ function toMenu(){
   updateLoadoutUI();
   syncPixelRatio();
   setJetSound(false);
+  syncMusic(); sfx.back();
   if(document.pointerLockElement) document.exitPointerLock();
 }
 /* ================= VICTORY PODIUM =================
@@ -5078,7 +5726,8 @@ function gameOver(){
   state='over'; player.dead=true; match.over=true;
   setAds(false);
   clearAutoShoot(); setJetSound(false);
-  sfx.over(); sfx.boom();
+  holdMusicForFanfare(3200);
+  sfx.defeat(); sfx.boom(6);
   spawnParticles(camera.position,60,0xff9100,7,1.1,2,5);
   spawnParticles(camera.position,40,0x00e5ff,6,1.0,1,5);
   showOverScreen('TUM GIR GAYE','red',
@@ -5098,7 +5747,8 @@ function endMatch(){
     var rank=1;
     standings.forEach(function(s,i){ if(s.me) rank=i+1; });
     var win=rank===1;
-    if(win) sfx.wave(); else sfx.over();
+    holdMusicForFanfare(3400);
+    if(win) sfx.victory(); else sfx.defeat();
     setupPodium(standings.slice(0,4).map(function(s){
       return {name:s.me?'VANSH':s.name,type:s.me?classBotType(selectedCharacter().id):s.type,
         team:s.me?'blue':'ffa',me:!!s.me};
@@ -5110,7 +5760,8 @@ function endMatch(){
   }
   var blueWin=match.blue>match.red;
   var draw=match.blue===match.red;
-  if(blueWin||draw) sfx.wave(); else sfx.over();
+  holdMusicForFanfare(3400);
+  if(draw) sfx.draw(); else if(blueWin) sfx.victory(); else sfx.defeat();
   var scoreLine='BLUE '+Math.floor(match.blue)+' — '+Math.floor(match.red)+' RED';
   /* jeeti team podium par; best player (sabse zyada kills) beech mein */
   var winTeam=blueWin||draw?'blue':'red';
@@ -5191,7 +5842,7 @@ function doRespawn(){
   deathActive=false;
   document.body.classList.remove('dead');
   $('deathScreen').classList.add('hidden');
-  initAudio(); sfx.ui();
+  initAudio();
   if(match.mode==='survival'){ startGame(); return; }
   respawnPlayer();
 }
@@ -5200,6 +5851,7 @@ function tickDeathScreen(dt){
   match.respawnT-=dt;
   var c=Math.max(0,Math.ceil(match.respawnT));
   if($('deathCount').textContent!==String(c)) $('deathCount').textContent=c;
+  if(c<=3&&c>0&&tickDeathScreen._last!==c){ tickDeathScreen._last=c; sfx.tick(c===1); }
   if(match.respawnT<=0) doRespawn();
 }
 $('btnToBattle').addEventListener('click',doRespawn);
@@ -5228,7 +5880,7 @@ function playerKilled(attacker){
   match.respawnT=13;
   clearAutoShoot(); setJetSound(false); setAds(false);
   if(document.pointerLockElement) document.exitPointerLock();
-  sfx.boom();
+  sfx.death();
   spawnParticles(camera.position,44,0xff9100,6,0.9,2,5);
   checkMatchEnd();
   if(match.over){ updateHUD(true); return; }
@@ -5262,7 +5914,7 @@ function respawnPlayer(){
   $('deathScreen').classList.add('hidden');
   spawnParticles(new THREE.Vector3(player.pos.x,player.pos.y+1.2,player.pos.z),
     30,0x00c8ff,3.4,0.7,3,2);
-  sfx.pickup();
+  sfx.respawn();
   updateHUD(true);
 }
 function checkMatchEnd(){
@@ -5344,6 +5996,8 @@ function tryShoot(){
     }else{
       spawnParticles(hit.point,7,0x9df3ff,3.4,0.4,1.2,6);
       spawnParticles(hit.point,4,0xffb300,2.6,0.35,1,7);
+      var idp=audioDistPan(hit.point);
+      sfx.impact(idp.dist,idp.pan);
     }
   }else{
     /* aim assist: halka sa near-miss bhi lag jata hai */
@@ -5374,7 +6028,7 @@ function splashDamage(point,gd,primary){
   spawnParticles(point,30,0xff9100,6.5,0.7,3,7);
   spawnParticles(point,18,0xffd740,4.5,0.55,2,6);
   shake=Math.min(0.6,shake+0.14);
-  sfx.boom();
+  sfx.boom(camera.position.distanceTo(point));
   enemies.slice().forEach(function(other){
     if(other.dead||other===primary||other.isAlly) return;
     var c=other.pos.clone(); c.y+=1.3;
@@ -5393,7 +6047,7 @@ function damageEnemy(e,dmg,isHead,point,attacker){
   if(e.hp<=0){
     killEnemy(e,isHead,attacker);
   }else{
-    if(attacker==='player'){ hitmark(false); sfx.hit(); }
+    if(attacker==='player'){ hitmark(false); sfx.hit(isHead); }
     drawNameplate(e);
   }
 }
@@ -5411,7 +6065,7 @@ function killEnemy(e,isHead,attacker){
     game.kills++;
     if(isHead) game.headshots++;
     game.score+=pts;
-    hitmark(true); sfx.kill();
+    hitmark(true); sfx.kill(isHead);
     killPop((isHead?'HEADSHOT ':'')+e.name+' +'+pts,isHead?'#ffd740':'#9df3ff');
   }
   if(attacker&&attacker!=='player'&&attacker.kills!=null){
@@ -5423,7 +6077,8 @@ function killEnemy(e,isHead,attacker){
     if(e.team==='red') match.blue++;
     else if(e.team==='blue') match.red++;
   }
-  sfx.boom();
+  var kdp=audioDistPan(e.pos);
+  if(kdp.dist<22) sfx.boom(kdp.dist);
   if(Math.random()<(match.mode==='survival'?0.38:0.16)) spawnPickup(e.pos);
   e.deathT=0;
   e.flames.forEach(function(f){ f.visible=false; });
@@ -5436,17 +6091,20 @@ function startReload(){
   if(weapon.reloading>0||weapon.ammo===weapon.mag) return;
   weapon.reloadDur=selectedGun().reload;
   weapon.reloading=weapon.reloadDur;
-  sfx.reload();
+  sfx.reload(weapon.reloadDur);
   updateHUD();
 }
 function hurtPlayer(dmg,fromPos,attacker){
   if(state!=='playing'||player.dead) return;
   if(player.protectT>0) return;
   player.lastHurt=game.time;
+  var shieldBefore=player.shield, shieldHit=false;
   if(player.shield>0){
     var absorbed=Math.min(player.shield,dmg);
     player.shield-=absorbed; dmg-=absorbed;
+    shieldHit=absorbed>0;
   }
+  if(shieldBefore>0&&player.shield<=0) sfx.shieldBreak();
   player.hp-=dmg;
   shake=Math.min(0.7,shake+0.22);
   var vin=$('dmgVin');
@@ -5464,7 +6122,7 @@ function hurtPlayer(dmg,fromPos,attacker){
       dd.style.transition='opacity .8s'; dd.style.opacity='0';
     });
   }
-  sfx.hurt();
+  sfx.hurt(shieldHit);
   updateHUD();
   if(player.hp<=0){
     player.hp=0; updateHUD(true);
@@ -5551,7 +6209,7 @@ function throwGrenade(){
   mesh.rotation.set(0,0,0);
   mesh.visible=true;
   liveGrenades.push({mesh:mesh,pos:start,vel:vel,fuse:1.6,owner:'player',team:'blue',
-    spin:new THREE.Vector3(rand(-7,7),rand(-5,5),rand(-7,7))});
+    spin:new THREE.Vector3(rand(-7,7),rand(-5,5),rand(-7,7)),beeped:false});
   sfx.throwG();
   updateGrenadeUI();
 }
@@ -5577,9 +6235,10 @@ function botThrowGrenade(e,tx,ty,tz){
   mesh.rotation.set(0,0,0);
   mesh.visible=true;
   liveGrenades.push({mesh:mesh,pos:start,vel:vel,fuse:T+0.3,owner:e,team:e.team,
-    spin:new THREE.Vector3(rand(-7,7),rand(-5,5),rand(-7,7))});
+    spin:new THREE.Vector3(rand(-7,7),rand(-5,5),rand(-7,7)),beeped:false});
   e.recoilT=1;
-  if(dist<38) sfx.throwG();
+  var gdp=audioDistPan(e.pos);
+  sfx.throwG(gdp.dist,gdp.pan);
   return true;
 }
 function explodeGrenade(pos,owner,team){
@@ -5611,7 +6270,7 @@ function explodeGrenade(pos,owner,team){
   spawnParticles(center,44,0xffd740,7.5,0.65,3.5,7);
   spawnParticles(center,26,0xffffff,5,0.45,2.5,6);
   spawnParticles(center,34,0xff5722,12,0.55,5,10);
-  sfx.grenadeBoom();
+  sfx.grenadeBoom(camera.position.distanceTo(center));
   var pd=camera.position.distanceTo(center);
   if(!reduced) shake=Math.min(0.85,shake+clamp(0.6-pd*0.022,0.07,0.55));
   /* --- blast radius ke andar damage: paas zyada, door kam ---
@@ -5660,7 +6319,10 @@ function updateGrenades(dt){
       g.pos.y=gh+0.16;
       g.vel.y=Math.abs(g.vel.y)>1.6?-g.vel.y*0.42:0;
       g.vel.x*=0.7; g.vel.z*=0.7;
-      if(g.vel.y>0) sfx.empty();
+      if(g.vel.y>0){
+        var bdp=audioDistPan(g.pos);
+        sfx.grenadeBounce(bdp.dist,bdp.pan,clamp(g.vel.y/6,0.2,1));
+      }
     }
     /* deewaar se takra ke wapas */
     for(var bi=0;bi<blockers.length;bi++){
@@ -5689,6 +6351,10 @@ function updateGrenades(dt){
     g.mesh.rotation.y+=g.spin.y*dt;
     g.mesh.rotation.z+=g.spin.z*dt;
     /* laal batti: fuse khatm hone ke paas tez blink */
+    if(g.fuse<0.55&&!g.beeped){
+      g.beeped=true;
+      sfx.grenadeBeep(camera.position.distanceTo(g.pos));
+    }
     var blink=g.fuse<0.55?(Math.sin(g.fuse*46)>0):(Math.sin(g.fuse*13)>0.2);
     g.mesh.userData.lamp.material.color.setHex(blink?0xff2d2d:0x571414);
     /* dushman se seedha takraye to wahin fat jaye */
@@ -5888,14 +6554,13 @@ function setAds(on){
 bindTap($('btnAds'),function(){
   initAudio();
   if(customizing||state!=='playing') return;
-  setAds(!adsOn); sfx.ui();
+  setAds(!adsOn); sfx.scope(adsOn);
 });
 bindTap($('btnPause'),function(){ initAudio(); pauseGame(); });
-bindTap($('btnSound'),function(){
-  initAudio(); soundOn=!soundOn;
-  $('btnSound').textContent=soundOn?'♪':'✕';
-  if(!soundOn) setJetSound(false); else sfx.ui();
-});
+function toggleSound(){ initAudio(); setSoundOn(!soundOn); }
+bindTap($('btnSound'),toggleSound);
+$('btnSoundHome').addEventListener('click',toggleSound);
+$('btnSoundPause').addEventListener('click',toggleSound);
 $('btnPlay').addEventListener('click',function(){ openBattleSetup('menu'); });
 $('btnResume').addEventListener('click',resumeGame);
 $('btnRestart1').addEventListener('click',startGame);
@@ -5930,7 +6595,7 @@ function jetPress(){
     player.vel.y=Math.max(player.vel.y,15.4*f);
     player.onGround=false;
     fovKick=Math.min(6,fovKick+3.2);
-    sfx.jump(); tone(320,880,0.3,'sine',0.09);
+    sfx.jet(true);
     spawnParticles(player.pos,26,0xff9100,3.2,0.65,-2.2,2.5,0.3);
     spawnParticles(player.pos,14,0x9df3ff,2.4,0.55,-1.6,2,0.3);
   }else if(jetCd<=0&&!jetSmallUsed){
@@ -5940,7 +6605,7 @@ function jetPress(){
     jetSmallUsed=true; jetFlameT=0.3;
     player.vel.y=Math.max(player.vel.y,9.4*f);
     player.onGround=false;
-    sfx.jump();
+    sfx.jet(false);
     spawnParticles(player.pos,15,0xffb300,2.5,0.5,-1,2,0.3);
     spawnParticles(player.pos,9,0x9df3ff,1.9,0.45,-1,2,0.3);
   }else{
@@ -6549,7 +7214,7 @@ function updatePlayer(dt){
   fovKick=Math.max(0,fovKick-dt*14);
   player.fuel=player.maxFuel*(jetWindowT>0?1:clamp(1-jetCd/JET_COOLDOWN,0,1));
   updateJetUI();
-  setJetSound(thrusting&&state==='playing');
+  setJetSound(thrusting&&state==='playing',jetBoosted);
   /* Physics chhote kadmon (<=1/120s) mein: tez girte hue bhi ek frame
      mein chhat paar nahi hoti. Upar se swept landing — pair pehle
      top ke upar tha aur ab top se neeche gaya, to seedha top par
@@ -6575,6 +7240,8 @@ function updatePlayer(dt){
     var gh=groundHeightAt(player.pos.x,player.pos.z,player.pos.y+0.4);
     if(landY>gh) gh=landY;
     if(player.pos.y<=gh){
+      if(!player.onGround&&player.vel.y<-4.5)
+        sfx.land(clamp(-player.vel.y/17,0.3,1));
       if(!player.onGround&&player.vel.y<-9){
         shake=Math.min(0.5,shake+0.16);
         spawnParticles(player.pos,12,0x9df3ff,2.4,0.45,0.8,4,0.4);
@@ -6601,6 +7268,15 @@ function updatePlayer(dt){
   var hSpeed=Math.hypot(player.vel.x,player.vel.z);
   if(player.onGround&&hSpeed>1) bobT+=dt*hSpeed*1.35;
   var bobY=player.onGround?Math.sin(bobT*2)*0.035*Math.min(1,hSpeed/7):0;
+  /* halke kadam + kam health par dil ki dhadkan */
+  if(player.onGround&&hSpeed>2.2){
+    stepDist-=dt*hSpeed;
+    if(stepDist<=0){ sfx.step(sprint>1); stepDist=sprint>1?3.6:3.0; }
+  }
+  if(player.hp<32&&player.hp>0){
+    heartT-=dt;
+    if(heartT<=0){ sfx.heartbeat(); heartT=0.55+player.hp/32*0.55; }
+  }
   shake=Math.max(0,shake-dt*2.4);
   recoil=Math.max(0,recoil-dt*7);
   var shX=reduced?0:(Math.random()-0.5)*shake*0.05;
@@ -6878,7 +7554,7 @@ function botPickDetour(e,gx,gz){
       var cz=clamp(e.pos.z+Math.sin(a)*dist,-ARENA_R+3,ARENA_R-3);
       if(pointBlocked(cx,cz,e.pos.y,0.85)) continue;
       var cy=groundHeightAt(cx,cz,e.pos.y+3);
-      if(!e.cfg.fly&&Math.abs(cy-e.pos.y)>3.4) continue;
+      if(Math.abs(cy-e.pos.y)>3.4) continue;
       var score=Math.hypot(cx-gx,cz-gz)+Math.abs(offs[i])*1.6;
       if(score<bestScore){ bestScore=score; best={x:cx,z:cz}; }
     }
@@ -6929,7 +7605,18 @@ function updateEnemies(dt){
     if(hasTarget) targetDist=Math.hypot(tx-e.pos.x,tz-e.pos.z);
     if(e.coverT>0) e.coverT-=dt;
     if(e.dodgeT>0) e.dodgeT-=dt;
-    if(e.jetCd>0) e.jetCd-=dt;
+    if(e.jetCd>0) e.jetCd=Math.max(0,e.jetCd-dt);
+    if(e.jetWindowT>0) e.jetWindowT=Math.max(0,e.jetWindowT-dt);
+    if(e.jetFlameT>0) e.jetFlameT-=dt;
+    if(e.escapeCd>0) e.escapeCd-=dt;
+    if(e.jetBoostIn>0){
+      e.jetBoostIn-=dt;
+      if(e.jetBoostIn<=0){ e.jetBoostIn=-1; botJetPress(e,true); }
+    }
+    if(e.reloadT>0){
+      e.reloadT-=dt;
+      if(e.reloadT<=0){ e.reloadT=0; e.ammo=e.mag; }
+    }
     if(e.hopCd>0) e.hopCd-=dt;
     if(e.reactionT>0) e.reactionT-=dt;
     if(hasTarget&&e.seesTarget) e.aimFocus=Math.min(1,e.aimFocus+dt*0.55);
@@ -6948,9 +7635,7 @@ function updateEnemies(dt){
         var dl=Math.hypot(e.dodgeX,e.dodgeZ)||1;
         e.dodgeX/=dl; e.dodgeZ/=dl;
         e.dodgeT=0.6;
-        if(gd<4.6&&e.type!=='tank'&&e.jetCd<=0){
-          e.jetT=Math.max(e.jetT,0.5); e.jetCd=2.6;
-        }
+        if(gd<4.6) botJetPress(e,gd<3.0);
       }
     }
     /* chalna — goal ki kism ke hisaab se.
@@ -6989,10 +7674,13 @@ function updateEnemies(dt){
        (e.goalKind==='cover'&&goalDist<=1.4))){
       e.strafeT-=dt;
       if(e.strafeT<=0){ e.strafeDir*=-1; e.strafeT=rand(0.8,2.1); }
-      if(combatRange&&e.seesTarget&&e.hopCd<=0&&e.type!=='tank'&&
+      if(combatRange&&e.seesTarget&&e.hopCd<=0&&
          e.coverT<=0&&Math.random()<dt*0.35){
-        e.jetT=Math.max(e.jetT,0.42); e.strafeDir*=-1;
-        e.hopCd=rand(2.6,5.2);
+        /* kabhi chhoti jump, kabhi double-tap boost — player jaisa */
+        if(botJetPress(e,Math.random()<(e.type==='tank'?0.12:0.24))){
+          e.strafeDir*=-1;
+          e.hopCd=rand(2.6,5.2)*(e.type==='tank'?1.7:1);
+        }else e.hopCd=0.45; /* recharge chal raha hai, thodi der baad phir */
       }
       var fx=hasTarget?(tx-e.pos.x)/Math.max(0.1,targetDist):Math.sin(e.yaw);
       var fz=hasTarget?(tz-e.pos.z)/Math.max(0.1,targetDist):Math.cos(e.yaw);
@@ -7009,7 +7697,7 @@ function updateEnemies(dt){
     if(mLen>0.01){
       var dirX=moveX/mLen, dirZ=moveZ/mLen;
       /* deewaar saamne hai to takrane ki jagah kinare se ghum jao */
-      if(e.dodgeT<=0&&!e.cfg.fly){
+      if(e.dodgeT<=0&&e.onGround){
         var ahead=pointBlocked(e.pos.x+dirX*2.0,e.pos.z+dirZ*2.0,e.pos.y,0.55);
         if(ahead&&ahead.top>e.pos.y+1.35&&e.goalY<ahead.top-0.4){
           var rots=[0.96,-0.96,1.65,-1.65,2.4,-2.4];
@@ -7058,46 +7746,71 @@ function updateEnemies(dt){
         e.idleT=0; e.coverT=0; e.atGoal=false;
         if(e.goalKind==='cover'||e.goalKind==='heal') e.goalKind='hunt';
         botPickDetour(e,e.goalX,e.goalZ);
-        if(!e.cfg.fly&&e.type!=='tank') e.jetT=Math.max(e.jetT,0.55);
+        botJetPress(e,e.goalY>e.pos.y+2.1);
         e.thinkT=Math.min(e.thinkT,0.12);
       }
     }
-    /* ---- unchai: jetpack ---- */
+    /* ---- unchai: jetpack + gravity, player wale hi niyam ----
+       Koi hover nahi: tap par impulse, baaki samay gravity kheenchti
+       hai, land karte hi chhoti jump phir taiyaar. */
     var groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
-    var jetting=false;
-    if(e.cfg.fly){
-      var hoverY=clamp(Math.max(groundY+3.1,e.goalY+2.6),2.6,17);
-      e.hoverBase+=(hoverY-e.hoverBase)*Math.min(1,dt*1.1);
-      e.pos.y=e.hoverBase+Math.sin(game.time*2.1+e.seed)*0.4;
-      jetting=true;
-    }else{
-      var targetAbove=hasTarget&&e.seesTarget&&(ty-1.25)>e.pos.y+3&&targetDist<23;
-      if(e.hp<e.maxHp*0.3&&e.seesTarget&&e.jetCd<=0&&e.type!=='tank'&&
-         Math.random()<dt*0.45){
-        e.jetT=0.85; e.jetCd=4.2;   /* ghayal — jet se jagah badlo */
+    /* ghayal hai to boost se jagah badlo (recharge ke niyam ke andar) */
+    if(e.hp<e.maxHp*0.3&&e.seesTarget&&e.escapeCd<=0&&
+       Math.random()<dt*0.5){
+      if(botJetPress(e,true)) e.escapeCd=rand(4,7);
+      else e.escapeCd=0.6;
+    }
+    /* goal ya nishana upar hai to utni hi jump jitni zaruri:
+       halki unchai par chhoti, zyada par double-tap boost */
+    var needUp=0;
+    if(goalDist<12) needUp=Math.max(needUp,e.goalY-e.pos.y);
+    if(hasTarget&&e.seesTarget&&targetDist<20)
+      needUp=Math.max(needUp,(ty-1.25)-e.pos.y);
+    if(needUp>1.15&&(e.onGround||e.vy<0.5))
+      botJetPress(e,needUp>2.05);
+    /* chalte hue aage badh hi nahi raha — chhoti jump + naya rasta */
+    if(moving>0.4&&movedDist<dt*e.speed*0.24&&e.onGround){
+      e.stuckT+=dt;
+      if(e.stuckT>0.45){
+        e.stuckT=0;
+        botJetPress(e,needUp>2.05);
+        if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
       }
-      var wantUp=(e.goalY>e.pos.y+1.7&&goalDist<16)||e.jetT>0||targetAbove;
-      if(targetAbove&&e.jetT<=0&&e.pos.y>(ty-1.25)-1.2) wantUp=false;
-      if(moving>0.4&&movedDist<dt*e.speed*0.24&&e.pos.y<=groundY+0.1){
-        e.stuckT+=dt;
-        if(e.stuckT>0.45){
-          e.jetT=0.8; e.stuckT=0;
-          if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
-        }
-      }else e.stuckT=0;
-      if(e.jetT>0) e.jetT-=dt;
-      if(wantUp&&state==='playing'){
-        jetting=true;
-        e.vy=Math.min(e.vy+40*dt,8.6);
-      }else{
-        e.vy-=23*dt;
-        if(e.vy<-24) e.vy=-24;
+    }else e.stuckT=0;
+    /* gravity hamesha, sab par barabar */
+    var prevY=e.pos.y, fallV=e.vy;
+    e.vy-=23*dt;
+    if(e.vy<-26) e.vy=-26;
+    e.pos.y+=e.vy*dt;
+    if(e.pos.y>27){ e.pos.y=27; e.vy=Math.min(e.vy,0); }
+    /* swept landing: tez girte hue bhi chhat ke aar-paar nahi */
+    var landY=-1;
+    if(e.vy<=0){
+      for(var bi2=0;bi2<blockers.length;bi2++){
+        var bb2=blockers[bi2];
+        if(bb2.top>landY&&prevY>=bb2.top-0.12&&e.pos.y<=bb2.top&&
+           e.pos.x>bb2.minX-0.35&&e.pos.x<bb2.maxX+0.35&&
+           e.pos.z>bb2.minZ-0.35&&e.pos.z<bb2.maxZ+0.35)
+          landY=bb2.top;
       }
-      e.pos.y+=e.vy*dt;
-      if(e.pos.y<=groundY){
-        e.pos.y=groundY; e.vy=0;
+    }
+    groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
+    if(landY>groundY) groundY=landY;
+    if(e.pos.y<=groundY){
+      if(!e.onGround&&fallV<-7){
+        var ldp=audioDistPan(e.pos);
+        sfx.land(clamp(-fallV/18,0.25,0.8),ldp.dist,ldp.pan);
+        spawnParticles(e.pos,8,0x9df3ff,2,0.4,0.8,3.5,0.35);
       }
-      if(e.pos.y>26){ e.pos.y=26; e.vy=Math.min(e.vy,0); }
+      e.pos.y=groundY; e.vy=0; e.onGround=true;
+      e.jetSmallUsed=false; /* land = agli chhoti jump taiyaar */
+    }else if(e.pos.y>groundY+0.05){
+      e.onGround=false;
+    }
+    var jetting=e.jetFlameT>0;
+    if(jetting&&Math.random()<0.75){
+      tmpV.set(e.pos.x+rand(-0.3,0.3),e.pos.y+0.2,e.pos.z+rand(-0.3,0.3));
+      spawnParticles(tmpV,2,Math.random()<0.62?0xff9100:0x66d9ff,1,0.38,-7,0,0.25);
     }
     e.flames.forEach(function(f){
       f.visible=jetting;
@@ -7123,11 +7836,11 @@ function updateEnemies(dt){
     var hSpeed=dt>0?movedDist/dt:0;
     var speedFrac=clamp(hSpeed/Math.max(0.1,e.speed),0,1);
     e.walkPhase+=dt*(hSpeed>0.4?hSpeed*2.05:2);
-    var airborne=e.cfg.fly||e.pos.y>groundY+0.28;
+    var airborne=!e.onGround&&e.pos.y>groundY+0.28;
     var swing=Math.sin(e.walkPhase)*0.62*speedFrac;
     if(airborne){
       /* udte hue pair peeche latke, ghutne mude */
-      var trail=e.cfg.fly?0.42:clamp(0.3-e.vy*0.02,0.05,0.55);
+      var trail=clamp(0.3-e.vy*0.02,0.05,0.55);
       e.legL.rotation.x+=(trail-e.legL.rotation.x)*Math.min(1,dt*6);
       e.legR.rotation.x+=(trail*0.55-e.legR.rotation.x)*Math.min(1,dt*6);
       e.kneeL.rotation.x+=(0.72-e.kneeL.rotation.x)*Math.min(1,dt*6);
@@ -7146,14 +7859,17 @@ function updateEnemies(dt){
     e.foreR.rotation.x=-0.28-aimPitch*0.25+e.recoilT*0.1;
     e.armL.rotation.x=-0.92-aimPitch*0.68-swing*0.07+breathe;
     e.foreL.rotation.x=-0.95+aimPitch*0.2;
-    e.gunGroup.position.set(0.16,1.52+e.recoilT*0.025,0.34-e.recoilT*0.075);
-    e.gunGroup.rotation.x=-aimPitch+e.recoilT*0.13;
+    var botReloadDip=e.reloadT>0?
+      Math.sin((1-e.reloadT/e.reloadDur)*Math.PI)*0.38:0;
+    e.gunGroup.position.set(0.16,
+      1.52+e.recoilT*0.025-botReloadDip*0.22,0.34-e.recoilT*0.075);
+    e.gunGroup.rotation.x=-aimPitch+e.recoilT*0.13+botReloadDip;
     var wantHeadYaw=hasTarget?0:Math.sin(game.time*0.65+e.seed)*0.3;
     e.headYaw+=(wantHeadYaw-e.headYaw)*Math.min(1,dt*4);
     e.head.rotation.y=e.headYaw;
     e.head.rotation.x=-aimPitch*0.65+e.flinchT*0.28;
     /* shareer ka jhukaav: daud mein aage, strafe mein side, saans idle mein */
-    var lean=(e.cfg.fly?0.36:airborne?0.2:speedFrac*0.15)-e.flinchT*0.2;
+    var lean=(airborne?0.2:speedFrac*0.15)-e.flinchT*0.2;
     e.rig.rotation.x+=(lean-e.rig.rotation.x)*Math.min(1,dt*7);
     e.rig.rotation.z=Math.sin(e.walkPhase)*0.045*speedFrac+
       ((combatRange||e.atGoal)?-e.strafeDir*0.055:0);
@@ -7192,9 +7908,15 @@ function updateEnemies(dt){
         botGrenadeGateT=rand(11,18);
       }else e.grenadeCd=3;
     }
-    /* ---- goli chalana: dikhe tabhi, reaction ke baad ---- */
+    /* magazine kam bacha aur nishana nahi dikh raha — pehle reload,
+       jaise asli khiladi karta hai */
+    if(e.reloadT<=0&&e.ammo<=Math.ceil(e.mag*0.25)&&
+       (!e.seesTarget||e.coverT>0)&&e.spawnT>1)
+      startBotReload(e);
+    /* ---- goli chalana: dikhe tabhi, reaction ke baad,
+       aur reload ke time bilkul nahi ---- */
     if(state==='playing'&&e.spawnT>0.75&&hasTarget&&targetDist<56&&
-       e.seesTarget&&e.reactionT<=0){
+       e.seesTarget&&e.reactionT<=0&&e.reloadT<=0){
       e.shootT-=dt;
       if(e.burstLeft>0){
         e.burstT-=dt;
@@ -7221,6 +7943,9 @@ function updateEnemies(dt){
   }
 }
 function botShoot(e,tx,ty,tz,dist){
+  if(e.reloadT>0) return;      /* reload mein goli nahi chalti */
+  if(e.ammo<=0){ startBotReload(e); return; }
+  e.ammo--;
   var from=new THREE.Vector3();
   e.tip.getWorldPosition(from);
   var target=new THREE.Vector3(tx,ty,tz);
@@ -7245,7 +7970,9 @@ function botShoot(e,tx,ty,tz,dist){
   e.recoilT=1;
   fireBotBullet(from,target,34,e.cfg.dmg*e.dmgScale,e.team,e,e.accent);
   spawnParticles(from,4,e.accent,1.6,0.25,0.4,1);
-  if(dist<36) sfx.eshoot();
+  var sdp=audioDistPan(e.pos);
+  sfx.eshoot(e.gunId,sdp.dist,sdp.pan);
+  if(e.ammo<=0) startBotReload(e);
 }
 function updateBullets(dt){
   ebullets.forEach(function(b){
@@ -7266,11 +7993,23 @@ function updateBullets(dt){
       var bl=blockers[i];
       if(p.x>bl.minX&&p.x<bl.maxX&&p.z>bl.minZ&&p.z<bl.maxZ&&p.y<bl.top&&p.y>bl.bottom){
         spawnParticles(p,6,0xffb300,2.4,0.35,1,6);
+        var wdp=audioDistPan(p);
+        if(wdp.dist<20) sfx.impact(wdp.dist,wdp.pan);
         killBullet();
         return;
       }
     }
     if(state!=='playing') return;
+    /* goli kaan ke paas se guzre to sar-sarahat */
+    if(!b.whizzed&&b.team!=='blue'&&!player.dead){
+      var wdx=p.x-player.pos.x,wdz=p.z-player.pos.z;
+      var wdy=p.y-(player.pos.y+1.55);
+      var wd2=wdx*wdx+wdz*wdz+wdy*wdy;
+      if(wd2<7.5&&wd2>0.8){
+        b.whizzed=true;
+        sfx.whiz(audioDistPan(p).pan);
+      }
+    }
     /* tumhe lagi? (sirf dushman ki goli) */
     if(b.team!=='blue'&&!player.dead){
       var dx=p.x-player.pos.x,dz=p.z-player.pos.z;
@@ -7355,6 +8094,17 @@ function updateCapture(dt){
       }
     });
     p.blueIn=blueIn; p.redIn=redIn;
+    var playerOnPoint=!player.dead&&
+      Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<p.radius&&
+      Math.abs(player.pos.y-p.y)<4.2;
+    if(playerOnPoint&&!p.contested&&blueIn>0&&p.progress<100){
+      var bucket=Math.floor(Math.max(0,p.progress)/12.5);
+      if(p._tickBucket!==bucket){
+        if(p._tickBucket!=null&&bucket>p._tickBucket)
+          sfx.captureTick(Math.max(0,p.progress));
+        p._tickBucket=bucket;
+      }
+    }else p._tickBucket=null;
     p.contested=blueIn>0&&redIn>0;
     var before=p.owner;
     if(!p.contested&&(blueIn>0||redIn>0)){
@@ -7374,7 +8124,7 @@ function updateCapture(dt){
         Math.hypot(player.pos.x-p.x,player.pos.z-p.z)<p.radius+2;
       if(p.owner===1){
         banner('POINT '+p.name+' CAPTURED!','BLUE TEAM KA POINT — SCORE BADH RAHA HAI',2000);
-        sfx.wave();
+        sfx.capture(true);
         if(playerThere){
           match.playerCaptures++;
           game.score+=150;
@@ -7382,7 +8132,7 @@ function updateCapture(dt){
         }
       }else{
         banner('POINT '+p.name+' GAYA!','RED TEAM NE POINT LE LIYA — WAPAS CHHEENO!',2000);
-        sfx.over();
+        sfx.capture(false);
       }
       spawnParticles(new THREE.Vector3(p.x,p.y+2,p.z),46,
         p.owner===1?0x00c8ff:0xff2d55,6,1,4,5);
@@ -7450,7 +8200,7 @@ function updateMatch(dt){
       player.hp=Math.min(player.maxHp,player.hp+22);
       player.fuel=player.maxFuel;
       banner('WAVE '+game.wave+' CLEAR!','+'+bonus+' BONUS · AGLI WAVE AA RAHI HAI',2600);
-      sfx.pickup();
+      sfx.waveClear();
       spawnPickup(new THREE.Vector3(player.pos.x+rand(-6,6),player.pos.y,
         player.pos.z+rand(-6,6)));
       updateHUD();
@@ -7460,6 +8210,13 @@ function updateMatch(dt){
   /* mode matches: timer + capture (respawn countdown death screen se) */
   if(match.mode==='capture') updateCapture(dt);
   match.timeLeft-=dt;
+  if(match.timeLeft<=10.5&&match.timeLeft>0){
+    var secLeft=Math.ceil(match.timeLeft);
+    if(match._tickSec!==secLeft){
+      match._tickSec=secLeft;
+      sfx.tick(secLeft<=3);
+    }
+  }
   if(match.timeLeft<=0){
     match.timeLeft=0;
     endMatch();
@@ -7636,10 +8393,14 @@ window.__game={state:function(){return state;},start:startGame,
     ratio:renderer.getPixelRatio(),composer:!!(composer&&useComposer)};},
   jetInfo:function(){return {cd:jetCd,window:jetWindowT,boosted:jetBoosted,
     vy:player.vel.y,y:player.pos.y,onGround:player.onGround};},
+  audioInfo:function(){return {soundOn:soundOn,music:musicMode,
+    ctx:AC?AC.state:'none'};},
   inputInfo:function(){return {joy:{x:joyVec.x,y:joyVec.y,mag:joyVec.mag}};},
   botInfo:function(){return enemies.map(function(e){return {name:e.name,
     team:e.team,sees:e.seesTarget,cover:e.coverT>0,dodge:e.dodgeT>0,
     x:e.pos.x,y:e.pos.y,z:e.pos.z,goalKind:e.goalKind,detour:e.detourT>0,dead:e.dead,
+    vy:e.vy,onGround:e.onGround,jetCd:e.jetCd,jetWindow:e.jetWindowT,
+    ammo:e.ammo,mag:e.mag,reloading:e.reloadT>0,grenades:e.grenades,
     focus:Math.round(e.aimFocus*100)/100,
     outline:(function(){var n=0;e.group.traverse(function(o){
       if(o.name==='outline')n++;});return n;})()};});},
