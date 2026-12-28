@@ -12,9 +12,11 @@
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; height:100%; overflow:hidden; background:#04070f; }
-  body { font-family:'Rajdhani',system-ui,sans-serif; color:#e8f4ff; user-select:none; -webkit-user-select:none; touch-action:none; }
-  #game { position:fixed; inset:0; }
+  body { font-family:'Rajdhani',system-ui,sans-serif; color:#e8f4ff; user-select:none; -webkit-user-select:none; touch-action:none;
+    overscroll-behavior:none; -webkit-touch-callout:none; }
+  #game { position:fixed; inset:0; touch-action:none; }
   #game canvas { display:block; touch-action:none; }
+  #controls,.ctlBtn,#joyBase { touch-action:none; -webkit-touch-callout:none; }
   button { font-family:inherit; cursor:pointer; min-height:44px; }
   .hidden { display:none !important; }
 
@@ -132,6 +134,24 @@
     background:radial-gradient(circle at 36% 28%,rgba(180,120,30,.45),rgba(46,28,4,.62) 74%); }
   #btnJet.on { background:radial-gradient(circle at 36% 28%,rgba(255,215,130,.95),rgba(205,125,0,.9) 76%);
     box-shadow:0 0 26px rgba(255,170,0,.9); }
+  /* JET cooldown: gol ghadi jaisi ring + bacha hua samay button par hi */
+  #btnJet .jRing { position:absolute; inset:-3px; border-radius:50%; pointer-events:none;
+    background:conic-gradient(rgba(255,196,64,.95) calc(var(--jfill,1)*1turn),rgba(255,255,255,.14) 0);
+    -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));
+    mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px)); }
+  #btnJet .jCd { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none;
+    font-family:'Orbitron',monospace; font-size:17px; font-weight:900; color:#ffe082;
+    text-shadow:0 1px 5px rgba(0,0,0,.9); opacity:0; }
+  #btnJet.cooling { filter:saturate(.45) brightness(.78); }
+  #btnJet.cooling svg,#btnJet.cooling .blab { opacity:.35; }
+  #btnJet.cooling .jCd { opacity:1; }
+  #btnJet.window { border-color:#ffd740; box-shadow:0 0 26px rgba(255,183,0,.95);
+    animation:jetPulse .38s ease-in-out infinite alternate; }
+  @keyframes jetPulse { from { box-shadow:0 0 14px rgba(255,183,0,.65); }
+    to { box-shadow:0 0 32px rgba(255,183,0,1); } }
+  @media (prefers-reduced-motion:reduce) { #btnJet.window { animation:none; } }
+  #joyBase.on { border-color:rgba(160,230,255,.85);
+    box-shadow:inset 0 0 0 6px rgba(120,210,255,.12),0 0 20px rgba(0,180,255,.45); }
   #btnReload,#btnAds { width:58px; height:58px; }
   #btnGrenade { width:62px; height:62px; border-color:rgba(255,150,90,.75);
     background:radial-gradient(circle at 36% 28%,rgba(150,70,25,.5),rgba(40,16,4,.64) 74%); }
@@ -943,7 +963,7 @@
 
 <div id="controls">
   <div id="joyBase" aria-label="Move joystick"><div id="joyKnob"></div></div>
-  <button class="ctlBtn" id="btnJet" aria-label="Jetpack jump button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11.5 12 5l7 6.5M5 17.5 12 11l7 6.5" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="blab">JET</span></button>
+  <button class="ctlBtn" id="btnJet" aria-label="Jetpack jump button, single tap chhoti jump, double tap boost jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11.5 12 5l7 6.5M5 17.5 12 11l7 6.5" fill="none" stroke="#fff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="blab" id="jetLab">JET</span><span class="jRing" aria-hidden="true"></span><span class="jCd" id="jetCd" aria-hidden="true"></span></button>
   <button class="ctlBtn" id="btnReload" aria-label="Reload button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path fill="#fff" d="M20.6 2.8v5.4h-5.4z"/></svg><span class="blab">RELOAD</span></button>
   <button class="ctlBtn" id="btnAds" aria-label="Scope aim button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.4" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M12 1.8v5M12 17.2v5M1.8 12h5M17.2 12h5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="12" r="1.7" fill="#ffd740"/></svg><span class="blab">SCOPE</span></button>
   <button class="ctlBtn" id="btnGrenade" aria-label="Grenade phenko button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 2.6c2.6.7 4.4 2.6 5 5.2l-3.2 1.1c-.4-1.7-1.5-3-3-3.6z" fill="#c9d6e2"/><rect x="9.6" y="4.4" width="4.6" height="3.4" rx="1" transform="rotate(18 12 6)" fill="#26313f"/><path d="M8.2 8.6c-2 1.3-3.2 3.4-3.2 5.9 0 4 3.1 7.1 7 7.1s7-3.1 7-7.1c0-2.5-1.2-4.6-3.2-5.9z" fill="#4d6b35"/><path d="M5.6 12.4h12.8M6.4 16.6h11.2M12 8.4v13" fill="none" stroke="#2e4420" stroke-width="1.7"/><circle cx="12" cy="14.6" r="1.9" fill="#ffd740"/></svg><span class="blab">GRENADE</span><span class="gRing" aria-hidden="true"></span><span class="gCount" id="grenadeCount">3</span></button>
@@ -1154,7 +1174,7 @@ var CLASSES=[
   armor:0xd7e3ea, armor2:0x7fb4c9, accent:0x00c8e8, visor:0x00e5ff, bulk:0.86, height:0.96, crest:'antenna'},
  {id:'tank', hero:'BRAM', name:'TANK', desc:'Pahad jaisa kavach. Dheere chalta hai, par marta nahi.', hp:190, shield:90, speed:6.6, dmg:1.15, fuel:70, jet:0.85,
   armor:0x59616b, armor2:0x8a5a24, accent:0xff8c1a, visor:0xffb300, bulk:1.28, height:1.04, crest:'horns'},
- {id:'saboteur', hero:'SHADE', name:'SABOTEUR', desc:'Chhupa rustam. Har goli bhari padti hai, jet fuel zyada.', hp:95, shield:45, speed:8.8, dmg:1.45, fuel:110, jet:1.05,
+ {id:'saboteur', hero:'SHADE', name:'SABOTEUR', desc:'Chhupa rustam. Har goli bhari padti hai, jet boost tez.', hp:95, shield:45, speed:8.8, dmg:1.45, fuel:110, jet:1.05,
   armor:0x211a33, armor2:0x453064, accent:0xa855ff, visor:0xc86bff, bulk:0.94, height:1.0, crest:'hood'},
  {id:'starship', hero:'STARSHIP ASSAULT', name:'STARSHIP ASSAULT',
   desc:'Bada mazboot sipahi. Halka grey kavach, narangi chest lights aur headset — aage badhkar ladta hai, peeche nahi hatta.',
@@ -1262,7 +1282,7 @@ function setJetSound(on){
 
 /* ================= THREE SETUP ================= */
 var ARENA_R=56;
-var renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+var renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,stencil:false,powerPreference:'high-performance'});
 /* kamzor/software GPU par halki quality — asli phone GPU par poori */
 var isSoftwareGL=false;
 try{
@@ -1272,11 +1292,12 @@ try{
   isSoftwareGL=/swiftshader|llvmpipe|software/i.test(gpuName);
 }catch(e){}
 function fitPixelRatio(){
-  /* phone ki asli sharpness: DPR 2.5 tak, kul ~3.6M pixel budget.
-     Pehle 1.5 cap + 1.5M budget tha, isliye sab dhundhla dikhta tha. */
+  /* phone ki asli sharpness: DPR 2.75 tak, kul ~4.4M pixel budget.
+     Kinare aur door ki cheezein saaf dikhti hain; agar phone garam/
+     dheere ho to adaptive quality khud ek-ek kadam neeche le jati hai. */
   var px=window.innerWidth*window.innerHeight;
   if(isSoftwareGL) return 1;
-  return Math.max(0.85,Math.min(window.devicePixelRatio||1,2.25,Math.sqrt(3000000/Math.max(1,px))));
+  return Math.max(0.85,Math.min(window.devicePixelRatio||1,2.75,Math.sqrt(4400000/Math.max(1,px))));
 }
 renderer.setPixelRatio(Math.min(fitPixelRatio(),1.6)); /* menu */
 renderer.setSize(window.innerWidth,window.innerHeight);
@@ -1289,7 +1310,7 @@ $('game').appendChild(renderer.domElement);
 
 var scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x0a1830,0.0058);
-var camera=new THREE.PerspectiveCamera(74,window.innerWidth/window.innerHeight,0.08,420);
+var camera=new THREE.PerspectiveCamera(74,window.innerWidth/window.innerHeight,0.1,380);
 scene.add(camera);
 setTimeout(function(){
   try{
@@ -1303,13 +1324,13 @@ setTimeout(function(){
 var composer=null, bloomPass=null, useComposer=true;
 try{
   if(isSoftwareGL) throw new Error('software gl');
-  /* unche pixel-ratio par MSAA ki zaroorat kam, bojh zyada — wahan band */
+  /* MSAA hamesha: unche ratio par 2x, neeche 4x — kinare saaf, bojh sambhla */
   var msaaRT=new THREE.WebGLRenderTarget(window.innerWidth,window.innerHeight,
-    {samples:fitPixelRatio()>=1.8?0:4,type:THREE.HalfFloatType});
+    {samples:fitPixelRatio()>=2.4?2:4,type:THREE.HalfFloatType});
   composer=new THREE.EffectComposer(renderer,msaaRT);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.addPass(new THREE.RenderPass(scene,camera));
-  bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(Math.ceil(window.innerWidth/2),Math.ceil(window.innerHeight/2)),0.26,0.5,0.82);
+  bloomPass=new THREE.UnrealBloomPass(new THREE.Vector2(Math.ceil(window.innerWidth/2),Math.ceil(window.innerHeight/2)),0.21,0.45,0.84);
   composer.addPass(bloomPass);
   composer.addPass(new THREE.OutputPass());
 }catch(e){ composer=null; useComposer=false; }
@@ -1333,11 +1354,13 @@ var sun=new THREE.DirectionalLight(0xfff2d8,2.25);
 sun.position.set(38,58,24);
 sun.castShadow=!isSoftwareGL;
 sun.shadow.mapSize.set(isSoftwareGL?1024:2048,isSoftwareGL?1024:2048);
-sun.shadow.camera.left=-64; sun.shadow.camera.right=64;
-sun.shadow.camera.top=64; sun.shadow.camera.bottom=-64;
-sun.shadow.camera.far=240; sun.shadow.bias=-0.00035; sun.shadow.normalBias=0.02;
+sun.shadow.camera.left=-37; sun.shadow.camera.right=37;
+sun.shadow.camera.top=37; sun.shadow.camera.bottom=-37;
+sun.shadow.camera.near=10; sun.shadow.camera.far=200;
+sun.shadow.bias=-0.00035; sun.shadow.normalBias=0.02;
 sun.shadow.radius=2;
-scene.add(sun);
+scene.add(sun); scene.add(sun.target);
+var sunDir=new THREE.Vector3(0.5,0.85,0.35).normalize();
 var rim=new THREE.DirectionalLight(0x3388ff,0.9); rim.position.set(-40,26,-44); scene.add(rim);
 var coreLight=new THREE.PointLight(0x00c8ff,520,90,1.9); coreLight.position.set(0,17,0); scene.add(coreLight);
 var warmLight=new THREE.PointLight(0xff8c1a,420,70,1.9); warmLight.position.set(-30,9,28); scene.add(warmLight);
@@ -1432,14 +1455,14 @@ function crackLines(g,w,h,n,alpha){
   }
 }
 function texMat(draw,rx,ry,rough,metal,extra,size){
-  var px=size||448;
+  var px=size||(isSoftwareGL?256:512);
   var t=canvasTex(px,px,function(g){
     g.save(); g.scale(px/256,px/256); draw(g,256,256); g.restore();
   });
   t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rx||1,ry||1);
   t.anisotropy=isSoftwareGL?1:Math.min(16,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():8);
-  var opts={map:t,bumpMap:t,bumpScale:0.07,roughness:rough==null?0.8:rough,
-    metalness:metal==null?0.05:metal,envMapIntensity:0.6};
+  var opts={map:t,bumpMap:t,bumpScale:0.05,roughness:rough==null?0.8:rough,
+    metalness:metal==null?0.05:metal,envMapIntensity:0.55};
   if(extra) for(var k in extra){
     if(k==='clearcoat'||k==='clearcoatRoughness') continue;
     opts[k]=extra[k];
@@ -2147,6 +2170,7 @@ function applyMap(mapId,modeId){
   renderer.toneMappingExposure=env.exposure;
   sun.color.setHex(env.sunColor); sun.intensity=env.sunInt;
   sun.position.copy(env.sunPos);
+  sunDir.copy(env.sunPos).normalize();
   hemiLight.color.setHex(env.hemiSky);
   hemiLight.groundColor.setHex(env.hemiGround);
   hemiLight.intensity=env.hemiInt;
@@ -2309,7 +2333,7 @@ mapBuilders.neon=function(){
     spawnsRed:[{x:0,z:-44,y:0},{x:-9,z:-42,y:0},{x:9,z:-42,y:0},{x:0,z:-36,y:8.95}],
     spawnsFFA:[{x:0,z:44,y:0},{x:0,z:-44,y:0},{x:-44,z:0,y:0},{x:44,z:0,y:0},
       {x:-26,z:20,y:7.15},{x:26,z:-20,y:6.75},{x:26,z:21,y:5.75},{x:-24,z:-18,y:5.55}],
-    env:{fog:0x0a1830,fogDensity:0.0034,exposure:1.07,
+    env:{fog:0x0a1830,fogDensity:0.0027,exposure:1.1,
       sunColor:0xfff2d8,sunInt:2.25,sunPos:new THREE.Vector3(38,58,24),
       hemiSky:0x8fc4e8,hemiGround:0x1a1030,hemiInt:0.62,
       rimColor:0x3388ff,rimInt:0.9,rimPos:new THREE.Vector3(-40,26,-44),
@@ -2637,7 +2661,7 @@ mapBuilders.dam=function(){
     spawnsRed:[{x:-38,z:-16,y:6},{x:38,z:-16,y:6},{x:-14,z:damZ(-14)+1,y:24.5},{x:14,z:damZ(14)+1,y:24.5}],
     spawnsFFA:[{x:0,z:44,y:0},{x:-38,z:-4,y:6},{x:38,z:-4,y:6},{x:0,z:damZ(0)+1,y:24.5},
       {x:-44,z:22,y:7.45},{x:44,z:22,y:7.45},{x:0,z:-14,y:9.6},{x:-28,z:30,y:0}],
-    env:{fog:0xc4dcea,fogDensity:0.0014,exposure:1.04,
+    env:{fog:0xc4dcea,fogDensity:0.00115,exposure:1.07,
       sunColor:0xfff3da,sunInt:3.3,sunPos:new THREE.Vector3(52,74,-30),
       hemiSky:0xbfe2ff,hemiGround:0x5d6b52,hemiInt:0.82,
       rimColor:0x9fd4ff,rimInt:0.5,rimPos:new THREE.Vector3(-50,34,40),
@@ -2923,7 +2947,7 @@ mapBuilders.favela=function(){
     spawnsRed:[{x:0,z:-47,y:8},{x:-10,z:-45,y:8},{x:10,z:-45,y:8},{x:0,z:-42,y:8}],
     spawnsFFA:[{x:0,z:48,y:0},{x:0,z:-47,y:8},{x:-40,z:34,y:0},{x:40,z:34,y:0},
       {x:-24,z:2,y:4},{x:24,z:2,y:4},{x:-24,z:-28,y:8},{x:40,z:-28,y:8}],
-    env:{fog:0xdd9a76,fogDensity:0.0018,exposure:1.06,
+    env:{fog:0xdd9a76,fogDensity:0.00145,exposure:1.09,
       sunColor:0xffb37a,sunInt:2.9,sunPos:new THREE.Vector3(-64,42,34),
       hemiSky:0xffd9b8,hemiGround:0x5c4a3e,hemiInt:0.8,
       rimColor:0xff9e7a,rimInt:0.65,rimPos:new THREE.Vector3(46,30,-50),
@@ -4445,9 +4469,10 @@ function buildBotMesh(type,team,seed){
     armor:armor,armor2:armor2,tip:tip,flames:flames,accent:col.accent};
 }
 function makeNameplate(bot){
-  var c=document.createElement('canvas'); c.width=256; c.height=76;
+  var c=document.createElement('canvas'); c.width=384; c.height=114;
   var tex=new THREE.CanvasTexture(c);
   tex.colorSpace=THREE.SRGBColorSpace;
+  tex.anisotropy=isSoftwareGL?1:4;
   var spr=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
   spr.scale.set(1.9,0.56,1); spr.renderOrder=20;
   spr.position.y=2.52;
@@ -4461,18 +4486,18 @@ function drawNameplate(bot,force){
   if(!force&&Math.abs(frac-bot.nameplate.last)<0.01) return;
   bot.nameplate.last=frac;
   var g=bot.nameplate.canvas.getContext('2d');
-  g.clearRect(0,0,256,76);
-  g.font='900 34px Rajdhani, Arial';
+  g.clearRect(0,0,384,114);
+  g.font='900 51px Rajdhani, Arial';
   g.textAlign='center';
-  g.shadowColor='rgba(0,0,0,0.95)'; g.shadowBlur=6;
+  g.shadowColor='rgba(0,0,0,0.95)'; g.shadowBlur=9;
   g.fillStyle=bot.team==='blue'?'#7fe3ff':(bot.team==='red'?'#ff8fa3':'#ffd98a');
-  g.fillText(bot.name,128,36);
+  g.fillText(bot.name,192,54);
   g.shadowBlur=0;
-  g.fillStyle='rgba(4,10,20,0.78)'; g.fillRect(34,46,188,15);
+  g.fillStyle='rgba(4,10,20,0.78)'; g.fillRect(51,69,282,22);
   g.fillStyle=frac>0.45?'#00e676':(frac>0.22?'#ffb300':'#ff2d55');
-  g.fillRect(37,49,182*frac,9);
-  g.strokeStyle='rgba(255,255,255,0.7)'; g.lineWidth=1.4;
-  g.strokeRect(34.7,46.7,186.6,13.6);
+  g.fillRect(55,73,273*frac,14);
+  g.strokeStyle='rgba(255,255,255,0.7)'; g.lineWidth=2;
+  g.strokeRect(52,70,280,20);
   bot.nameplate.tex.needsUpdate=true;
 }
 function spawnBot(opts){
@@ -4513,6 +4538,9 @@ function spawnBot(opts){
     targetVelX:0,targetVelZ:0,tX:null,tY:0,tZ:null,
     coverT:0,coverCd:rand(1,3),coverX:0,coverZ:0,coverY:0,crouchMix:0,
     dodgeT:0,dodgeX:0,dodgeZ:0,jetCd:0,hopCd:rand(2,5),
+    goalKind:'none',goalX:spawn.x,goalZ:spawn.z,goalY:spawn.y||0,atGoal:false,
+    detourT:0,detourX:0,detourZ:0,idleT:0,watchT:0,watchX:spawn.x,watchZ:spawn.z,
+    roamX:null,roamZ:null,
     lastAttacker:null,lastHurtT:-99,healGoal:false,
     lastX:spawn.x,lastZ:spawn.z
   };
@@ -4557,6 +4585,9 @@ function respawnBot(bot){
   bot.shootT=rand(1,1.8); bot.burstLeft=0; bot.flash=0;
   bot.seesTarget=false; bot.aimFocus=0; bot.reactionT=0;
   bot.coverT=0; bot.dodgeT=0; bot.lastAttacker=null; bot.prevTargetKey=null;
+  bot.goalKind='none'; bot.detourT=0; bot.idleT=0; bot.watchT=0;
+  bot.watchX=bot.pos.x; bot.watchZ=bot.pos.z; bot.stuckT=0; bot.jetT=0;
+  bot.roamX=null; bot.roamZ=null; bot.thinkT=rand(0,0.25);
   bot.recoilT=0; bot.flinchT=0; bot.deathT=0;
   bot.rig.rotation.set(0,0,0); bot.rig.position.y=0;
   if(bot.nameplate) bot.nameplate.spr.visible=true;
@@ -4629,6 +4660,11 @@ var shake=0, recoil=0, bobT=0, fovKick=0, menuT=0;
 var keys={};
 var joyVec={x:0,y:0,mag:0};
 var jetHeld=false;
+/* JET naya hisaab: single tap = chhoti jump, turant doosra tap (0.38s ke
+   andar) = boost jump chhat tak. Uske baad 2.5 second cooldown.
+   Hold karke badal tak udna band. */
+var JET_COOLDOWN=2.5, JET_DOUBLE_WINDOW=0.38;
+var jetCd=0, jetWindowT=0, jetBoosted=false, jetFlameT=0, jetUiCache='';
 var customizing=false;
 var adsOn=false, adsMix=0;
 
@@ -4679,6 +4715,7 @@ function resetGame(){
   player.maxFuel=c.fuel; player.fuel=c.fuel;
   player.onGround=true; player.boostT=0; player.dead=false; player.lastHurt=-99;
   player.protectT=0;
+  resetJet();
   weapon.mag=selectedGun().mag; weapon.reloadDur=selectedGun().reload;
   weapon.ammo=weapon.mag; weapon.firing=false; weapon.reloading=0; weapon.fireT=0;
   resetGrenades();
@@ -4736,6 +4773,7 @@ function setupMatch(){
 }
 function startGame(){
   initAudio();
+  resetAllInputs();
   setAds(false);
   applyMap(selectedMap().id,selectedMode().id);
   resetGame();
@@ -4760,7 +4798,7 @@ function startGame(){
 }
 function pauseGame(){
   if(state!=='playing'||deathActive) return; /* death screen par pause nahi */
-  state='paused'; clearAutoShoot(); setJetSound(false);
+  state='paused'; clearAutoShoot(); setJetSound(false); resetAllInputs();
   $('pauseScreen').classList.remove('hidden');
   if(document.pointerLockElement) document.exitPointerLock();
 }
@@ -4962,6 +5000,7 @@ function respawnPlayer(){
   player.hp=player.maxHp;
   player.shield=player.maxShield;
   player.fuel=player.maxFuel;
+  resetJet();
   player.dead=false;
   player.protectT=1.6;
   player.lastHurt=game.time;
@@ -5501,41 +5540,78 @@ function updateAutoShoot(dt){
   if(locked&&weapon.ammo<=0&&weapon.reloading<=0) startReload();
 }
 
-/* ================= INPUT ================= */
+/* ================= INPUT =================
+   Har control ek ungli ka gulam hai: jo pointerId pehle aaya wahi chalega,
+   doosri ungli use badal nahi sakti. Pointer capture ki wajah se ungli
+   button/joystick se bahar fisal jaye tab bhi control haath mein rehta hai,
+   aur up/cancel sirf wahi ungli maani jati hai jisne shuru kiya tha. */
+var inputResetFns=[];
+function resetAllInputs(){
+  for(var i=0;i<inputResetFns.length;i++){ try{ inputResetFns[i](); }catch(e){} }
+  for(var k in keys) keys[k]=false;
+  jetHeld=false;
+}
 function bindHold(el,on,off){
-  function start(e){ e.preventDefault(); if(customizing) return; el.classList.add('on'); on(); }
-  function end(e){ if(e) e.preventDefault(); el.classList.remove('on'); if(off) off(); }
+  var activeId=null;
+  function start(e){
+    if(customizing||activeId!==null) return;
+    e.preventDefault();
+    activeId=e.pointerId;
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    el.classList.add('on'); on(e);
+  }
+  function end(e){
+    if(activeId===null||(e&&e.pointerId!==activeId)) return;
+    activeId=null; el.classList.remove('on'); if(off) off(e);
+  }
   el.addEventListener('pointerdown',start);
   el.addEventListener('pointerup',end);
   el.addEventListener('pointercancel',end);
-  el.addEventListener('pointerleave',function(e){ if(e.buttons===0) end(e); });
+  el.addEventListener('lostpointercapture',end);
   el.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  inputResetFns.push(function(){ end(null); });
+}
+function bindTap(el,fn){
+  var activeId=null;
+  el.addEventListener('pointerdown',function(e){
+    if(activeId!==null) return;
+    e.preventDefault();
+    activeId=e.pointerId;
+    try{ el.setPointerCapture(e.pointerId); }catch(err){}
+    fn(e);
+  });
+  function end(e){ if(e&&e.pointerId===activeId) activeId=null; }
+  el.addEventListener('pointerup',end);
+  el.addEventListener('pointercancel',end);
+  el.addEventListener('lostpointercapture',end);
+  el.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  inputResetFns.push(function(){ activeId=null; });
 }
 bindHold($('btnJet'),
   function(){ initAudio(); jetPress(); },
   function(){ jetHeld=false; });
-$('btnReload').addEventListener('click',function(){ initAudio(); if(!customizing&&state==='playing') startReload(); });
-$('btnGrenade').addEventListener('pointerdown',function(e){
-  e.preventDefault(); initAudio();
+bindTap($('btnReload'),function(){
+  initAudio(); if(!customizing&&state==='playing') startReload();
+});
+bindTap($('btnGrenade'),function(){
+  initAudio();
   if(customizing||state!=='playing') return;
   var b=$('btnGrenade'); b.classList.add('on');
   setTimeout(function(){ b.classList.remove('on'); },160);
   throwGrenade();
 });
-$('btnGrenade').addEventListener('contextmenu',function(e){ e.preventDefault(); });
 function setAds(on){
   adsOn=!!on;
   document.body.classList.toggle('ads',adsOn);
   var b=$('btnAds'); if(b) b.classList.toggle('on',adsOn);
 }
-$('btnAds').addEventListener('pointerdown',function(e){
-  e.preventDefault(); initAudio();
+bindTap($('btnAds'),function(){
+  initAudio();
   if(customizing||state!=='playing') return;
   setAds(!adsOn); sfx.ui();
 });
-$('btnAds').addEventListener('contextmenu',function(e){ e.preventDefault(); });
-$('btnPause').addEventListener('click',function(){ initAudio(); pauseGame(); });
-$('btnSound').addEventListener('click',function(){
+bindTap($('btnPause'),function(){ initAudio(); pauseGame(); });
+bindTap($('btnSound'),function(){
   initAudio(); soundOn=!soundOn;
   $('btnSound').textContent=soundOn?'♪':'✕';
   if(!soundOn) setJetSound(false); else sfx.ui();
@@ -5547,71 +5623,124 @@ $('btnAgain').addEventListener('click',startGame);
 $('btnMenu1').addEventListener('click',toMenu);
 $('btnMenu2').addEventListener('click',toMenu);
 
+function updateJetUI(force){
+  var btn=$('btnJet'); if(!btn) return;
+  var cooling=jetCd>0&&jetWindowT<=0;
+  var frac=jetWindowT>0?1:clamp(1-jetCd/JET_COOLDOWN,0,1);
+  var key=(jetWindowT>0?'w':(cooling?'c'+jetCd.toFixed(1):'r'))+Math.round(frac*40);
+  if(!force&&key===jetUiCache) return;
+  jetUiCache=key;
+  btn.style.setProperty('--jfill',frac.toFixed(3));
+  btn.classList.toggle('cooling',cooling);
+  btn.classList.toggle('window',jetWindowT>0);
+  $('jetCd').textContent=cooling?jetCd.toFixed(1):'';
+  $('jetLab').textContent=jetWindowT>0?'TAP ×2':'JET';
+}
+function resetJet(){
+  jetCd=0; jetWindowT=0; jetBoosted=false; jetFlameT=0; jetHeld=false;
+  jetUiCache=''; updateJetUI(true);
+}
 function jetPress(){
-  if(state!=='playing') return;
-  jetHeld=true;
-  if(player.onGround){
-    /* Infinity Ops wala uchhal: jump dabate hi bahut upar */
-    player.vel.y=12.5*player.cls.jet;
+  if(state!=='playing'||player.dead||customizing) return;
+  var f=0.94+(player.cls.jet-1)*0.35; /* class ka halka farak */
+  if(jetWindowT>0&&!jetBoosted){
+    /* doosra tap: boost — chhat (5-6m) tak, badal tak nahi */
+    jetBoosted=true; jetWindowT=0; jetCd=JET_COOLDOWN; jetFlameT=0.55;
+    player.vel.y=Math.max(player.vel.y,15.4*f);
+    player.onGround=false;
+    fovKick=Math.min(6,fovKick+3.2);
+    sfx.jump(); tone(320,880,0.3,'sine',0.09);
+    spawnParticles(player.pos,26,0xff9100,3.2,0.65,-2.2,2.5,0.3);
+    spawnParticles(player.pos,14,0x9df3ff,2.4,0.55,-1.6,2,0.3);
+  }else if(jetCd<=0){
+    /* pehla tap: chhoti jump (~2m), phir 0.38s boost ka mauka */
+    jetBoosted=false; jetWindowT=JET_DOUBLE_WINDOW;
+    jetCd=JET_COOLDOWN; jetFlameT=0.3;
+    player.vel.y=Math.max(player.vel.y,9.4*f);
     player.onGround=false;
     sfx.jump();
-    spawnParticles(player.pos,16,0xffb300,2.6,0.55,-1,2,0.3);
-    spawnParticles(player.pos,10,0x9df3ff,2.0,0.5,-1,2,0.3);
+    spawnParticles(player.pos,15,0xffb300,2.5,0.5,-1,2,0.3);
+    spawnParticles(player.pos,9,0x9df3ff,1.9,0.45,-1,2,0.3);
+  }else{
+    return; /* cooldown chal raha hai — button par samay dikh raha hai */
   }
+  jetHeld=true;
+  updateJetUI(true);
 }
 
-/* joystick */
+/* joystick: ungli jahan pade (base ke aas-paas), base wahi aa jata hai —
+   andhere mein base dhundna nahi padta. Ek baar pakda to doosri ungli
+   use chheen nahi sakti, aur ungli door fisle tab bhi chalta rehta hai. */
 (function(){
-  var base=$('joyBase'), knob=$('joyKnob'), activeId=null;
+  var base=$('joyBase'), knob=$('joyKnob'), activeId=null, cx=0, cy=0, maxR=54;
   function setKnob(dx,dy){
     knob.style.transform='translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))';
   }
-  function handle(e){
-    var r=base.getBoundingClientRect();
-    var cx=r.left+r.width/2, cy=r.top+r.height/2;
-    var dx=e.clientX-cx, dy=e.clientY-cy;
-    var max=r.width/2-8;
+  function handle(x,y){
+    var dx=x-cx, dy=y-cy;
     var len=Math.hypot(dx,dy);
-    if(len>max){ dx=dx/len*max; dy=dy/len*max; len=max; }
+    if(len>maxR){ dx=dx/len*maxR; dy=dy/len*maxR; len=maxR; }
     setKnob(dx,dy);
-    joyVec.x=dx/max; joyVec.y=dy/max; joyVec.mag=len/max;
-    if(joyVec.mag<0.14){ joyVec.x=0; joyVec.y=0; joyVec.mag=0; }
+    var mag=len/maxR;
+    /* halki ungli = halki chaal, poori ungli = poori raftaar */
+    var shaped=mag<0.12?0:Math.pow((mag-0.12)/0.88,0.82);
+    joyVec.x=len>0.5?dx/len*shaped:0;
+    joyVec.y=len>0.5?dy/len*shaped:0;
+    joyVec.mag=shaped;
   }
-  base.addEventListener('pointerdown',function(e){
-    e.preventDefault(); if(customizing) return; initAudio();
+  function end(e){
+    if(activeId===null||(e&&e.pointerId!==activeId)) return;
+    activeId=null; joyVec.x=0; joyVec.y=0; joyVec.mag=0; setKnob(0,0);
+    base.classList.remove('on');
+    applyLayout(); /* base apni asli (custom) jagah par wapas */
+  }
+  window.addEventListener('pointerdown',function(e){
+    if(customizing||state!=='playing'||player.dead||activeId!==null) return;
+    if(e.target&&e.target.closest&&
+       e.target.closest('.ctlBtn,#topBtns,button,input')) return;
+    var r=base.getBoundingClientRect();
+    var bx=r.left+r.width/2, by=r.top+r.height/2;
+    var d=Math.hypot(e.clientX-bx,e.clientY-by);
+    var zone=Math.max(r.width*0.95,92);
+    if(d>zone) return;
+    if(e.pointerType==='mouse'&&d>r.width/2+8) return;
+    e.preventDefault(); e.stopPropagation(); initAudio();
+    var half=r.width/2;
+    cx=clamp(e.clientX,half+4,Math.max(half+4,window.innerWidth-half-4));
+    cy=clamp(e.clientY,half+4,Math.max(half+4,window.innerHeight-half-4));
+    maxR=Math.max(34,half-8);
+    base.style.left=cx+'px'; base.style.top=cy+'px';
     activeId=e.pointerId;
     try{ base.setPointerCapture(e.pointerId); }catch(err){}
-    handle(e);
+    base.classList.add('on');
+    handle(e.clientX,e.clientY);
+  },true);
+  window.addEventListener('pointermove',function(e){
+    if(e.pointerId===activeId){ e.preventDefault(); handle(e.clientX,e.clientY); }
   });
-  base.addEventListener('pointermove',function(e){
-    if(e.pointerId===activeId) handle(e);
-  });
-  function end(e){
-    if(e.pointerId!==activeId) return;
-    activeId=null; joyVec.x=0; joyVec.y=0; joyVec.mag=0; setKnob(0,0);
-  }
-  base.addEventListener('pointerup',end);
-  base.addEventListener('pointercancel',end);
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',end);
+  base.addEventListener('lostpointercapture',end);
+  inputResetFns.push(function(){ end(null); });
 })();
 
-/* look drag on canvas + desktop pointer lock (aim only, auto-shoot) */
+/* look drag on canvas + desktop pointer lock (aim only, auto-shoot).
+   Aim wali ungli bhi pakki: beech mein doosri ungli canvas chhu le to
+   aim nahi tootta — wahi purani dikkat thi, retouch karna padta tha. */
 (function(){
   var cvs=renderer.domElement;
   var lookId=null,lastX=0,lastY=0,moved=0,downT=0;
   cvs.addEventListener('pointerdown',function(e){
     initAudio();
-    if(state!=='playing') return;
-    if(e.pointerType==='mouse'){
-      if(document.pointerLockElement===cvs){
-        /* auto-shoot: mouse sirf aim karega, fire khud hoga */
-      }else{
-        lookId=e.pointerId; lastX=e.clientX; lastY=e.clientY; moved=0; downT=performance.now();
-      }
-    }else{
-      lookId=e.pointerId; lastX=e.clientX; lastY=e.clientY; moved=0;
-    }
+    if(state!=='playing'||customizing||player.dead) return;
+    if(lookId!==null) return; /* aim pehle se ek ungli ke paas hai */
+    if(e.pointerType==='mouse'&&document.pointerLockElement===cvs) return;
+    e.preventDefault();
+    lookId=e.pointerId; lastX=e.clientX; lastY=e.clientY;
+    moved=0; downT=performance.now();
+    try{ cvs.setPointerCapture(e.pointerId); }catch(err){}
   });
-  cvs.addEventListener('pointermove',function(e){
+  window.addEventListener('pointermove',function(e){
     if(state!=='playing') return;
     if(document.pointerLockElement===cvs&&e.pointerType==='mouse'){
       var ms=0.0021*aimSensitivity*(adsOn?0.55:1);
@@ -5620,26 +5749,52 @@ function jetPress(){
       return;
     }
     if(e.pointerId!==lookId) return;
-    var dx=e.clientX-lastX, dy=e.clientY-lastY;
-    lastX=e.clientX; lastY=e.clientY;
-    moved+=Math.abs(dx)+Math.abs(dy);
+    e.preventDefault();
     var sens=(e.pointerType==='mouse'?0.0042:0.0048)*aimSensitivity*(adsOn?0.55:1);
-    player.yaw-=dx*sens;
-    player.pitch=clamp(player.pitch-dy*sens,-1.35,1.35);
+    /* beech ke saare chhote moves jodo — aim makhan jaisa, kadam nahi */
+    var pts=(e.getCoalescedEvents&&e.getCoalescedEvents())||null;
+    if(pts&&pts.length){
+      for(var i=0;i<pts.length;i++){
+        var dx=pts[i].clientX-lastX, dy=pts[i].clientY-lastY;
+        lastX=pts[i].clientX; lastY=pts[i].clientY;
+        moved+=Math.abs(dx)+Math.abs(dy);
+        player.yaw-=dx*sens;
+        player.pitch=clamp(player.pitch-dy*sens,-1.35,1.35);
+      }
+    }else{
+      var dx2=e.clientX-lastX, dy2=e.clientY-lastY;
+      lastX=e.clientX; lastY=e.clientY;
+      moved+=Math.abs(dx2)+Math.abs(dy2);
+      player.yaw-=dx2*sens;
+      player.pitch=clamp(player.pitch-dy2*sens,-1.35,1.35);
+    }
   });
   function end(e){
-    if(e.pointerId===lookId){
-      /* desktop: simple click (no drag) locks the mouse for FPS aim */
-      if(e.pointerType==='mouse'&&state==='playing'&&moved<6&&performance.now()-downT<350){
-        try{ cvs.requestPointerLock(); }catch(err){}
-      }
-      lookId=null;
+    if(e&&e.pointerId!==lookId) return;
+    if(e&&e.pointerType==='mouse'&&state==='playing'&&moved<6&&
+       performance.now()-downT<350&&document.pointerLockElement!==cvs){
+      try{ cvs.requestPointerLock(); }catch(err){}
     }
+    lookId=null;
   }
-  cvs.addEventListener('pointerup',end);
-  cvs.addEventListener('pointercancel',end);
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',end);
+  cvs.addEventListener('lostpointercapture',end);
   cvs.addEventListener('contextmenu',function(e){ e.preventDefault(); });
+  inputResetFns.push(function(){ lookId=null; });
 })();
+/* browser ke apne ishare (scroll/zoom/pull) khel ke beech mein na ghusein —
+   yahi pointercancel bhej kar control todte the */
+['touchstart','touchmove'].forEach(function(ev){
+  document.addEventListener(ev,function(e){
+    if(state!=='playing'&&!customizing) return;
+    if(e.target&&e.target.closest&&
+       e.target.closest('button,input,.screen,#editorBar')) return;
+    e.preventDefault();
+  },{passive:false});
+});
+document.addEventListener('gesturestart',function(e){ e.preventDefault(); });
+window.addEventListener('blur',function(){ resetAllInputs(); });
 
 window.addEventListener('keydown',function(e){
   keys[e.code]=true;
@@ -5664,7 +5819,7 @@ window.addEventListener('keyup',function(e){
   if(e.code==='Space') jetHeld=false;
 });
 document.addEventListener('visibilitychange',function(){
-  if(document.hidden&&state==='playing') pauseGame();
+  if(document.hidden){ resetAllInputs(); if(state==='playing') pauseGame(); }
 });
 
 
@@ -5910,8 +6065,9 @@ function updateHUD(force){
   $('hpNum').textContent=Math.ceil(player.hp);
   $('shFill').style.width=(clamp(player.shield/player.maxShield,0,1)*100)+'%';
   $('shNum').textContent=Math.ceil(player.shield);
-  $('fuelFill').style.width=(clamp(player.fuel/player.maxFuel,0,1)*100)+'%';
-  $('fuelNum').textContent=Math.ceil(player.fuel);
+  var jetFrac=jetWindowT>0?1:clamp(1-jetCd/JET_COOLDOWN,0,1);
+  $('fuelFill').style.width=(jetFrac*100)+'%';
+  $('fuelNum').textContent=jetWindowT>0?'×2':(jetCd>0?jetCd.toFixed(1):'100');
   var ammoEl=$('ammo');
   if(weapon.reloading>0){
     ammoEl.innerHTML='-- <small>RELOADING</small>';
@@ -6056,29 +6212,26 @@ function updatePlayer(dt){
   var sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
   var wishX=(-sin*fwd+cos*str)*speed;
   var wishZ=(-cos*fwd-sin*str)*speed;
-  var accel=player.onGround?11:3.2;
+  var accel=player.onGround?11:4.3; /* hawa mein bhi disha sambhle */
   player.vel.x+=(wishX-player.vel.x)*Math.min(1,accel*dt);
   player.vel.z+=(wishZ-player.vel.z)*Math.min(1,accel*dt);
 
-  /* jetpack */
-  var thrusting=false;
-  if(jetHeld&&player.fuel>0&&state==='playing'){
-    thrusting=true;
-    player.vel.y+=42*cls.jet*dt;
-    player.vel.y=Math.min(player.vel.y,10.5*cls.jet);
-    player.fuel=Math.max(0,player.fuel-30*dt);
-    player.onGround=false;
-    if(Math.random()<0.85){
-      tmpV.set(player.pos.x+rand(-0.35,0.35),player.pos.y+0.25,player.pos.z+rand(-0.35,0.35));
-      spawnParticles(tmpV,2,Math.random()<0.6?0xff9100:0x66d9ff,1.1,0.42,-7.5,0,0.25);
+  /* jetpack: tap wala impulse (jetPress), yahan sirf cooldown ghadi,
+     aag ki laptein aur awaaz. Hold karne se kuch nahi hota. */
+  if(jetCd>0) jetCd=Math.max(0,jetCd-dt);
+  if(jetWindowT>0) jetWindowT=Math.max(0,jetWindowT-dt);
+  var thrusting=jetFlameT>0;
+  if(thrusting){
+    jetFlameT-=dt;
+    if(Math.random()<0.9){
+      tmpV.set(player.pos.x+rand(-0.32,0.32),player.pos.y+0.22,player.pos.z+rand(-0.32,0.32));
+      spawnParticles(tmpV,2,Math.random()<0.62?0xff9100:0x66d9ff,1.05,0.4,-7.5,0,0.25);
     }
-    fovKick=Math.min(7,fovKick+dt*16);
-  }else{
-    fovKick=Math.max(0,fovKick-dt*20);
-    var regen=player.onGround?30:13;
-    player.fuel=Math.min(player.maxFuel,player.fuel+regen*dt);
   }
-  setJetSound(thrusting);
+  fovKick=Math.max(0,fovKick-dt*14);
+  player.fuel=player.maxFuel*(jetWindowT>0?1:clamp(1-jetCd/JET_COOLDOWN,0,1));
+  updateJetUI();
+  setJetSound(thrusting&&state==='playing');
   player.vel.y-=23*dt;
   if(player.vel.y<-26) player.vel.y=-26;
   player.pos.addScaledVector(player.vel,dt);
@@ -6180,7 +6333,7 @@ function botGoal(bot){
   bot.targetBot=null;
   bot.targetIsPlayer=false;
   bot.goalX=bot.pos.x; bot.goalZ=bot.pos.z; bot.goalY=bot.pos.y;
-  bot.atGoal=false; bot.healGoal=false;
+  bot.atGoal=false; bot.healGoal=false; bot.goalKind='none';
   var nearest=null,nearestD=1e9,bestBotScore=1e9;
   enemies.forEach(function(o){
     if(o.dead||!botsHostile(bot,o)) return;
@@ -6225,7 +6378,7 @@ function botGoal(bot){
       var off=bot.type==='tank'?2.2:(bot.type==='saboteur'?3.4:2.8);
       bot.goalX=bestPoint.x+Math.cos(ang)*off;
       bot.goalZ=bestPoint.z+Math.sin(ang)*off;
-      bot.goalY=bestPoint.y;
+      bot.goalY=bestPoint.y; bot.goalKind='point';
       var gd=Math.hypot(bot.goalX-bot.pos.x,bot.goalZ-bot.pos.z);
       bot.atGoal=gd<3.4&&Math.abs(bot.pos.y-bestPoint.y)<3.6;
     }
@@ -6270,11 +6423,11 @@ function botGoal(bot){
       if(!bot.seesTarget&&bot.lastSeenT>0&&game.time-bot.lastSeenT<6){
         huntX=bot.lastSeenX; huntZ=bot.lastSeenZ; huntY=bot.lastSeenY;
       }
-      bot.goalX=huntX; bot.goalZ=huntZ; bot.goalY=huntY;
+      bot.goalX=huntX; bot.goalZ=huntZ; bot.goalY=huntY; bot.goalKind='hunt';
     }else if(bot.isAlly&&!player.dead){
       bot.goalX=player.pos.x+Math.sin(bot.seed)*5.5;
       bot.goalZ=player.pos.z+Math.cos(bot.seed)*5.5;
-      bot.goalY=player.pos.y;
+      bot.goalY=player.pos.y; bot.goalKind='follow';
       bot.atGoal=Math.hypot(bot.goalX-bot.pos.x,bot.goalZ-bot.pos.z)<3.2;
     }
   }
@@ -6289,7 +6442,7 @@ function botGoal(bot){
     if(mate&&mateD>21){
       bot.goalX=mate.pos.x+Math.sin(bot.seed)*4;
       bot.goalZ=mate.pos.z+Math.cos(bot.seed)*4;
-      bot.goalY=mate.pos.y; bot.atGoal=false;
+      bot.goalY=mate.pos.y; bot.atGoal=false; bot.goalKind='mate';
     }
   }
   /* ghayal ho to health pickup, warna cover */
@@ -6306,19 +6459,33 @@ function botGoal(bot){
     if(hp){
       bot.goalX=hp.group.position.x; bot.goalZ=hp.group.position.z;
       bot.goalY=hp.group.position.y-1; bot.atGoal=false; bot.healGoal=true;
+      bot.goalKind='heal';
     }
+  }
+  if(bot.goalKind==='none'){
+    /* koi nishana/kaam nahi (sab mare hue hain ya respawn ho rahe hain):
+       patrol par niklo, ek jagah khade mat raho */
+    if(bot.roamX==null||
+       Math.hypot(bot.roamX-bot.pos.x,bot.roamZ-bot.pos.z)<3.2){
+      var ra=rand(0,Math.PI*2), rr=rand(10,36);
+      bot.roamX=clamp(Math.cos(ra)*rr,-ARENA_R+5,ARENA_R-5);
+      bot.roamZ=clamp(Math.sin(ra)*rr,-ARENA_R+5,ARENA_R-5);
+    }
+    bot.goalX=bot.roamX; bot.goalZ=bot.roamZ;
+    bot.goalY=groundHeightAt(bot.roamX,bot.roamZ,bot.pos.y+3);
+    bot.goalKind='roam'; bot.atGoal=false;
   }
   if(tx!=null&&bot.seesTarget&&bot.coverCd<=0&&targetDist<36&&
      (lowHp||(bot.shootT>0.85&&Math.random()<0.45))){
     var cover=findCover(bot,tx,ty,tz);
     if(cover){
       bot.coverX=cover.x; bot.coverZ=cover.z; bot.coverY=cover.y;
-      bot.coverT=rand(1.5,2.6); bot.coverCd=rand(3.6,6.5);
+      bot.coverT=rand(1.1,1.9); bot.coverCd=rand(3.6,6.5);
     }else bot.coverCd=1.2;
   }
   if(bot.coverT>0&&!bot.healGoal){
     bot.goalX=bot.coverX; bot.goalZ=bot.coverZ; bot.goalY=bot.coverY;
-    bot.atGoal=false;
+    bot.atGoal=false; bot.goalKind='cover';
   }
 }
 function botCollide(bot){
@@ -6342,6 +6509,42 @@ function botCollide(bot){
     bot.pos.x*=(ARENA_R-1.6)/d;
     bot.pos.z*=(ARENA_R-1.6)/d;
   }
+}
+function pointBlocked(x,z,y,pad){
+  for(var i=0;i<blockers.length;i++){
+    var b=blockers[i];
+    if(y>=b.top-0.35) continue;
+    if(b.bottom>0&&y+1.8<=b.bottom+0.05) continue;
+    if(x>b.minX-pad&&x<b.maxX+pad&&z>b.minZ-pad&&z<b.maxZ+pad) return b;
+  }
+  return null;
+}
+function botPickDetour(e,gx,gz){
+  /* atka bot: aas-paas woh jagah chuno jahan se goal ki taraf rasta khule.
+     Seedha deewaar mein dhakka marte rehne ki jagah ghum ke niklo. */
+  var baseAng=Math.atan2(gz-e.pos.z,gx-e.pos.x);
+  if(Math.hypot(gx-e.pos.x,gz-e.pos.z)<1.2) baseAng=e.yaw+Math.PI/2;
+  var offs=[0,0.7,-0.7,1.4,-1.4,2.1,-2.1,2.8,-2.8,Math.PI];
+  var best=null,bestScore=1e9;
+  for(var i=0;i<offs.length;i++){
+    for(var r=0;r<2;r++){
+      var dist=r?9:6.2, a=baseAng+offs[i];
+      var cx=clamp(e.pos.x+Math.cos(a)*dist,-ARENA_R+3,ARENA_R-3);
+      var cz=clamp(e.pos.z+Math.sin(a)*dist,-ARENA_R+3,ARENA_R-3);
+      if(pointBlocked(cx,cz,e.pos.y,0.85)) continue;
+      var cy=groundHeightAt(cx,cz,e.pos.y+3);
+      if(!e.cfg.fly&&Math.abs(cy-e.pos.y)>3.4) continue;
+      var score=Math.hypot(cx-gx,cz-gz)+Math.abs(offs[i])*1.6;
+      if(score<bestScore){ bestScore=score; best={x:cx,z:cz}; }
+    }
+  }
+  if(!best){
+    var pa=baseAng+(e.strafeDir>0?Math.PI/2:-Math.PI/2);
+    best={x:clamp(e.pos.x+Math.cos(pa)*6,-ARENA_R+3,ARENA_R-3),
+          z:clamp(e.pos.z+Math.sin(pa)*6,-ARENA_R+3,ARENA_R-3)};
+  }
+  e.detourX=best.x; e.detourZ=best.z; e.detourT=1.8;
+  e.strafeDir*=-1;
 }
 function updateEnemies(dt){
   for(var i=enemies.length-1;i>=0;i--){
@@ -6404,20 +6607,40 @@ function updateEnemies(dt){
         }
       }
     }
-    /* chalna */
+    /* chalna — goal ki kism ke hisaab se.
+       Purani galti: har goal par "range" wala fasla lagta tha, isliye
+       cover/health/saathi ke paas wala goal kabhi shuru hi nahi hota tha
+       aur bot ek jagah khada reh jata tha. Range sirf shikaar par hai,
+       woh bhi tab jab nishana dikh raha ho. */
     var gx=e.goalX-e.pos.x,gz=e.goalZ-e.pos.z;
     var goalDist=Math.hypot(gx,gz);
     var moveX=0,moveZ=0,moving=0;
     var combatRange=hasTarget&&targetDist<e.range*1.3;
-    if(!e.atGoal&&goalDist>0.6){
-      var wantDist=hasTarget&&match.mode!=='capture'?e.range:0;
-      if(goalDist>wantDist){
-        moveX=gx/goalDist; moveZ=gz/goalDist; moving=1;
-      }else if(hasTarget&&targetDist<e.range*0.5&&match.mode!=='capture'){
-        moveX=-gx/goalDist*0.7; moveZ=-gz/goalDist*0.7; moving=0.7;
+    if(e.coverT>0&&e.goalKind==='cover'&&goalDist<1.4)
+      e.coverT=Math.min(e.coverT,0.85); /* cover par pahuncha: jhaanko, niklo */
+    if(e.detourT>0){
+      e.detourT-=dt;
+      var ddx=e.detourX-e.pos.x, ddz=e.detourZ-e.pos.z;
+      var dd=Math.hypot(ddx,ddz);
+      if(dd<1.15) e.detourT=0;
+      else{ moveX=ddx/dd; moveZ=ddz/dd; moving=1; }
+    }else if(!e.atGoal&&goalDist>0.6){
+      if(e.goalKind==='hunt'&&hasTarget&&match.mode!=='capture'&&e.seesTarget){
+        if(goalDist>e.range){
+          moveX=gx/goalDist; moveZ=gz/goalDist; moving=1;
+        }else if(targetDist<e.range*0.5){
+          moveX=-gx/goalDist*0.7; moveZ=-gz/goalDist*0.7; moving=0.7;
+        }
+      }else{
+        var arriveR=e.goalKind==='follow'?2.4:
+          (e.goalKind==='mate'?3.2:(e.goalKind==='hunt'?1.2:0.7));
+        if(goalDist>arriveR){
+          moveX=gx/goalDist; moveZ=gz/goalDist; moving=1;
+        }
       }
     }
-    if((combatRange&&e.seesTarget)||e.atGoal){
+    if(e.detourT<=0&&((combatRange&&e.seesTarget)||e.atGoal||
+       (e.goalKind==='cover'&&goalDist<=1.4))){
       e.strafeT-=dt;
       if(e.strafeT<=0){ e.strafeDir*=-1; e.strafeT=rand(0.8,2.1); }
       if(combatRange&&e.seesTarget&&e.hopCd<=0&&e.type!=='tank'&&
@@ -6435,9 +6658,29 @@ function updateEnemies(dt){
     var mLen=Math.hypot(moveX,moveZ);
     var oldX=e.pos.x,oldZ=e.pos.z;
     var spd=e.speed*(e.dodgeT>0?1.5:(e.coverT>0||e.healGoal?1.18:1));
+    if(e.goalKind!=='hunt'&&e.detourT<=0&&goalDist<2.6&&!combatRange)
+      spd*=0.62; /* goal ke paas dheere, aage-peeche dolna band */
     if(mLen>0.01){
-      e.pos.x+=moveX/mLen*spd*dt;
-      e.pos.z+=moveZ/mLen*spd*dt;
+      var dirX=moveX/mLen, dirZ=moveZ/mLen;
+      /* deewaar saamne hai to takrane ki jagah kinare se ghum jao */
+      if(e.dodgeT<=0&&!e.cfg.fly){
+        var ahead=pointBlocked(e.pos.x+dirX*2.0,e.pos.z+dirZ*2.0,e.pos.y,0.55);
+        if(ahead&&ahead.top>e.pos.y+1.35&&e.goalY<ahead.top-0.4){
+          var rots=[0.96,-0.96,1.65,-1.65,2.4,-2.4];
+          var bestDir=null,bestDot=-2;
+          for(var ri=0;ri<rots.length;ri++){
+            var ca=Math.cos(rots[ri]),sa=Math.sin(rots[ri]);
+            var rx=dirX*ca-dirZ*sa, rz=dirX*sa+dirZ*ca;
+            if(pointBlocked(e.pos.x+rx*2.3,e.pos.z+rz*2.3,e.pos.y,0.55)) continue;
+            var dot=rx*dirX+rz*dirZ;
+            if(dot>bestDot){ bestDot=dot; bestDir={x:rx,z:rz}; }
+          }
+          if(bestDir){ dirX=bestDir.x; dirZ=bestDir.z; }
+          else if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
+        }
+      }
+      e.pos.x+=dirX*spd*dt;
+      e.pos.z+=dirZ*spd*dt;
     }
     /* alag-alag raho, ek doosre mein na ghuso */
     for(var j=0;j<enemies.length;j++){
@@ -6445,13 +6688,34 @@ function updateEnemies(dt){
       var o=enemies[j]; if(o.dead) continue;
       var sx=e.pos.x-o.pos.x,sz=e.pos.z-o.pos.z;
       var sd=Math.hypot(sx,sz);
-      if(sd>0.01&&sd<2.3&&Math.abs(e.pos.y-o.pos.y)<2.4){
+      if(sd<=0.01&&Math.abs(e.pos.y-o.pos.y)<2.4){
+        e.pos.x+=Math.sin(e.seed+j)*dt*2.2;
+        e.pos.z+=Math.cos(e.seed+j)*dt*2.2;
+      }else if(sd<2.3&&Math.abs(e.pos.y-o.pos.y)<2.4){
         e.pos.x+=sx/sd*(2.3-sd)*dt*2.4;
         e.pos.z+=sz/sd*(2.3-sd)*dt*2.4;
       }
     }
     botCollide(e);
     var movedDist=Math.hypot(e.pos.x-oldX,e.pos.z-oldZ);
+    /* aakhri ilaaj wali ghadi: 0.9s mein aadha kadam bhi nahi badha to
+       bot atka hai — cover chhodo, naya rasta lo, halka jet maaro.
+       (Cover par chhupa bot isse bacha hai, woh jaan ke ruka hai.) */
+    e.watchT+=dt;
+    if(e.watchT>=0.9){
+      var wd=Math.hypot(e.pos.x-e.watchX,e.pos.z-e.watchZ);
+      e.watchX=e.pos.x; e.watchZ=e.pos.z; e.watchT=0;
+      var hiding=e.coverT>0&&e.goalKind==='cover'&&goalDist<1.6;
+      if(state==='playing'&&wd<0.55&&!hiding) e.idleT+=0.9;
+      else e.idleT=0;
+      if(e.idleT>=0.9){
+        e.idleT=0; e.coverT=0; e.atGoal=false;
+        if(e.goalKind==='cover'||e.goalKind==='heal') e.goalKind='hunt';
+        botPickDetour(e,e.goalX,e.goalZ);
+        if(!e.cfg.fly&&e.type!=='tank') e.jetT=Math.max(e.jetT,0.55);
+        e.thinkT=Math.min(e.thinkT,0.12);
+      }
+    }
     /* ---- unchai: jetpack ---- */
     var groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
     var jetting=false;
@@ -6470,7 +6734,10 @@ function updateEnemies(dt){
       if(targetAbove&&e.jetT<=0&&e.pos.y>(ty-1.25)-1.2) wantUp=false;
       if(moving>0.4&&movedDist<dt*e.speed*0.24&&e.pos.y<=groundY+0.1){
         e.stuckT+=dt;
-        if(e.stuckT>0.55){ e.jetT=0.85; e.stuckT=0; }
+        if(e.stuckT>0.45){
+          e.jetT=0.8; e.stuckT=0;
+          if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
+        }
       }else e.stuckT=0;
       if(e.jetT>0) e.jetT-=dt;
       if(wantUp&&state==='playing'){
@@ -6841,40 +7108,50 @@ function updateMatch(dt){
 
 /* ================= MAIN LOOP ================= */
 var clock=new THREE.Clock();
-var hudT=0, frameEMA=12, qualityLevel=isSoftwareGL?3:0, qualityFrames=0, qualityGrace=240;
+var hudT=0, frameEMA=16.7, renderEMA=8, qualityLevel=isSoftwareGL?4:0,
+    qualityFrames=0, qualityGrace=240;
 var lastHomeRender=0, homeDtAcc=0;
-function applyQuality(level){
-  qualityLevel=level; qualityFrames=0; frameEMA=12; qualityGrace=200;
+function qualityRatio(level){
   var fit=fitPixelRatio();
-  var ratio=level===0?fit:(level===1?Math.min(fit,1.8):
-    (level===2?Math.min(fit,1.35):1));
+  if(level===0) return fit;
+  if(level===1) return Math.min(fit,2.35);
+  if(level===2) return Math.min(fit,1.95);
+  if(level===3) return Math.min(fit,1.55);
+  return Math.min(fit,1.15);
+}
+function applyQuality(level){
+  qualityLevel=level; qualityFrames=0; qualityGrace=200;
+  frameEMA=16.7; renderEMA=8;
+  var ratio=qualityRatio(level);
   renderer.setPixelRatio(ratio);
   renderer.setSize(window.innerWidth,window.innerHeight);
   if(composer){ composer.setPixelRatio(ratio);
     composer.setSize(window.innerWidth,window.innerHeight); }
-  if(bloomPass) bloomPass.enabled=level<2;
-  useComposer=!!composer&&level<3;
-  sun.castShadow=level<3;
+  if(bloomPass) bloomPass.enabled=level<3;
+  useComposer=!!composer&&level<4;
+  sun.castShadow=!isSoftwareGL&&level<4;
 }
-function adaptQuality(renderMs){
-  /* sirf battle ke dauraan naapo; menu/home ki jank quality na giraye */
+function adaptQuality(renderMs,frameMs){
+  /* sirf battle ke dauraan naapo; menu/home ki jank quality na giraye.
+     Frame ka asal samay dekho: dheere ho to ek kadam neeche (saaf se
+     halka sa kam, par smooth), jagah ho to dheere-dheere wapas upar. */
   if(state!=='playing'||deathKit) return;
-  frameEMA=frameEMA*0.92+renderMs*0.08;
+  if(frameMs>0&&frameMs<120) frameEMA=frameEMA*0.94+frameMs*0.06;
+  renderEMA=renderEMA*0.92+renderMs*0.08;
   qualityFrames++;
   if(qualityGrace>0){ qualityGrace--; return; }
-  if(qualityLevel<3&&frameEMA>46&&qualityFrames>40){
-    applyQuality(Math.min(3,qualityLevel+2)); return;
+  if(qualityLevel<4&&qualityFrames>50&&(frameEMA>24||renderEMA>30)){
+    applyQuality(qualityLevel+1); return;
   }
-  if(qualityFrames<150) return;
-  if(qualityLevel<3&&frameEMA>25){ applyQuality(qualityLevel+1); return; }
-  if(qualityLevel>0&&frameEMA<11.5){ applyQuality(qualityLevel-1); return; }
-  qualityFrames=0;
+  if(qualityFrames<110) return;
+  if(qualityLevel<4&&frameEMA>20.5){ applyQuality(qualityLevel+1); return; }
+  if(qualityLevel>0&&qualityFrames>420&&frameEMA<17.4&&renderEMA<13){
+    applyQuality(qualityLevel-1); return;
+  }
+  if(qualityFrames>600) qualityFrames=0;
 }
 function syncPixelRatio(){
-  var fit=fitPixelRatio();
-  var r=showingHome()?Math.min(fit,1.6):
-    (qualityLevel===0?fit:(qualityLevel===1?Math.min(fit,1.8):
-    (qualityLevel===2?Math.min(fit,1.35):1)));
+  var r=showingHome()?Math.min(fitPixelRatio(),1.6):qualityRatio(qualityLevel);
   if(Math.abs(renderer.getPixelRatio()-r)>0.01){
     renderer.setPixelRatio(r);
     renderer.setSize(window.innerWidth,window.innerHeight);
@@ -6920,6 +7197,9 @@ function animate(){
       gun.visible=true;
       game.time+=dt;
       updatePlayer(dt);
+      var shX=Math.round(player.pos.x/2)*2, shZ=Math.round(player.pos.z/2)*2;
+      sun.target.position.set(shX,0,shZ);
+      sun.position.set(shX+sunDir.x*95,sunDir.y*95,shZ+sunDir.z*95);
       updateEnemies(dt);
       updateGrenades(dt);
       updateBullets(dt);
@@ -6936,7 +7216,7 @@ function animate(){
     else if(composer&&useComposer) composer.render();
     else renderer.render(scene,camera);
     tickDeathScreen(dt);
-    adaptQuality(performance.now()-renderT0);
+    adaptQuality(performance.now()-renderT0,rawDt*1000);
   }catch(err){
     var b=$('errBox');
     b.style.display='block';
@@ -6977,8 +7257,12 @@ window.__game={state:function(){return state;},start:startGame,
   respawn:doRespawn,
   quality:function(){return {level:qualityLevel,
     ratio:renderer.getPixelRatio(),composer:!!(composer&&useComposer)};},
+  jetInfo:function(){return {cd:jetCd,window:jetWindowT,boosted:jetBoosted,
+    vy:player.vel.y,y:player.pos.y,onGround:player.onGround};},
+  inputInfo:function(){return {joy:{x:joyVec.x,y:joyVec.y,mag:joyVec.mag}};},
   botInfo:function(){return enemies.map(function(e){return {name:e.name,
     team:e.team,sees:e.seesTarget,cover:e.coverT>0,dodge:e.dodgeT>0,
+    x:e.pos.x,y:e.pos.y,z:e.pos.z,goalKind:e.goalKind,detour:e.detourT>0,dead:e.dead,
     focus:Math.round(e.aimFocus*100)/100,
     outline:(function(){var n=0;e.group.traverse(function(o){
       if(o.name==='outline')n++;});return n;})()};});},
