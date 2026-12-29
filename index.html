@@ -1463,7 +1463,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.6</div>
+  <div class="verTag">v3.7</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -3133,7 +3133,7 @@ var scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xcfe4f2,0);
 Object.defineProperty(scene.fog,'density',{get:function(){return 0;},set:function(){}});
 scene.background=new THREE.Color(0x7ec3ea); /* aasmaan ke peeche kabhi kaala khaali nahi */
-var camera=new THREE.PerspectiveCamera(55,window.innerWidth/window.innerHeight,0.05,900);
+var camera=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,0.05,900);
 scene.add(camera);
 setTimeout(function(){
   try{
@@ -6504,7 +6504,7 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.6</h2>'+
+    '<h2>UPDATE 3.7</h2>'+
     '<p>Improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
@@ -7854,7 +7854,7 @@ function respawnPlayer(){
   weapon.ammo=weapon.mag; weapon.reloading=0;
   setAds(false); adsMix=0; camEyeY=null; camSmX=null; camSmZ=null; lookYaw=null; lookPitch=null;
   landDip=0; landVel=0; bobAmp=0; sprintMix=0; airMix=0; rollSm=0;
-  camera.fov=camera.aspect>1.35?55:61; camera.updateProjectionMatrix();
+  camera.fov=camera.aspect>1.35?45:51; camera.updateProjectionMatrix();
   /* grenade respawn par wapas NAHI milte — poore match mein kul 3 hi */
   updateGrenadeUI();
   camera.rotation.z=0;
@@ -8530,7 +8530,8 @@ function updateAutoShoot(dt){
     var angle=autoTo.normalize().angleTo(autoDir);
     /* dushman ka angular size + aim-assist ki extra pakad */
     var radius=Math.atan(0.8/dist)+0.018;
-    var assist=Math.min(0.135,radius+(adsOn?0.075:0.062));
+    /* aim assist: normal ~5 degree (0.087 rad), scope ~6 degree (0.105 rad) tak */
+    var assist=Math.min(adsOn?0.105:0.087,radius+(adsOn?0.040:0.027));
     if(angle>=assist||angle>=bestAngle) continue;
     /* aim assist / auto-fire sirf dikhne wale dushman par:
        deewaar, ghar ya box beech mein hai to woh dushman
@@ -9506,7 +9507,7 @@ function updatePlayer(dt){
     gun.visible=false;
     adsMix=damp(adsMix,0,7,dt);
     document.body.classList.remove('scoped');
-    if(Math.abs(camera.fov-55)>0.05){ camera.fov=damp(camera.fov,55,6,dt);
+    if(Math.abs(camera.fov-45)>0.05){ camera.fov=damp(camera.fov,45,6,dt);
       camera.updateProjectionMatrix(); }
     var killer=match.lastAttacker;
     if(killer&&!killer.dead){
@@ -9702,7 +9703,7 @@ function updatePlayer(dt){
   adsMix=damp(adsMix,adsOn?1:0,adsRate,dt);
   if(Math.abs(adsMix-(adsOn?1:0))<0.002) adsMix=adsOn?1:0;
   var adsE=smooth01(adsMix);
-  var baseFov=camera.aspect>1.35?55:61; /* FOV 55 — saamne wala character bada dikhe */
+  var baseFov=camera.aspect>1.35?45:51; /* FOV 45 — saamne wala character bada dikhe */
   var zoomFov=Math.min(gdNow.zoomFov||58,baseFov-8); /* ADS hamesha base se neeche */
   var targetFov=baseFov+(zoomFov-baseFov)*adsE+
     fovKickSm*(1-adsE*0.75)+4*sprintMix; /* sprint FOV bhi behta hua */
