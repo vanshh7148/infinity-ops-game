@@ -1930,11 +1930,13 @@ function startCharIdleLoad(){
   };
   setTimeout(step,900);
 }
-/* team ki pehchan: shareer se chipki chamakti outline (skinned) */
+/* team ki pehchan: shareer se chipki patli outline (skinned).
+   Dushman (red team ho ya FFA, sab dushman) = patli laal line,
+   saathi = patli neeli line. Rang saada hai, glow bilkul nahi. */
 var charOutlineMats={};
 function charOutlineMat(team){
-  var color=team==='blue'?0x1a7dff:(team==='red'?0xff1626:0xffa726);
-  var thick=team==='blue'?0.013:0.017;
+  var color=team==='blue'?0x1a7dff:0xe01e2b;
+  var thick=team==='blue'?0.016:0.02;
   var key=color+'_'+thick;
   if(!charOutlineMats[key]){
     charOutlineMats[key]=new THREE.ShaderMaterial({
@@ -2034,9 +2036,9 @@ function buildCharacterRig(charIdx,opts){
   tip.position.set(0.16,1.56,1.28); rig.add(tip);
   /* team ring (pairon ke paas) — door se pehchan */
   if(opts.teamRing){
-    var ringColor=team==='blue'?0x1a7dff:(team==='red'?0xff1626:0xffa726);
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.028,8,40),
-      std(0x101820,0.3,0.25,ringColor,1.9));
+    var ringColor=team==='blue'?0x1a7dff:0xe01e2b;
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.52,0.016,8,40),
+      new THREE.MeshBasicMaterial({color:ringColor}));
     ring.rotation.x=Math.PI/2; ring.position.y=0.035;
     ring.name='outline'; /* podium par outline ke saath ye bhi chhupta hai */
     group.add(ring);
@@ -2122,7 +2124,9 @@ function swapCharModel(entry,charIdx){
         ol.skeleton=o.skeleton;
         ol.bindMatrix.copy(o.bindMatrix);
         ol.bindMatrixInverse.copy(o.bindMatrixInverse);
-        ol.name='outline'; ol.frustumCulled=false;
+        ol.name='outline'; ol.frustumCulled=false; ol.renderOrder=2;
+        ol.position.copy(o.position); ol.quaternion.copy(o.quaternion);
+        ol.scale.copy(o.scale);
         ol.castShadow=false; ol.receiveShadow=false;
         ol.raycast=function(){};
         o.parent.add(ol);
@@ -3129,7 +3133,7 @@ var scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0xcfe4f2,0);
 Object.defineProperty(scene.fog,'density',{get:function(){return 0;},set:function(){}});
 scene.background=new THREE.Color(0x7ec3ea); /* aasmaan ke peeche kabhi kaala khaali nahi */
-var camera=new THREE.PerspectiveCamera(90,window.innerWidth/window.innerHeight,0.05,900);
+var camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,0.05,900);
 scene.add(camera);
 setTimeout(function(){
   try{
@@ -6501,12 +6505,7 @@ function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
     '<h2>UPDATE 3.6</h2>'+
-    '<p>MAJOR UPDATE — New characters added!</p>'+
-    '<ul>'+
-    '<li>12 brand-new characters</li>'+
-    '<li>Home shows your selected character</li>'+
-    '<li>Bots now use the new characters</li>'+
-    '</ul>'+
+    '<p>Bug fixes and new characters</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
@@ -7855,7 +7854,7 @@ function respawnPlayer(){
   weapon.ammo=weapon.mag; weapon.reloading=0;
   setAds(false); adsMix=0; camEyeY=null; camSmX=null; camSmZ=null; lookYaw=null; lookPitch=null;
   landDip=0; landVel=0; bobAmp=0; sprintMix=0; airMix=0; rollSm=0;
-  camera.fov=camera.aspect>1.35?90:96; camera.updateProjectionMatrix();
+  camera.fov=camera.aspect>1.35?70:76; camera.updateProjectionMatrix();
   /* grenade respawn par wapas NAHI milte — poore match mein kul 3 hi */
   updateGrenadeUI();
   camera.rotation.z=0;
@@ -9507,7 +9506,7 @@ function updatePlayer(dt){
     gun.visible=false;
     adsMix=damp(adsMix,0,7,dt);
     document.body.classList.remove('scoped');
-    if(Math.abs(camera.fov-90)>0.05){ camera.fov=damp(camera.fov,90,6,dt);
+    if(Math.abs(camera.fov-70)>0.05){ camera.fov=damp(camera.fov,70,6,dt);
       camera.updateProjectionMatrix(); }
     var killer=match.lastAttacker;
     if(killer&&!killer.dead){
@@ -9703,7 +9702,7 @@ function updatePlayer(dt){
   adsMix=damp(adsMix,adsOn?1:0,adsRate,dt);
   if(Math.abs(adsMix-(adsOn?1:0))<0.002) adsMix=adsOn?1:0;
   var adsE=smooth01(adsMix);
-  var baseFov=camera.aspect>1.35?90:96; /* chauda FOV — aas-paas zyada dikhe */
+  var baseFov=camera.aspect>1.35?70:76; /* FOV 70 — saamne wala character bada dikhe */
   var zoomFov=gdNow.zoomFov||58;
   var targetFov=baseFov+(zoomFov-baseFov)*adsE+
     fovKickSm*(1-adsE*0.75)+4*sprintMix; /* sprint FOV bhi behta hua */
