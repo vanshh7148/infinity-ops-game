@@ -1228,7 +1228,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.0</div>
+  <div class="verTag">v3.1</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -3702,7 +3702,8 @@ mapBuilders.neon=function(){
     mCyl(2.1,2.6,h,MAT.hull,x,h/2,z,{seg:10,shoot:true,block:true,bw:5.4,bd:5.4,top:h+0.8});
     mCyl(3.2,3.6,1.1,MAT.darkMetal,x,0.55,z,
       {seg:10,block:true,bw:7.0,bd:7.0,top:1.1,bottom:0});
-    mCyl(3.0,2.3,0.8,MAT.hullLight,x,h+0.4,z,{seg:10,shoot:true});
+    mCyl(3.0,2.3,0.8,MAT.hullLight,x,h+0.4,z,
+      {seg:10,shoot:true,block:true,bw:5.6,bd:5.6,top:h+0.8,bottom:h,navSkip:true});
     mBox(0.34,h*0.86,0.18,glowMat,x,h/2,z+2.45,{shadow:false});
     var beacon=mSph(0.42,MAT.redGlow,x,h+1.25,z,{shadow:false,seg:12});
     addBlocker(x,z,0.85,0.85,h+1.67,h+0.8,true);
@@ -3880,8 +3881,10 @@ mapBuilders.dam=function(){
   fallTex.repeat.set(2,2);
   [-16,0,16].forEach(function(gx){
     var gz=damZ(gx);
-    mBox(7,9,0.7,WMAT.metalPanel,gx,17.5,gz+3.7,{shoot:true});
-    mBox(7.4,0.7,1.1,WMAT.rust,gx,22.3,gz+3.7,{});
+    mBox(7,9,0.7,WMAT.metalPanel,gx,17.5,gz+3.7,
+      {shoot:true,block:true,top:22,bottom:13,navSkip:true});
+    mBox(7.4,0.7,1.1,WMAT.rust,gx,22.3,gz+3.7,
+      {block:true,top:22.65,bottom:21.95,navSkip:true});
     var fallMat=new THREE.MeshBasicMaterial({map:fallTex,color:0xd8f4ff,transparent:true,opacity:0.62,
       depthWrite:false,side:THREE.DoubleSide});
     var fall=new THREE.Mesh(new THREE.PlaneGeometry(6.2,16.5),fallMat);
@@ -5873,13 +5876,11 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.0</h2>'+
+    '<h2>UPDATE 3.1</h2>'+
     '<ul>'+
-    '<li>Player profiles</li>'+
-    '<li>Daily Quests, Contracts, Rating open</li>'+
-    '<li>Bigger cinematic maps</li>'+
-    '<li>Cleaner lighting</li>'+
-    '<li>Podium fixed</li>'+
+    '<li>Walls and boxes are now solid</li>'+
+    '<li>No shooting through walls</li>'+
+    '<li>Aim assist locks only visible enemies</li>'+
     '</ul>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
@@ -7634,8 +7635,19 @@ function tryShoot(){
   }
   shootHits.length=0;
   var hits=raycaster.intersectObjects(targets,false,shootHits);
+  /* deewaar/box ki doosri jaanch: mesh se pehle koi solid dabba
+     aa raha hai to goli wahin rukegi — deewaar ke paar dushman
+     dikhe ya na dikhe, damage kabhi nahi jayega */
+  var wallDist=rayBlockerDist(camera.position.x,camera.position.y,
+    camera.position.z,tmpV.x,tmpV.y,tmpV.z,220);
   var endPoint;
-  if(hits.length){
+  if(wallDist<220&&hits.length&&wallDist<hits[0].distance-0.05){
+    endPoint=camera.position.clone().addScaledVector(tmpV,wallDist);
+    spawnParticles(endPoint,7,0x9df3ff,3.4,0.4,1.2,6);
+    spawnParticles(endPoint,4,0xffb300,2.6,0.35,1,7);
+    var widp=audioDistPan(endPoint);
+    sfx.impact(widp.dist,widp.pan);
+  }else if(hits.length){
     var hit=hits[0];
     endPoint=hit.point.clone();
     var enemy=hit.object.userData.enemy;
@@ -7662,14 +7674,27 @@ function tryShoot(){
       var dist=tmpV3.length();
       if(dist>150) return;
       var ang=tmpV3.normalize().angleTo(tmpV);
-      if(ang<bestAng){ bestAng=ang; best={e:e,point:tmpV2.clone()}; }
+      if(ang>=bestAng) return;
+      /* aim assist sirf dikhne wale dushman par: deewaar/box beech
+         mein hai to near-miss bhi nahi lagega */
+      if(!losClear(camera.position.x,camera.position.y,camera.position.z,
+          tmpV2.x,tmpV2.y,tmpV2.z,0.35)) return;
+      bestAng=ang; best={e:e,point:tmpV2.clone()};
     });
     if(best){
       endPoint=best.point;
       damageEnemy(best.e,gd.dmg*cls.dmg*(match.mode==='hardcore'?2:1)*(player.boostT>0?1.8:1),false,best.point,'player');
       if(gd.splash) splashDamage(best.point,gd,best.e);
     }else{
-      endPoint=camera.position.clone().addScaledVector(tmpV,140);
+      /* goli deewaar par hi rukegi, paar nahi jayegi */
+      endPoint=camera.position.clone()
+        .addScaledVector(tmpV,Math.min(140,wallDist));
+      if(wallDist<140){
+        spawnParticles(endPoint,7,0x9df3ff,3.4,0.4,1.2,6);
+        spawnParticles(endPoint,4,0xffb300,2.6,0.35,1,7);
+        var eidp=audioDistPan(endPoint);
+        sfx.impact(eidp.dist,eidp.pan);
+      }
     }
   }
   var muzzleWorld=gun.localToWorld(muzzleLocal.clone());
@@ -7693,7 +7718,9 @@ function splashDamage(point,gd,primary){
   enemies.slice().forEach(function(other){
     if(other.dead||other===primary||other.isAlly) return;
     var c=other.pos.clone(); c.y+=1.3;
-    if(c.distanceTo(point)<=gd.splash){
+    /* deewaar ke peeche wala splash se bacha rahega */
+    if(c.distanceTo(point)<=gd.splash&&
+       losClear(point.x,point.y,point.z,c.x,c.y,c.z,0.2)){
       damageEnemy(other,gd.dmg*0.55*player.cls.dmg,false,c,'player','explosion');
     }
   });
@@ -8001,6 +8028,8 @@ function explodeGrenade(pos,owner,team){
     var c=new THREE.Vector3(e.pos.x,e.pos.y+1.1,e.pos.z);
     var d=c.distanceTo(center);
     if(d>GRENADE_RADIUS) return;
+    /* blast deewaar/box ke paar nahi jata */
+    if(!losClear(center.x,center.y,center.z,c.x,c.y,c.z,0.2)) return;
     var f=1-d/GRENADE_RADIUS;                 /* 1 = bilkul paas, 0 = kinara */
     var dmg=byPlayer?(26+118*f*f)*player.cls.dmg*(player.boostT>0?1.5:1)
                      :(20+92*f*f)*(owner.dmgScale||1);
@@ -8015,7 +8044,8 @@ function explodeGrenade(pos,owner,team){
   /* player ko: apna grenade paas fate to halka, dushman bot ka fate to poora */
   var selfC=new THREE.Vector3(player.pos.x,player.pos.y+1.1,player.pos.z);
   var selfD=selfC.distanceTo(center);
-  if(selfD<GRENADE_RADIUS&&!player.dead){
+  if(selfD<GRENADE_RADIUS&&!player.dead&&
+     losClear(center.x,center.y,center.z,selfC.x,selfC.y,selfC.z,0.2)){
     var sf=1-selfD/GRENADE_RADIUS;
     if(byPlayer) hurtPlayer((10+52*sf*sf),center,null);
     else if(team!=='blue') hurtPlayer((16+78*sf*sf),center,owner);
@@ -8165,17 +8195,16 @@ function updateAutoShoot(dt){
     /* dushman ka angular size + aim-assist ki extra pakad */
     var radius=Math.atan(0.8/dist)+0.018;
     var assist=Math.min(0.135,radius+(adsOn?0.075:0.062));
-    if(angle<assist&&angle<bestAngle){
-      best=e; bestAngle=angle; bestDist=dist; bestRadius=radius;
-    }
+    if(angle>=assist||angle>=bestAngle) continue;
+    /* aim assist / auto-fire sirf dikhne wale dushman par:
+       deewaar, ghar ya box beech mein hai to woh dushman
+       lock ke liye gina hi nahi jayega */
+    if(!losClear(camera.position.x,camera.position.y,camera.position.z,
+        autoChest.x,autoChest.y,autoChest.z,0.35)) continue;
+    best=e; bestAngle=angle; bestDist=dist; bestRadius=radius;
   }
   if(!best){ weapon.firing=false; setAutoLockUI(false); return; }
-  /* deewaar / structure beech mein hai to lock nahi */
   autoChest.set(best.pos.x,best.pos.y+1.5,best.pos.z);
-  if(!losClear(camera.position.x,camera.position.y,camera.position.z,
-      autoChest.x,autoChest.y,autoChest.z,0.6)){
-    weapon.firing=false; setAutoLockUI(false); return;
-  }
   /* aim assist magnetism: crosshair halka sa dushman ki taraf khinchta hai */
   var dx=autoChest.x-camera.position.x;
   var dy=autoChest.y-camera.position.y;
@@ -8918,23 +8947,32 @@ function solidFor(b,feetY,step){
 }
 function resolveAxis(pos,axis,dir,r,step,prev){
   if(!dir) return false;
+  /* SWEPT takkar: sirf aakhri jagah nahi, poora raasta jaancho.
+     Frame kitna bhi bada ho ya raftaar kitni bhi tez, shareer
+     pehli deewaar/box ki satah par hi rukega — beech se kud ke
+     paar kabhi nahi niklega. Jo pehle se andar hai (spawn/kona)
+     use is aksh se dhakka nahi; depenetration use paas wali
+     satah se bahar nikalega, paar wali taraf kabhi nahi. */
   var hit=false;
+  var cur=axis===0?pos.x:pos.z;
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
     if(!solidFor(b,pos.y,step)) continue;
-    /* kadam se pehle hi andar the (spawn/kona) to is aksh se
-       dhakka nahi — depenetration paas wali satah se nikalega,
-       paar wali deewaar se kabhi nahi */
-    var wasIn=axis===0
-      ?(prev>b.minX-r&&prev<b.maxX+r&&pos.z>b.minZ-r&&pos.z<b.maxZ+r)
-      :(pos.x>b.minX-r&&pos.x<b.maxX+r&&prev>b.minZ-r&&prev<b.maxZ+r);
-    if(wasIn) continue;
-    if(pos.x>b.minX-r&&pos.x<b.maxX+r&&pos.z>b.minZ-r&&pos.z<b.maxZ+r){
-      if(axis===0) pos.x=dir>0?b.minX-r:b.maxX+r;
-      else pos.z=dir>0?b.minZ-r:b.maxZ+r;
-      hit=true;
+    var fMin,fMax;
+    if(axis===0){
+      if(pos.z<=b.minZ-r||pos.z>=b.maxZ+r) continue;
+      fMin=b.minX-r; fMax=b.maxX+r;
+    }else{
+      if(pos.x<=b.minX-r||pos.x>=b.maxX+r) continue;
+      fMin=b.minZ-r; fMax=b.maxZ+r;
+    }
+    if(dir>0){
+      if(prev<=fMin&&cur>fMin){ cur=fMin; hit=true; }
+    }else{
+      if(prev>=fMax&&cur<fMax){ cur=fMax; hit=true; }
     }
   }
+  if(axis===0) pos.x=cur; else pos.z=cur;
   return hit;
 }
 function depenetrate(pos,r,step){
@@ -9315,6 +9353,37 @@ function updatePlayer(dt){
    liye har frame!). Ab wahi jawab blockers ke dabbon par halke
    hisaab se milta hai: koi allocation nahi, pehli deewaar milte
    hi ruk jao. Goli ka asal lagna ab bhi mesh raycast se hota hai. */
+/* Goli ki seedhi rekha par pehli solid deewaar/box kitni door hai.
+   Mesh raycast ke saath ye doosri jaanch hai: jo cheez dikhti hai
+   par shootable list mein nahi, uske paar bhi goli nahi jayegi.
+   Aankh jis dabbe ke andar hai woh apni hi nazar nahi rokega. */
+function rayBlockerDist(ox,oy,oz,dx,dy,dz,maxDist){
+  var best=maxDist;
+  for(var i=0;i<blockers.length;i++){
+    var b=blockers[i];
+    var minX=b.minX+0.02,maxX=b.maxX-0.02;
+    var minZ=b.minZ+0.02,maxZ=b.maxZ-0.02;
+    var botY=b.bottom,topY=b.top;
+    if(minX>maxX){ minX=b.minX; maxX=b.maxX; }
+    if(minZ>maxZ){ minZ=b.minZ; maxZ=b.maxZ; }
+    if(ox>minX&&ox<maxX&&oz>minZ&&oz<maxZ&&oy>botY&&oy<topY) continue;
+    var tmin=0,tmax=best,t1,t2,tt;
+    if(Math.abs(dx)<1e-9){ if(ox<minX||ox>maxX) continue; }
+    else{ t1=(minX-ox)/dx; t2=(maxX-ox)/dx;
+      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
+      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
+    if(Math.abs(dy)<1e-9){ if(oy<botY||oy>topY) continue; }
+    else{ t1=(botY-oy)/dy; t2=(topY-oy)/dy;
+      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
+      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
+    if(Math.abs(dz)<1e-9){ if(oz<minZ||oz>maxZ) continue; }
+    else{ t1=(minZ-oz)/dz; t2=(maxZ-oz)/dz;
+      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
+      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
+    if(tmin>0.01&&tmin<best) best=tmin;
+  }
+  return best;
+}
 function losClear(x1,y1,z1,x2,y2,z2,pad){
   var dx=x2-x1, dy=y2-y1, dz=z2-z1;
   var d=Math.sqrt(dx*dx+dy*dy+dz*dz);
@@ -10557,6 +10626,8 @@ function updateBullets(dt){
     var b=ebullets[bi];
     if(!b.active) continue;
     b.life-=dt;
+    var prevBX=b.mesh.position.x,prevBY=b.mesh.position.y,
+        prevBZ=b.mesh.position.z;
     b.mesh.position.addScaledVector(b.vel,dt);
     b.halo.position.copy(b.mesh.position);
     /* door ki goli ki chamak (halo) 42m ke paar dikhti nahi —
@@ -10570,15 +10641,48 @@ function updateBullets(dt){
       b.active=false; b.mesh.visible=false; b.halo.visible=false;
       continue;
     }
+    /* SWEPT jaanch: bot ki goli tez hai, ek frame mein patli
+       deewaar kud sakti hai — poora raasta jaancho, goli pehli
+       deewaar/box par hi rukegi, paar kabhi nahi */
+    var segX=p.x-prevBX,segY=p.y-prevBY,segZ=p.z-prevBZ;
+    var segLen=Math.sqrt(segX*segX+segY*segY+segZ*segZ);
     var hitWall=false;
-    for(var i=0;i<blockers.length;i++){
-      var bl=blockers[i];
-      if(p.x>bl.minX&&p.x<bl.maxX&&p.z>bl.minZ&&p.z<bl.maxZ&&p.y<bl.top&&p.y>bl.bottom){
+    if(segLen>0.001){
+      var wallT=rayBlockerDist(prevBX,prevBY,prevBZ,
+        segX/segLen,segY/segLen,segZ/segLen,segLen);
+      /* raaste mein pehle koi khiladi/bot aata hai to goli use
+         lagegi; deewaar pehle aati hai to wahin rukegi */
+      var tTarget=segLen+1;
+      var segClosestT=function(cx,cy,cz,rad){
+        var tt=((cx-prevBX)*segX+(cy-prevBY)*segY+(cz-prevBZ)*segZ)/
+          (segLen*segLen);
+        tt=Math.max(0,Math.min(1,tt));
+        var qx=prevBX+segX*tt-cx,qy=prevBY+segY*tt-cy,qz=prevBZ+segZ*tt-cz;
+        return (qx*qx+qz*qz<rad*rad&&Math.abs(qy)<1.15)?tt*segLen:segLen+1;
+      };
+      if(state==='playing'&&b.team!=='blue'&&!player.dead)
+        tTarget=Math.min(tTarget,segClosestT(player.pos.x,
+          player.pos.y+1.05,player.pos.z,0.79));
+      if(state==='playing') for(var tj=0;tj<enemies.length;tj++){
+        var te=enemies[tj];
+        if(te.dead||te===b.owner) continue;
+        if(!(b.team==='ffa'||te.team==='ffa'||b.team!==te.team)) continue;
+        tTarget=Math.min(tTarget,segClosestT(te.pos.x,te.pos.y+1.1,
+          te.pos.z,0.74));
+      }
+      if(wallT<segLen&&wallT<tTarget){
+        p.set(prevBX+segX/segLen*wallT,prevBY+segY/segLen*wallT,
+          prevBZ+segZ/segLen*wallT);
+        b.halo.position.copy(p);
         spawnParticles(p,6,0xffb300,2.4,0.35,1,6);
         var wdp=audioDistPan(p);
         if(wdp.dist<20) sfx.impact(wdp.dist,wdp.pan);
         hitWall=true;
-        break;
+      }else if(tTarget<=segLen){
+        /* goli nishane tak hi jayegi, aage kud ke paar nahi */
+        p.set(prevBX+segX/segLen*tTarget,prevBY+segY/segLen*tTarget,
+          prevBZ+segZ/segLen*tTarget);
+        b.halo.position.copy(p);
       }
     }
     if(hitWall){
