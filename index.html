@@ -1231,7 +1231,12 @@ var rand=function(a,b){return a+Math.random()*(b-a);};
    damping se badhti hai — tez shuru, naram rukna, kabhi jhatka nahi.
    Frame rate jo bhi ho (60/90/120Hz), harkat wahi makkhan jaisi.
    dampF(rate,dt): is frame mein manzil ka kitna hissa tay ho.
-   rate zyada = tez pakad, rate kam = zyada naram behna. */
+   rate zyada = tez pakad, rate kam = zyada naram behna.
+   springDamp: damping se ek kadam aage — raftaar bhi behti hai.
+   Damping mein manzil badalte hi raftaar ekdum badal jati hai
+   (halka sa jhatka); spring mein raftaar naram badalti hai, isliye
+   mudna, rukna, palatna sab aur zyada makkhan jaisa lagta hai.
+   st={v:0} raftaar yaad rakhta hai, omega zyada = tez pakad. */
 var dampF=function(rate,dt){ return 1-Math.exp(-rate*dt); };
 var damp=function(cur,target,rate,dt){ return cur+(target-cur)*dampF(rate,dt); };
 var dampAngle=function(cur,target,rate,dt){
@@ -1239,6 +1244,21 @@ var dampAngle=function(cur,target,rate,dt){
   while(d>Math.PI) d-=Math.PI*2;
   while(d<-Math.PI) d+=Math.PI*2;
   return cur+d*dampF(rate,dt);
+};
+var springDamp=function(cur,target,st,omega,dt){
+  if(dt<=0) return cur;
+  var x=omega*dt;
+  var exp=1/(1+x+0.48*x*x+0.235*x*x*x);
+  var change=cur-target;
+  var temp=(st.v+omega*change)*dt;
+  st.v=(st.v-omega*temp)*exp;
+  return target+(change+temp)*exp;
+};
+var springAngle=function(cur,target,st,omega,dt){
+  var d=target-cur;
+  while(d>Math.PI) d-=Math.PI*2;
+  while(d<-Math.PI) d+=Math.PI*2;
+  return cur+springDamp(0,d,st,omega,dt);
 };
 var easeOut=function(v){ v=clamp(v,0,1); return 1-Math.pow(1-v,3); };
 var reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3162,6 +3182,7 @@ function applyMap(mapId,modeId){
   if(!mapDefs[mapId]&&mapBuilders[mapId]) mapBuilders[mapId]();
   var def=mapDefs[mapId]||mapDefs.dam;
   curMap=def;
+  if(!def.navH&&typeof buildNav==='function') buildNav(def);
   for(var id in mapDefs) mapDefs[id].group.visible=(mapDefs[id]===def);
   shootables=def.shootables;
   blockers=def.blockers;
@@ -4728,8 +4749,8 @@ function updateHomeScene(dt,t){
     homeScene.background=desiredBg;
     fitHomeBackground();
   }
-  homeCharX=damp(homeCharX,homeTargetX,5.5,dt);
-  homeZoom=damp(homeZoom,state==='equipment'?1:0,4.5,dt);
+  homeCharX=damp(homeCharX,homeTargetX,6.5,dt);
+  homeZoom=damp(homeZoom,state==='equipment'?1:0,5.5,dt);
   var bob=reduced?0:Math.sin(t*1.7)*0.035;
   homeChar.position.set(homeCharX,bob,0);
   homePad.position.x=homeCharX;
@@ -5751,10 +5772,19 @@ function spawnBot(opts){
     grenades:3,grenadeCd:rand(20,40), /* kabhi-kabhi hi, match mein 3 */
     goalKind:'none',goalX:spawn.x,goalZ:spawn.z,goalY:spawn.y||0,atGoal:false,
     detourT:0,detourX:0,detourZ:0,idleT:0,watchT:0,watchX:spawn.x,watchZ:spawn.z,
+    /* raasta: deewaar ke paar goal ho to waypoint wala rasta,
+       bina wajah koodne par rok (jumpCd), dikhne wali jagah
+       (renderX/Z — takkar ka dhakka model ko jhatka nahi dega),
+       mudne ka spring + strafe ka behta zor */
+    path:null,pathI:0,pathCd:0,pathAge:0,pathGoalX:0,pathGoalZ:0,pathGoalY:0,
+    pathFail:false,followPath:false,wpY:0,wpDist:0,guardStand:false,
+    jumpCd:0,wantMove:false,renderX:spawn.x,renderZ:spawn.z,
+    yawSpring:{v:0},strafeBlend:0,steerYaw:null,
     roamX:null,roamZ:null,
     lastAttacker:null,lastHurtT:-99,healGoal:false,
     lastX:spawn.x,lastZ:spawn.z
   };
+  bot.renderX=bot.pos.x; bot.renderZ=bot.pos.z;
   bot.group.position.copy(bot.pos);
   bot.hitMeshes=[];
   bot.group.traverse(function(o){
@@ -5812,6 +5842,10 @@ function respawnBot(bot){
   bot.velX=0; bot.velZ=0; bot.animSpeed=0; bot.airBlend=0;
   bot.visY=bot.pos.y; bot.flameMix=0; bot.landSquash=0;
   bot.landSquashVel=0; bot.aimPitchSm=0; bot.strafeLean=0;
+  bot.path=null; bot.pathI=0; bot.pathCd=0; bot.pathAge=0;
+  bot.jumpCd=0; bot.wantMove=false;
+  bot.renderX=bot.pos.x; bot.renderZ=bot.pos.z;
+  bot.yawSpring.v=0; bot.strafeBlend=0; bot.steerYaw=null;
   bot.rig.rotation.set(0,0,0); bot.rig.position.y=0;
   if(bot.nameplate) bot.nameplate.spr.visible=true;
   bot.group.visible=true;
@@ -5966,6 +6000,12 @@ var swayX=0, swayY=0, prevYaw=0, prevPitch=0, landDip=0, padCd=0;
 var camEyeY=null, bobAmp=0, sprintMix=0, airMix=0, rollSm=0;
 var shakeT=0, landVel=0, airLiftSm=0, grenadeKick=0, fovKickSm=0;
 var lookYaw=null, lookPitch=null, gunSmInit=false;
+/* spring wali smooth state: aankh ki unchai, camera ki jagah
+   (deewaar ka dhakka camera ko jhatka nahi dega), gun ki jagah/
+   ghumaav, sprint ki raftaar, joystick ka zor */
+var eyeSpring={v:0}, camSmX=null, camSmZ=null;
+var gunSpr={x:{v:0},y:{v:0},z:{v:0},rx:{v:0},ry:{v:0},rz:{v:0}};
+var sprintSm=1, joySmX=0, joySmY=0;
 var killLook=null;
 function smooth01(v){ v=clamp(v,0,1); return v*v*(3-2*v); }
 function phase01(v,a,b){ return smooth01((v-a)/(b-a)); }
@@ -6080,7 +6120,7 @@ function startGame(){
   initAudio();
   resetAllInputs();
   setAds(false); adsMix=0; landDip=0; landVel=0; swayX=0; swayY=0; padCd=0;
-  camEyeY=null; lookYaw=null; lookPitch=null; bobAmp=0; sprintMix=0; airMix=0;
+  camEyeY=null; camSmX=null; camSmZ=null; lookYaw=null; lookPitch=null; bobAmp=0; sprintMix=0; airMix=0;
   applyMap(selectedMap().id,selectedMode().id);
   resetGame();
   setupMatch();
@@ -6526,7 +6566,7 @@ function respawnPlayer(){
   player.protectT=1.6;
   player.lastHurt=game.time;
   weapon.ammo=weapon.mag; weapon.reloading=0;
-  setAds(false); adsMix=0; camEyeY=null; lookYaw=null; lookPitch=null;
+  setAds(false); adsMix=0; camEyeY=null; camSmX=null; camSmZ=null; lookYaw=null; lookPitch=null;
   landDip=0; landVel=0; bobAmp=0; sprintMix=0; airMix=0; rollSm=0;
   camera.fov=camera.aspect>1.35?82:88; camera.updateProjectionMatrix();
   /* grenade respawn par wapas NAHI milte — poore match mein kul 3 hi */
@@ -7908,11 +7948,17 @@ function updatePlayer(dt){
   if(keys['KeyS']||keys['ArrowDown']) fwd-=1;
   if(keys['KeyA']||keys['ArrowLeft']) str-=1;
   if(keys['KeyD']||keys['ArrowRight']) str+=1;
-  fwd+=-joyVec.y; str+=joyVec.x;
+  /* joystick ka zor behta hua: ungli ke chhote-chhote kadam
+     character ko jhatka nahi dete */
+  joySmX=damp(joySmX,joyVec.x,20,dt);
+  joySmY=damp(joySmY,joyVec.y,20,dt);
+  fwd+=-joySmY; str+=joySmX;
   var mag=Math.hypot(fwd,str);
   if(mag>1){ fwd/=mag; str/=mag; mag=1; }
   var sprint=(keys['ShiftLeft']||keys['ShiftRight']||joyVec.mag>0.93)?1.32:1;
-  var speed=cls.speed*sprint*(player.onGround?1:1.12);
+  /* sprint ekdum on/off nahi: raftaar behti hui badhti-ghatti hai */
+  sprintSm=damp(sprintSm,sprint,6.5,dt);
+  var speed=cls.speed*sprintSm*(player.onGround?1:1.12);
   var sin=Math.sin(player.yaw),cos=Math.cos(player.yaw);
   var wishX=(-sin*fwd+cos*str)*speed;
   var wishZ=(-cos*fwd-sin*str)*speed;
@@ -8020,7 +8066,7 @@ function updatePlayer(dt){
   /* bob ka zor dheere chadhta-utarta hai: chalna shuru/rukna dono
      naram, beech mein kadam ki lay. Pehle bob achanak on/off hota
      tha — wahi "bahut hilta hai, lag jaisa" wala ehsaas tha. */
-  bobAmp=damp(bobAmp,player.onGround?clamp(hSpeed/7,0,1):0,6.5,dt);
+  bobAmp=damp(bobAmp,player.onGround?clamp(hSpeed/7,0,1):0,7.5,dt);
   bobT+=dt*hSpeed*1.04;
   var bobY=Math.sin(bobT*2)*0.024*bobAmp;
   /* halke kadam + kam health par dil ki dhadkan */
@@ -8043,14 +8089,28 @@ function updatePlayer(dt){
   /* land spring: dabna aur wapas uthna ek hi naram harkat */
   landVel+=(-landDip*95-landVel*13.5)*dt;
   landDip+=landVel*dt;
-  /* aankh ki unchai: seedhi chadhte-utarte pair kadam-kadam upar
-     jate hain, par camera ek behti hui dhalaan ki tarah chadhta
-     hai. Hawa mein pakad tez, taaki jump mein peeche na rahe. */
+  /* aankh ki unchai spring se: seedhi chadhte-utarte pair
+     kadam-kadam upar jate hain, par camera ek behti hui dhalaan
+     ki tarah chadhta hai — raftaar bhi naram badalti hai, isliye
+     chadhai ke shuru/aakhir par bhi jhatka nahi. Hawa mein pakad
+     tez, taaki jump mein peeche na rahe. */
   var eyeTarget=player.pos.y+1.68;
-  if(camEyeY===null||Math.abs(eyeTarget-camEyeY)>3) camEyeY=eyeTarget;
-  camEyeY=damp(camEyeY,eyeTarget,player.onGround?11:34,dt);
-  camera.position.set(player.pos.x+shX,
-    camEyeY+bobY+shY-landDip*0.55,player.pos.z);
+  if(camEyeY===null||Math.abs(eyeTarget-camEyeY)>3){
+    camEyeY=eyeTarget; eyeSpring.v=0;
+  }
+  camEyeY=springDamp(camEyeY,eyeTarget,eyeSpring,
+    player.onGround?15:38,dt);
+  /* camera ki jagah bhi naram: deewaar se chipak ke chalne par
+     takkar wala dhakka camera ko jhatka deta tha, ab woh dhakka
+     behta hua ghul jata hai. Teleport/respawn par seedha snap. */
+  if(camSmX===null||Math.hypot(player.pos.x-camSmX,player.pos.z-camSmZ)>1.6){
+    camSmX=player.pos.x; camSmZ=player.pos.z;
+  }else{
+    camSmX=damp(camSmX,player.pos.x,38,dt);
+    camSmZ=damp(camSmZ,player.pos.z,38,dt);
+  }
+  camera.position.set(camSmX+shX,
+    camEyeY+bobY+shY-landDip*0.55,camSmZ);
   camera.rotation.order='YXZ';
   camera.rotation.y=player.yaw;
   camera.rotation.x=player.pitch+recoil*0.014;
@@ -8145,15 +8205,18 @@ function updatePlayer(dt){
       +reloadTilt*0.38+0.20*sprintPose-swayX*0.02;
   if(!gunSmInit){
     gun.position.set(gTx,gTy,gTz); gun.rotation.set(gRx,gRy,gRz);
+    gunSpr.x.v=gunSpr.y.v=gunSpr.z.v=0;
+    gunSpr.rx.v=gunSpr.ry.v=gunSpr.rz.v=0;
     gunSmInit=true;
   }else{
-    var gF=dampF(34,dt), gFr=dampF(30,dt);
-    gun.position.x+=(gTx-gun.position.x)*gF;
-    gun.position.y+=(gTy-gun.position.y)*gF;
-    gun.position.z+=(gTz-gun.position.z)*gF;
-    gun.rotation.x+=(gRx-gun.rotation.x)*gFr;
-    gun.rotation.y+=(gRy-gun.rotation.y)*gFr;
-    gun.rotation.z+=(gRz-gun.rotation.z)*gFr;
+    /* gun spring par: sway palte, bob ghume, reload aaye — har
+       harkat ki raftaar behti hai, gun kabhi jhatka nahi khati */
+    gun.position.x=springDamp(gun.position.x,gTx,gunSpr.x,34,dt);
+    gun.position.y=springDamp(gun.position.y,gTy,gunSpr.y,34,dt);
+    gun.position.z=springDamp(gun.position.z,gTz,gunSpr.z,34,dt);
+    gun.rotation.x=springDamp(gun.rotation.x,gRx,gunSpr.rx,30,dt);
+    gun.rotation.y=springDamp(gun.rotation.y,gRy,gunSpr.ry,30,dt);
+    gun.rotation.z=springDamp(gun.rotation.z,gRz,gunSpr.rz,30,dt);
   }
   muzzleFlash.material.opacity*=Math.exp(-22*dt);
   muzzleLight.intensity*=Math.exp(-26*dt);
@@ -8425,7 +8488,9 @@ function botGoal(bot){
 function botCollide(bot){
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
-    if(bot.pos.y>=b.top-0.4) continue;
+    /* chhoti unchai (seedhi ka kinara, curb) deewaar nahi hai:
+       bot kadam rakh ke chadh jayega, side se chipak ke atke nahi */
+    if(bot.pos.y>=b.top-0.85) continue;
     if(b.bottom>0&&bot.pos.y+1.8<=b.bottom+0.05) continue;
     var r=0.5;
     if(bot.pos.x>b.minX-r&&bot.pos.x<b.maxX+r&&bot.pos.z>b.minZ-r&&bot.pos.z<b.maxZ+r){
@@ -8444,6 +8509,7 @@ function botCollide(bot){
     bot.pos.z*=(ARENA_R-1.6)/d;
   }
 }
+/*NAV-BEGIN*/
 function pointBlocked(x,z,y,pad){
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
@@ -8453,22 +8519,278 @@ function pointBlocked(x,z,y,pad){
   }
   return null;
 }
+/* Seedha raasta saaf hai ya beech mein deewaar hai — har blocker
+   ke dabbe par slab hisaab, koi sampling nahi, isliye tez aur pakka.
+   Unchai raaste ke saath-saath badalti maani jati hai (seedhi/
+   dhalaan), aur shuru/aakhir ke paas wala hissa chhod dete hain
+   taaki deewaar se chipka khada bot/khiladi khud ko hi band na
+   samajh le. */
+function segClear(x1,y1,z1,x2,y2,z2){
+  var dx=x2-x1, dz=z2-z1;
+  var dist=Math.hypot(dx,dz);
+  if(dist<2.0) return true;
+  var t0=0.9/dist, t1=1-1.1/dist;
+  if(t1<=t0) return true;
+  for(var i=0;i<blockers.length;i++){
+    var b=blockers[i];
+    var minX=b.minX-0.45, maxX=b.maxX+0.45;
+    var minZ=b.minZ-0.45, maxZ=b.maxZ+0.45;
+    var ta=t0, tb=t1, u1, u2, tt;
+    if(Math.abs(dx)<1e-9){ if(x1<minX||x1>maxX) continue; }
+    else{ u1=(minX-x1)/dx; u2=(maxX-x1)/dx;
+      if(u1>u2){ tt=u1; u1=u2; u2=tt; }
+      if(u1>ta) ta=u1; if(u2<tb) tb=u2; if(ta>tb) continue; }
+    if(Math.abs(dz)<1e-9){ if(z1<minZ||z1>maxZ) continue; }
+    else{ u1=(minZ-z1)/dz; u2=(maxZ-z1)/dz;
+      if(u1>u2){ tt=u1; u1=u2; u2=tt; }
+      if(u1>ta) ta=u1; if(u2<tb) tb=u2; if(ta>tb) continue; }
+    /* is hisse mein kahin unchai deewaar se neeche hai? */
+    var ya=y1+(y2-y1)*ta, yb=y1+(y2-y1)*tb;
+    var yLo=Math.min(ya,yb), yHi=Math.max(ya,yb);
+    if(b.top>yLo+0.95&&b.bottom<yHi+1.8) return false;
+  }
+  return true;
+}
+/* ===== RAASTA (NAV) =====
+   Purani dikkat: goal deewaar ke paar ya chhat par ho to bot seedha
+   deewaar mein dhakka marta aur wahi khada koodta rehta tha —
+   dushman dhoondhne ki jagah bematlab harkat. Ab map ki ek unchai-
+   wali jaali (har 2m par satah ki unchai) par A* raasta dhoondhta
+   hai: deewaar ke aas-paas se, seedhiyon se upar, jahan jump
+   pahunche wahan jump se, jahan na pahunche (bandh ki 24m chhat)
+   wahan sabse paas wali jagah tak jaake guard khada hota hai.
+   Jaali har map ke liye ek baar banti hai aur yaad rehti hai. */
+var NAV_CELL=2, NAV_HALF=62, NAV_N=62;
+var NAV_JUMP=3.9;   /* boost jump ki pakki pahunch (sab bot type) */
+var NAV_SMALL=1.45; /* chhoti jump ki pahunch */
+var NAV_WALK=1.25;  /* itni unchai bina jump (seedhi/dhalaan) */
+var navBudget=2;    /* ek frame mein zyada se zyada itne naye raaste */
+function navIndex(x){ return clamp(Math.floor((x+NAV_HALF)/NAV_CELL),0,NAV_N-1); }
+function navCenter(i){ return -NAV_HALF+(i+0.5)*NAV_CELL; }
+function buildNav(def){
+  var h=new Float32Array(NAV_N*NAV_N);
+  var stand=new Uint8Array(NAV_N*NAV_N);
+  var bl=def.blockers;
+  for(var bi=0;bi<bl.length;bi++){
+    var b=bl[bi];
+    /* bot ki chaudaai jitna faila ke likho: patli deewaar (0.9m)
+       bhi jaali mein dikhe, warna bot usi mein ghusta rahega */
+    var x0=navIndex(b.minX-0.55), x1=navIndex(b.maxX+0.55);
+    var z0=navIndex(b.minZ-0.55), z1=navIndex(b.maxZ+0.55);
+    for(var cz=z0;cz<=z1;cz++)for(var cx=x0;cx<=x1;cx++){
+      var px=navCenter(cx), pz=navCenter(cz);
+      if(px<b.minX-0.55||px>b.maxX+0.55||pz<b.minZ-0.55||pz>b.maxZ+0.55) continue;
+      var idx=cz*NAV_N+cx;
+      if(b.top>h[idx]) h[idx]=b.top;
+    }
+  }
+  /* khade hone layak jagah: cell ka beech sach mein us satah par
+     ho. Kinare wali cell unchai to dikhati hai par wahan pair
+     nahi tikta — guard wali jagah wahi chunenge jahan khada
+     ho sake, warna bot chhat ke kinare se gir-gir ke loop karega. */
+  for(var bj=0;bj<bl.length;bj++){
+    var bb=bl[bj];
+    var bx0=navIndex(bb.minX), bx1=navIndex(bb.maxX);
+    var bz0=navIndex(bb.minZ), bz1=navIndex(bb.maxZ);
+    for(var cz2=bz0;cz2<=bz1;cz2++)for(var cx2=bx0;cx2<=bx1;cx2++){
+      var px2=navCenter(cx2), pz2=navCenter(cz2);
+      if(px2<bb.minX||px2>bb.maxX||pz2<bb.minZ||pz2>bb.maxZ) continue;
+      var idx3=cz2*NAV_N+cx2;
+      if(bb.top>=h[idx3]-0.01) stand[idx3]=1;
+    }
+  }
+  for(var gz=0;gz<NAV_N;gz++)for(var gx=0;gx<NAV_N;gx++){
+    var idx2=gz*NAV_N+gx;
+    if(Math.hypot(navCenter(gx),navCenter(gz))>ARENA_R-0.6){
+      h[idx2]=1e4; stand[idx2]=0; continue;
+    }
+    if(h[idx2]<=0) stand[idx2]=1;
+  }
+  def.navH=h; def.navStand=stand;
+  return h;
+}
+function navGrid(){
+  if(!curMap) return null;
+  return curMap.navH||buildNav(curMap);
+}
+var navG=new Float32Array(NAV_N*NAV_N);
+var navFrom=new Int32Array(NAV_N*NAV_N);
+var navStamp=new Int32Array(NAV_N*NAV_N);
+var navIter=0;
+var navHeap=new Int32Array(NAV_N*NAV_N);
+var navHeapF=new Float32Array(NAV_N*NAV_N);
+function navFindPath(sx,sz,sy,gx,gz,gy){
+  var h=navGrid(); if(!h) return null;
+  var scx=navIndex(sx), scz=navIndex(sz);
+  var gcx=navIndex(gx), gcz=navIndex(gz);
+  var start=scz*NAV_N+scx, goal=gcz*NAV_N+gcx;
+  if(start===goal) return null;
+  /* bot apni cell ki satah se bahut neeche hai (chhat ke neeche,
+     seedhi aur deewaar ke beech wale kone mein gira): aas-paas
+     ki woh cell se raasta shuru karo jahan bot sach mein khada
+     ho sakta hai, warna saare padosi unche dikhenge aur raasta
+     milega hi nahi */
+  if(h[start]-sy>NAV_JUMP){
+    var altStart=-1, altScore=1e9;
+    for(var rz=-3;rz<=3;rz++)for(var rx=-3;rx<=3;rx++){
+      var ax=scx+rx, az=scz+rz;
+      if(ax<0||az<0||ax>=NAV_N||az>=NAV_N) continue;
+      var ai=az*NAV_N+ax;
+      if(h[ai]>sy+NAV_WALK||h[ai]>9000) continue;
+      var ascore=Math.hypot(rx,rz)*2+Math.abs(h[ai]-sy);
+      if(ascore<altScore){ altScore=ascore; altStart=ai; }
+    }
+    if(altStart<0) return null;
+    start=altStart; scx=start%NAV_N; scz=(start/NAV_N)|0;
+    if(start===goal) return null;
+  }
+  navIter++;
+  var heapN=0;
+  function heur(cx,cz){
+    var dx=Math.abs(cx-gcx), dz=Math.abs(cz-gcz);
+    return (Math.max(dx,dz)+0.414*Math.min(dx,dz))*NAV_CELL;
+  }
+  function push(idx,f){
+    var i=heapN++;
+    navHeap[i]=idx; navHeapF[i]=f;
+    while(i>0){
+      var p=(i-1)>>1;
+      if(navHeapF[p]<=navHeapF[i]) break;
+      var ti=navHeap[p]; navHeap[p]=navHeap[i]; navHeap[i]=ti;
+      var tf=navHeapF[p]; navHeapF[p]=navHeapF[i]; navHeapF[i]=tf;
+      i=p;
+    }
+  }
+  function pop(){
+    var top=navHeap[0];
+    heapN--;
+    if(heapN>0){
+      navHeap[0]=navHeap[heapN]; navHeapF[0]=navHeapF[heapN];
+      var i=0;
+      for(;;){
+        var l=i*2+1, r=l+1, m=i;
+        if(l<heapN&&navHeapF[l]<navHeapF[m]) m=l;
+        if(r<heapN&&navHeapF[r]<navHeapF[m]) m=r;
+        if(m===i) break;
+        var ti=navHeap[m]; navHeap[m]=navHeap[i]; navHeap[i]=ti;
+        var tf=navHeapF[m]; navHeapF[m]=navHeapF[i]; navHeapF[i]=tf;
+        i=m;
+      }
+    }
+    return top;
+  }
+  navStamp[start]=navIter; navG[start]=0; navFrom[start]=-1;
+  push(start,heur(scx,scz));
+  var stand=curMap.navStand;
+  var best=start, bestScore=heur(scx,scz)+Math.abs(sy-gy)*3.5;
+  var found=false, guard=0;
+  while(heapN>0&&guard++<6000){
+    var cur=pop();
+    var cx=cur%NAV_N, cz=(cur/NAV_N)|0;
+    var score=heur(cx,cz)+Math.abs(h[cur]-gy)*3.5+navG[cur]*0.15;
+    if(score<bestScore&&(!stand||stand[cur]||cur===goal)){
+      bestScore=score; best=cur;
+    }
+    if(cur===goal){ found=true; best=cur; break; }
+    var hc=(cur===start)?sy:h[cur];
+    for(var dz=-1;dz<=1;dz++)for(var dx=-1;dx<=1;dx++){
+      if(!dx&&!dz) continue;
+      var nx=cx+dx, nz=cz+dz;
+      if(nx<0||nz<0||nx>=NAV_N||nz>=NAV_N) continue;
+      var n=nz*NAV_N+nx, hn=h[n];
+      if(hn>9000) continue;
+      var dh=hn-hc;
+      if(dh>NAV_JUMP) continue;
+      if(dx&&dz){
+        /* kone se deewaar kaat ke nahi niklo */
+        var o1=cz*NAV_N+nx, o2=nz*NAV_N+cx;
+        if(h[o1]>9000||h[o2]>9000) continue;
+        if(h[o1]-hc>NAV_JUMP||h[o2]-hc>NAV_JUMP) continue;
+      }
+      var cost=(dx&&dz)?2.83:2;
+      if(dh>NAV_WALK) cost+=dh>NAV_SMALL?6+dh*6:5; /* seedhi mile to seedhi, jump aakhri raasta */
+      else if(dh>0.4) cost+=dh*0.3;
+      if(dh<-2.2) cost+=1.2+(-dh)*0.12; /* kudna chalega, seedhi behtar */
+      var ng=navG[cur]+cost;
+      if(navStamp[n]!==navIter||ng<navG[n]){
+        navStamp[n]=navIter; navG[n]=ng; navFrom[n]=cur;
+        push(n,ng+heur(nx,nz)*1.15);
+      }
+    }
+  }
+  if(best===start) return null;
+  var pts=[], c=best;
+  while(c!==-1&&c!==start){
+    pts.push({x:navCenter(c%NAV_N),z:navCenter((c/NAV_N)|0),y:h[c]});
+    c=navFrom[c];
+  }
+  pts.reverse();
+  return pts.length?pts:null;
+}
+/* waypoint ki lambi kataar ko seedhi rekhaon mein badlo jahan
+   raasta saaf dikhe — bot kone naram kaat ke behta hua chalega,
+   jaali ke kadam-kadam nahi */
+/* shortcut wala raasta jaali par bhi check karo: beech mein
+   khaai ho (seedhi ke kinare se terrace tak diagonal) to bot
+   girta-padta rahega, woh shortcut nahi chalega */
+function navSegClear(x1,y1,z1,x2,y2,z2){
+  if(!segClear(x1,y1,z1,x2,y2,z2)) return false;
+  var h=navGrid(); if(!h) return true;
+  var dist=Math.hypot(x2-x1,z2-z1);
+  var steps=Math.floor(dist);
+  for(var i=1;i<steps;i++){
+    var t=i/dist;
+    var px=x1+(x2-x1)*t, pz=z1+(z2-z1)*t, py=y1+(y2-y1)*t;
+    var ch=h[navIndex(pz)*NAV_N+navIndex(px)];
+    if(ch>9000) return false;
+    if(ch>py+NAV_WALK) return false;
+    if(ch<py-2.6) return false;
+  }
+  return true;
+}
+function navSmooth(pts,sx,sy,sz){
+  var out=[], cx=sx, cy=sy, cz=sz, i=0;
+  while(i<pts.length){
+    var far=i, lim=Math.min(pts.length-1,i+14);
+    for(var j=lim;j>i;j--){
+      /* chadhai par shortcut nahi: seedhi ke beech wale waypoint
+         tak seedha jaane se bot seedhi ki side deewaar se chipak
+         jata tha. Upar jaana hai to kadam-kadam waypoint follow
+         karo, seedhi ka munh khud milega. */
+      if(pts[j].y-cy>NAV_WALK) continue;
+      /* bahut lamba shortcut bhi nahi: seedhi ke munh ki jagah
+         side deewaar se chipak jata tha */
+      if(Math.hypot(pts[j].x-cx,pts[j].z-cz)>11) continue;
+      if(navSegClear(cx,cy,cz,pts[j].x,pts[j].y,pts[j].z)){ far=j; break; }
+    }
+    out.push(pts[far]);
+    cx=pts[far].x; cy=pts[far].y; cz=pts[far].z; i=far+1;
+  }
+  return out;
+}
+/*NAV-END*/
 function botPickDetour(e,gx,gz){
-  /* atka bot: aas-paas woh jagah chuno jahan se goal ki taraf rasta khule.
-     Seedha deewaar mein dhakka marte rehne ki jagah ghum ke niklo. */
+  /* atka bot (raasta wala hisaab bhi fail ho jaye tab ka aakhri
+     ilaaj): aas-paas woh jagah chuno jahan se goal ki taraf rasta
+     sach mein khule — dono taraf ka raasta check karke, andhere
+     mein nahi. Seedha deewaar mein dhakka marte rehne ki jagah
+     ghum ke niklo. */
+  var gy=e.goalY;
   var baseAng=Math.atan2(gz-e.pos.z,gx-e.pos.x);
   if(Math.hypot(gx-e.pos.x,gz-e.pos.z)<1.2) baseAng=e.yaw+Math.PI/2;
   var offs=[0,0.7,-0.7,1.4,-1.4,2.1,-2.1,2.8,-2.8,Math.PI];
   var best=null,bestScore=1e9;
   for(var i=0;i<offs.length;i++){
-    for(var r=0;r<2;r++){
-      var dist=r?9:6.2, a=baseAng+offs[i];
+    for(var r=0;r<3;r++){
+      var dist=r===0?6.2:(r===1?9.5:14), a=baseAng+offs[i];
       var cx=clamp(e.pos.x+Math.cos(a)*dist,-ARENA_R+3,ARENA_R-3);
       var cz=clamp(e.pos.z+Math.sin(a)*dist,-ARENA_R+3,ARENA_R-3);
       if(pointBlocked(cx,cz,e.pos.y,0.85)) continue;
       var cy=groundHeightAt(cx,cz,e.pos.y+3);
       if(Math.abs(cy-e.pos.y)>3.4) continue;
-      var score=Math.hypot(cx-gx,cz-gz)+Math.abs(offs[i])*1.6;
+      var score=Math.hypot(cx-gx,cz-gz)+Math.abs(offs[i])*1.6+dist*0.25;
+      if(!segClear(e.pos.x,e.pos.y,e.pos.z,cx,cy,cz)) score+=16;
+      if(!segClear(cx,cy,cz,gx,gy,gz)) score+=13;
       if(score<bestScore){ bestScore=score; best={x:cx,z:cz}; }
     }
   }
@@ -8477,10 +8799,11 @@ function botPickDetour(e,gx,gz){
     best={x:clamp(e.pos.x+Math.cos(pa)*6,-ARENA_R+3,ARENA_R-3),
           z:clamp(e.pos.z+Math.sin(pa)*6,-ARENA_R+3,ARENA_R-3)};
   }
-  e.detourX=best.x; e.detourZ=best.z; e.detourT=1.8;
+  e.detourX=best.x; e.detourZ=best.z; e.detourT=2.6;
   e.strafeDir*=-1;
 }
 function updateEnemies(dt){
+  navBudget=2; /* raaste ka hisaab ek frame mein itna hi, baaki agle frame */
   for(var i=enemies.length-1;i>=0;i--){
     var e=enemies[i];
     if(e.dead){
@@ -8489,6 +8812,7 @@ function updateEnemies(dt){
       e.pos.y+=e.vy*dt;
       var deathGround=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
       if(e.pos.y<=deathGround){ e.pos.y=deathGround; e.vy=0; }
+      e.renderX=e.pos.x; e.renderZ=e.pos.z; e.visY=e.pos.y;
       e.group.position.x=e.pos.x; e.group.position.z=e.pos.z;
       var df=Math.min(1,e.deathT/0.55);
       var ease=df*df*(3-2*df);
@@ -8576,19 +8900,118 @@ function updateEnemies(dt){
        Purani galti: har goal par "range" wala fasla lagta tha, isliye
        cover/health/saathi ke paas wala goal kabhi shuru hi nahi hota tha
        aur bot ek jagah khada reh jata tha. Range sirf shikaar par hai,
-       woh bhi tab jab nishana dikh raha ho. */
+       woh bhi tab jab nishana dikh raha ho.
+       Nayi baat: goal tak seedha raasta band ho (deewaar beech mein,
+       ya chhat itni unchi ki jump na pahunche) to bot deewaar mein
+       dhakka nahi marta — nav wala raasta lekar ghoom ke, seedhiyon
+       se, jahan bane wahan se pahuncha hai. Raasta hi na bane
+       (bandh ki chhat) to sabse paas wali jagah par guard khada
+       hota hai, koodta nahi. */
     var gx=e.goalX-e.pos.x,gz=e.goalZ-e.pos.z;
     var goalDist=Math.hypot(gx,gz);
     var moveX=0,moveZ=0,moving=0;
     var combatRange=hasTarget&&targetDist<e.range*1.3;
+    var combatStrafe=combatRange&&e.seesTarget;
     if(e.coverT>0&&e.goalKind==='cover'&&goalDist<1.4)
       e.coverT=Math.min(e.coverT,0.85); /* cover par pahuncha: jhaanko, niklo */
-    if(e.detourT>0){
+    if(e.pathCd>0) e.pathCd-=dt;
+    if(e.jumpCd>0) e.jumpCd-=dt;
+    var arriveR=e.goalKind==='follow'?2.4:
+      (e.goalKind==='mate'?3.2:(e.goalKind==='hunt'?1.2:0.7));
+    var huntHold=e.goalKind==='hunt'&&hasTarget&&match.mode!=='capture'&&
+      e.seesTarget&&goalDist<=e.range;
+    var wantTravel=!e.atGoal&&goalDist>arriveR&&!huntHold;
+    e.wantMove=wantTravel;
+    e.guardStand=false;
+    /* seedha raasta khula hai? */
+    var directClear=true;
+    if(wantTravel&&e.goalY-e.pos.y>NAV_JUMP&&goalDist<16)
+      directClear=false; /* chhat jump se unchi: seedhi wala raasta lo,
+                            sir ke upar wale ke neeche khade mat raho */
+    else if(wantTravel&&goalDist>1.8)
+      directClear=segClear(e.pos.x,e.pos.y,e.pos.z,e.goalX,e.goalY,e.goalZ);
+    /* raasta chahiye to dhoondho / follow karo */
+    var followPath=false, wpX=0, wpZ=0, wpY=0, wpDist=0;
+    if(wantTravel&&!directClear&&!combatStrafe){
+      var goalMoved=Math.hypot(e.goalX-e.pathGoalX,e.goalZ-e.pathGoalZ)>7||
+        Math.abs(e.goalY-e.pathGoalY)>3;
+      var goalMovedFar=Math.hypot(e.goalX-e.pathGoalX,
+        e.goalZ-e.pathGoalZ)>15;
+      if(e.path) e.pathAge+=dt;
+      if((!e.path||goalMoved||e.pathAge>3)&&
+         (e.pathCd<=0||goalMovedFar)&&navBudget>0){
+        navBudget--;
+        var newPath=navFindPath(e.pos.x,e.pos.z,e.pos.y,
+          e.goalX,e.goalZ,e.goalY);
+        e.pathGoalX=e.goalX; e.pathGoalZ=e.goalZ; e.pathGoalY=e.goalY;
+        e.pathAge=0;
+        if(newPath&&newPath.length){
+          var smoothPath=navSmooth(newPath,e.pos.x,e.pos.y,e.pos.z);
+          var lastWp=smoothPath[smoothPath.length-1];
+          if(smoothPath.length<=2&&goalDist>6&&
+             Math.hypot(lastWp.x-e.pos.x,lastWp.z-e.pos.z)<3){
+            /* pehle se sabse paas wali guard jagah par hai: raasta
+               bana-bana ke idhar-udhar mat ho, guard khada raho */
+            e.path=null; e.pathFail=false; e.pathCd=2.5;
+          }else{
+            e.path=smoothPath;
+            e.pathI=0; e.pathFail=false; e.pathCd=0.6; e.detourT=0;
+          }
+        }else{
+          e.path=null; e.pathFail=true; e.pathCd=1.4;
+        }
+      }
+      if(e.path){
+        while(e.pathI<e.path.length){
+          var wp=e.path[e.pathI];
+          var wd2=Math.hypot(wp.x-e.pos.x,wp.z-e.pos.z);
+          var wpDy=wp.y-e.pos.y;
+          if(wpDy<=NAV_WALK&&
+             ((wd2<1.7&&(e.pos.y>=wp.y-0.35||wd2<0.9))||
+              (wd2<3&&Math.abs(wpDy)<0.6&&e.pathI<e.path.length-1))){
+            e.pathI++; continue;
+          }
+          break;
+        }
+        if(e.pathI>=e.path.length){
+          e.path=null; e.pathCd=Math.max(e.pathCd,2.0);
+        }else if(e.path[e.pathI].y-e.pos.y>NAV_JUMP+0.3){
+          /* seedhi/chhat se gir gaya: purana waypoint ab pahunch
+             se bahar hai, naya raasta banao, wahi atke mat raho */
+          e.path=null; e.pathCd=0;
+        }else{
+          followPath=true;
+          wpX=e.path[e.pathI].x; wpZ=e.path[e.pathI].z; wpY=e.path[e.pathI].y;
+          wpDist=Math.hypot(wpX-e.pos.x,wpZ-e.pos.z);
+        }
+      }
+    }else if(directClear&&e.path){
+      e.path=null; /* seedha raasta khul gaya, waypoint chhodo */
+    }
+    e.followPath=followPath; e.wpY=wpY; e.wpDist=wpDist;
+    if(combatStrafe){
+      /* ladai: range ke andar peeche hato agar zyada paas ho,
+         baaki strafe neeche judta hai. Point/cover/health ki taraf
+         ja raha ho to ladte hue bhi aage badhta rahe, ruke nahi. */
+      if(huntHold&&targetDist<e.range*0.5&&goalDist>0.1){
+        moveX=-gx/goalDist*0.7; moveZ=-gz/goalDist*0.7; moving=0.7;
+      }else if(wantTravel&&goalDist>0.1&&
+         (e.goalKind==='point'||e.goalKind==='cover'||e.goalKind==='heal')){
+        moveX=gx/goalDist*0.85; moveZ=gz/goalDist*0.85; moving=0.85;
+      }
+    }else if(followPath){
+      if(wpDist>0.05){ moveX=(wpX-e.pos.x)/wpDist; moveZ=(wpZ-e.pos.z)/wpDist; }
+      moving=1;
+    }else if(e.detourT>0){
       e.detourT-=dt;
       var ddx=e.detourX-e.pos.x, ddz=e.detourZ-e.pos.z;
       var dd=Math.hypot(ddx,ddz);
       if(dd<1.15) e.detourT=0;
       else{ moveX=ddx/dd; moveZ=ddz/dd; moving=1; }
+    }else if(wantTravel&&!directClear&&!e.pathFail){
+      /* sabse paas wali jagah par hai / raasta ban raha hai:
+         deewaar mein dhakka nahi, guard khada ho */
+      e.guardStand=true;
     }else if(!e.atGoal&&goalDist>0.6){
       if(e.goalKind==='hunt'&&hasTarget&&match.mode!=='capture'&&e.seesTarget){
         if(goalDist>e.range){
@@ -8596,47 +9019,54 @@ function updateEnemies(dt){
         }else if(targetDist<e.range*0.5){
           moveX=-gx/goalDist*0.7; moveZ=-gz/goalDist*0.7; moving=0.7;
         }
-      }else{
-        var arriveR=e.goalKind==='follow'?2.4:
-          (e.goalKind==='mate'?3.2:(e.goalKind==='hunt'?1.2:0.7));
-        if(goalDist>arriveR){
-          moveX=gx/goalDist; moveZ=gz/goalDist; moving=1;
-        }
+      }else if(goalDist>arriveR){
+        moveX=gx/goalDist; moveZ=gz/goalDist; moving=1;
       }
     }
-    if(e.detourT<=0&&((combatRange&&e.seesTarget)||e.atGoal||
-       (e.goalKind==='cover'&&goalDist<=1.4))){
+    /* strafe sirf ladai mein (nishana dikh raha ho) — point par
+       khade hoke ya saathi ke paas bematlab idhar-udhar nahi */
+    e.strafeBlend=damp(e.strafeBlend,combatStrafe?e.strafeDir:0,5.5,dt);
+    if(combatStrafe&&e.detourT<=0){
       e.strafeT-=dt;
-      if(e.strafeT<=0){ e.strafeDir*=-1; e.strafeT=rand(0.8,2.1); }
-      if(combatRange&&e.seesTarget&&e.hopCd<=0&&
-         e.coverT<=0&&Math.random()<dt*0.35){
-        /* kabhi chhoti jump, kabhi double-tap boost — player jaisa */
+      if(e.strafeT<=0){ e.strafeDir*=-1; e.strafeT=rand(0.9,2.3); }
+      if(e.hopCd<=0&&e.coverT<=0&&targetDist<e.range*0.95&&
+         Math.random()<dt*0.16){
+        /* ladai mein kabhi-kabhi jump — goli se bachne ki harkat,
+           bematlab koodna nahi */
         if(botJetPress(e,Math.random()<(e.type==='tank'?0.12:0.24))){
           e.strafeDir*=-1;
-          e.hopCd=rand(2.6,5.2)*(e.type==='tank'?1.7:1);
+          e.hopCd=rand(3.2,6.0)*(e.type==='tank'?1.7:1);
         }else e.hopCd=0.45; /* recharge chal raha hai, thodi der baad phir */
       }
-      var fx=hasTarget?(tx-e.pos.x)/Math.max(0.1,targetDist):Math.sin(e.yaw);
-      var fz=hasTarget?(tz-e.pos.z)/Math.max(0.1,targetDist):Math.cos(e.yaw);
-      /* focus fire mein side se ghero (flank), akele mein aam strafe */
+      var fx=(tx-e.pos.x)/Math.max(0.1,targetDist);
+      var fz=(tz-e.pos.z)/Math.max(0.1,targetDist);
+      /* focus fire mein side se ghero (flank), akele mein aam strafe.
+         Zor behta hua badalta hai, palatna jhatka nahi khata. */
       var orbit=e.focusFire?0.92:0.62;
-      moveX+=-fz*e.strafeDir*orbit;
-      moveZ+=fx*e.strafeDir*orbit;
-      moving=Math.max(moving,orbit);
+      moveX+=-fz*e.strafeBlend*orbit;
+      moveZ+=fx*e.strafeBlend*orbit;
+      moving=Math.max(moving,orbit*Math.abs(e.strafeBlend));
     }
     if(e.dodgeT>0){ moveX=e.dodgeX; moveZ=e.dodgeZ; moving=1; }
     var mLen=Math.hypot(moveX,moveZ);
     var oldX=e.pos.x,oldZ=e.pos.z;
     var spd=e.speed*(e.dodgeT>0?1.5:(e.coverT>0||e.healGoal?1.18:1));
-    if(e.goalKind!=='hunt'&&e.detourT<=0&&!combatRange)
+    if(e.goalKind!=='hunt'&&e.detourT<=0&&!combatRange&&!followPath)
       spd*=0.55+0.45*smooth01(goalDist/2.6); /* goal ke paas behta hua dheema */
     var wantVX=0,wantVZ=0;
     if(mLen>0.01){
       var dirX=moveX/mLen, dirZ=moveZ/mLen;
-      /* deewaar saamne hai to takrane ki jagah kinare se ghum jao */
+      /* deewaar saamne hai to takrane ki jagah kinare se ghum jao.
+         Par jump se chadhne wala raasta ho to seedha jao, jump
+         wala hisaab neeche sambhal lega. Goal uncha hone par bhi
+         unchi deewaar se bacho — purani galti yahi thi, bot
+         deewaar se chipak ke koodta rehta tha. */
       if(e.dodgeT<=0&&e.onGround){
         var ahead=pointBlocked(e.pos.x+dirX*2.0,e.pos.z+dirZ*2.0,e.pos.y,0.55);
-        if(ahead&&ahead.top>e.pos.y+1.35&&e.goalY<ahead.top-0.4){
+        var climbPlanned=followPath?(wpY>e.pos.y+NAV_WALK):
+          (e.goalY>e.pos.y+NAV_WALK);
+        if(ahead&&ahead.top>e.pos.y+1.35&&
+           !(climbPlanned&&ahead.top-e.pos.y<=NAV_JUMP)){
           var rots=[0.96,-0.96,1.65,-1.65,2.4,-2.4];
           var bestDir=null,bestDot=-2;
           for(var ri=0;ri<rots.length;ri++){
@@ -8647,9 +9077,16 @@ function updateEnemies(dt){
             if(dot>bestDot){ bestDot=dot; bestDir={x:rx,z:rz}; }
           }
           if(bestDir){ dirX=bestDir.x; dirZ=bestDir.z; }
-          else if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
+          else if(e.detourT<=0&&!followPath) botPickDetour(e,e.goalX,e.goalZ);
         }
       }
+      /* disha behti hui badle: kone par bot ekdum nahi palat-ta,
+         naram ghum ke nikalta hai. Dodge mein turant palatna hai. */
+      var wantSteer=Math.atan2(dirX,dirZ);
+      if(e.steerYaw===null||e.dodgeT>0) e.steerYaw=wantSteer;
+      else e.steerYaw=dampAngle(e.steerYaw,wantSteer,
+        e.onGround?10:5.5,dt);
+      dirX=Math.sin(e.steerYaw); dirZ=Math.cos(e.steerYaw);
       wantVX=dirX*spd; wantVZ=dirZ*spd;
     }
     /* raftaar damping se badalti hai: chalna shuru, mudna, strafe
@@ -8679,21 +9116,33 @@ function updateEnemies(dt){
     }
     botCollide(e);
     var movedDist=Math.hypot(e.pos.x-oldX,e.pos.z-oldZ);
-    /* aakhri ilaaj wali ghadi: 0.9s mein aadha kadam bhi nahi badha to
-       bot atka hai — cover chhodo, naya rasta lo, halka jet maaro.
-       (Cover par chhupa bot isse bacha hai, woh jaan ke ruka hai.) */
+    /* aakhri ilaaj wali ghadi: bot jaana chahta hai par 0.9s mein
+       aadha kadam bhi nahi badha to atka hai — cover chhodo, naya
+       raasta lo. Jaan ke ruka bot (cover, guard, saathi ke paas,
+       point par) isse bacha hai — purani galti mein khade saathi
+       bhi achanak kood ke detour par nikal jate the. Jump tabhi
+       jab saamne wali rukawat jump ki pahunch mein ho. */
     e.watchT+=dt;
     if(e.watchT>=0.9){
       var wd=Math.hypot(e.pos.x-e.watchX,e.pos.z-e.watchZ);
       e.watchX=e.pos.x; e.watchZ=e.pos.z; e.watchT=0;
       var hiding=e.coverT>0&&e.goalKind==='cover'&&goalDist<1.6;
-      if(state==='playing'&&wd<0.55&&!hiding) e.idleT+=0.9;
+      if(state==='playing'&&wd<0.55&&e.wantMove&&!hiding&&
+         !e.guardStand&&!combatStrafe) e.idleT+=0.9;
       else e.idleT=0;
       if(e.idleT>=0.9){
         e.idleT=0; e.coverT=0; e.atGoal=false;
         if(e.goalKind==='cover'||e.goalKind==='heal') e.goalKind='hunt';
-        botPickDetour(e,e.goalX,e.goalZ);
-        botJetPress(e,e.goalY>e.pos.y+2.1);
+        e.path=null; e.pathCd=0; e.pathFail=false;
+        if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
+        var watchAhead=pointBlocked(
+          e.pos.x+Math.sin(e.yaw)*1.6,e.pos.z+Math.cos(e.yaw)*1.6,
+          e.pos.y,0.55);
+        if(watchAhead&&watchAhead.top-e.pos.y>1.0&&
+           watchAhead.top-e.pos.y<=NAV_JUMP&&e.jumpCd<=0){
+          if(botJetPress(e,watchAhead.top-e.pos.y>NAV_SMALL))
+            e.jumpCd=1.0;
+        }
         e.thinkT=Math.min(e.thinkT,0.12);
       }
     }
@@ -8707,21 +9156,38 @@ function updateEnemies(dt){
       if(botJetPress(e,true)) e.escapeCd=rand(4,7);
       else e.escapeCd=0.6;
     }
-    /* goal ya nishana upar hai to utni hi jump jitni zaruri:
-       halki unchai par chhoti, zyada par double-tap boost */
-    var needUp=0;
-    if(goalDist<12) needUp=Math.max(needUp,e.goalY-e.pos.y);
-    if(hasTarget&&e.seesTarget&&targetDist<20)
-      needUp=Math.max(needUp,(ty-1.25)-e.pos.y);
-    if(needUp>1.15&&(e.onGround||e.vy<0.5))
-      botJetPress(e,needUp>2.05);
-    /* chalte hue aage badh hi nahi raha — chhoti jump + naya rasta */
-    if(moving>0.4&&movedDist<dt*e.speed*0.24&&e.onGround){
+    /* koodna sirf tab jab raasta maange aur pahunch mein ho:
+       waypoint/goal upar hai, unchai jump se kam hai, paas hai —
+       tab halki unchai par chhoti jump, zyada par boost.
+       9m ki chhat ya 24m ke bandh ki taraf koodna bematlab hai,
+       wahan raasta seedhiyon se jata hai (nav wala hisaab). */
+    var needUp=0, needDist=1e9;
+    if(e.followPath){ needUp=e.wpY-e.pos.y; needDist=e.wpDist; }
+    else if(directClear||goalDist<=3.4){
+      needUp=e.goalY-e.pos.y; needDist=goalDist;
+    }
+    if(needUp>NAV_WALK&&needUp<=NAV_JUMP&&
+       needDist<(e.followPath?2.4:5.2)&&
+       e.jumpCd<=0&&(e.onGround||e.vy<0.5)){
+      if(botJetPress(e,needUp>NAV_SMALL)) e.jumpCd=1.0;
+    }
+    /* chalte hue aage badh hi nahi raha: rukawat jump ki pahunch
+       mein ho to kood ke paar, warna naya raasta — deewaar par
+       kood-kood ke nahi */
+    if(moving>0.4&&movedDist<dt*e.speed*0.24&&e.onGround&&e.dodgeT<=0){
       e.stuckT+=dt;
       if(e.stuckT>0.45){
         e.stuckT=0;
-        botJetPress(e,needUp>2.05);
-        if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
+        var stuckAhead=pointBlocked(
+          e.pos.x+Math.sin(e.steerYaw||e.yaw)*1.6,
+          e.pos.z+Math.cos(e.steerYaw||e.yaw)*1.6,e.pos.y,0.55);
+        if(stuckAhead&&stuckAhead.top-e.pos.y>0.9&&
+           stuckAhead.top-e.pos.y<=NAV_JUMP&&e.jumpCd<=0){
+          if(botJetPress(e,stuckAhead.top-e.pos.y>NAV_SMALL))
+            e.jumpCd=1.0;
+        }
+        if(e.followPath){ e.path=null; e.pathCd=0; }
+        else if(e.detourT<=0) botPickDetour(e,e.goalX,e.goalZ);
       }
     }else e.stuckT=0;
     /* lift pad bot ko bhi uchhalta hai — niyam sabke liye ek */
@@ -8787,19 +9253,37 @@ function updateEnemies(dt){
         fl.scale.x=fl.scale.z=(0.92+0.1*Math.sin(game.time*37+e.seed))*e.flameMix;
       }
     }
-    /* ---- munh kidhar ---- */
+    /* ---- munh kidhar ----
+       Nishana dikhe to uski taraf, warna jidhar ja raha hai udhar.
+       Deewaar ke paar wale dushman ki taraf muh karke khade rehna
+       band — raasta jidhar le jaye, nazar udhar. Guard khada ho
+       to dushman ki disha dekhe, wahi kaam ki harkat hai. */
     var desiredYaw=e.yaw;
-    if(hasTarget&&targetDist<46&&(e.seesTarget||game.time-e.lastSeenT<3))
+    if(hasTarget&&e.seesTarget)
       desiredYaw=Math.atan2(tx-e.pos.x,tz-e.pos.z);
+    else if(mLen>0.01) desiredYaw=Math.atan2(moveX,moveZ);
+    else if(e.guardStand&&hasTarget)
+      desiredYaw=Math.atan2(tx-e.pos.x,tz-e.pos.z);
+    else if(hasTarget&&game.time-e.lastSeenT<1.2)
+      desiredYaw=Math.atan2(e.lastSeenX-e.pos.x,e.lastSeenZ-e.pos.z);
     else if(e.atGoal&&match.mode==='capture')
       desiredYaw=(e.team==='blue'?Math.PI:0)+Math.sin(e.seed)*0.5;
-    else if(mLen>0.01) desiredYaw=Math.atan2(moveX,moveZ);
-    e.yaw=dampAngle(e.yaw,desiredYaw,e.onGround?6.5:4.5,dt);
-    /* dikhne wali unchai: seedhi par bot kadam-kadam nahi kudta,
-       behta hua chadhta hai; hawa mein pakad tez */
+    /* mudna spring se: raftaar bhi behti hai, palatna jhatka nahi */
+    e.yaw=springAngle(e.yaw,desiredYaw,e.yawSpring,
+      e.onGround?12:9,dt);
+    /* dikhne wali jagah: seedhi par bot kadam-kadam nahi kudta,
+       behta hua chadhta hai; takkar/separation ka dhakka model ko
+       jhatka nahi deta. Hawa mein pakad tez, teleport par snap. */
     if(Math.abs(e.pos.y-e.visY)>3) e.visY=e.pos.y;
     e.visY=damp(e.visY,e.pos.y,e.onGround?14:36,dt);
-    e.group.position.set(e.pos.x,e.visY,e.pos.z);
+    if(Math.hypot(e.pos.x-e.renderX,e.pos.z-e.renderZ)>2.2){
+      e.renderX=e.pos.x; e.renderZ=e.pos.z;
+    }else{
+      var rendRate=e.onGround?30:40;
+      e.renderX=damp(e.renderX,e.pos.x,rendRate,dt);
+      e.renderZ=damp(e.renderZ,e.pos.z,rendRate,dt);
+    }
+    e.group.position.set(e.renderX,e.visY,e.renderZ);
     e.group.rotation.y=e.yaw;
     /* ---- animation: ek hi behti harkat ----
        Animation ki raftaar asal raftaar ke peeche naram aati hai,
@@ -8807,14 +9291,16 @@ function updateEnemies(dt){
        aur shareer ek saath behte hain — koi hissa alag jhatka
        nahi khata. Hawa wala pose bhi mix se ghulta hai. */
     var hSpeedRaw=dt>0?movedDist/dt:0;
-    e.animSpeed=damp(e.animSpeed,hSpeedRaw,7,dt);
+    e.animSpeed=damp(e.animSpeed,hSpeedRaw,8,dt);
     var speedFrac=clamp(e.animSpeed/Math.max(0.1,e.speed),0,1);
     var walkBlend=smooth01(clamp(e.animSpeed/(e.speed*0.5),0,1));
-    e.walkPhase+=dt*e.animSpeed*1.92;
+    /* kadam ki lay raftaar se bandhi: pair zameen par fisle nahi,
+       dheere chale to chhote kadam, daud mein lambe kadam */
+    e.walkPhase+=dt*e.animSpeed*(1.78+0.3*speedFrac);
     var airborne=!e.onGround&&e.pos.y>groundY+0.28;
-    e.airBlend=damp(e.airBlend,airborne?1:0,7.5,dt);
+    e.airBlend=damp(e.airBlend,airborne?1:0,8,dt);
     var ab=e.airBlend;
-    var swing=Math.sin(e.walkPhase)*0.62*walkBlend;
+    var swing=Math.sin(e.walkPhase)*(0.44+0.34*speedFrac)*walkBlend;
     var trail=clamp(0.3-e.vy*0.02,0.05,0.55);
     var kneeSwingL=0.06+(0.14+0.85*Math.max(0,Math.sin(e.walkPhase-0.7)))*walkBlend;
     var kneeSwingR=0.06+(0.14+0.85*Math.max(0,Math.sin(e.walkPhase+Math.PI-0.7)))*walkBlend;
@@ -8844,16 +9330,21 @@ function updateEnemies(dt){
       e.armL.rotation.x+=bHand*0.55;
       e.foreL.rotation.x-=bHand*0.45;
     }
-    var wantHeadYaw=hasTarget?0:Math.sin(game.time*0.65+e.seed)*0.3;
+    /* nishana na dikhe to sar idhar-udhar dhoondhe — zinda lage,
+       deewaar ko ghoorta khada na lage */
+    var wantHeadYaw=e.seesTarget?0:Math.sin(game.time*0.65+e.seed)*0.34;
     e.headYaw=damp(e.headYaw,wantHeadYaw,4,dt);
     e.head.rotation.y=e.headYaw;
     e.head.rotation.x=-aimPitch*0.65+e.flinchT*0.28+botReloadDip*0.55; /* reload mein gun dekhe */
-    /* shareer ka jhukaav: daud mein aage, strafe mein side, saans idle mein */
+    /* shareer ka jhukaav: daud mein aage, strafe/mudne mein side,
+       saans idle mein. Mudne ka jhukaav yaw spring ki raftaar se
+       aata hai, isliye kone par shareer behta hua jhukta hai. */
     var lean=(0.2*ab+speedFrac*0.15*(1-ab))-e.flinchT*0.2;
     e.rig.rotation.x=damp(e.rig.rotation.x,lean,7,dt);
-    e.strafeLean=damp(e.strafeLean,
-      (combatRange||e.atGoal)?-e.strafeDir*0.055:0,6,dt);
-    e.rig.rotation.z=Math.sin(e.walkPhase)*0.045*walkBlend*(1-ab)+e.strafeLean;
+    e.strafeLean=damp(e.strafeLean,-e.strafeBlend*0.055,6,dt);
+    var turnLean=clamp(-e.yawSpring.v*0.05,-0.1,0.1)*walkBlend;
+    e.rig.rotation.z=Math.sin(e.walkPhase)*0.045*walkBlend*(1-ab)+
+      e.strafeLean+turnLean;
     e.rig.rotation.y=Math.sin(e.walkPhase)*0.07*walkBlend*(1-ab*0.6);
     var crouchWant=(e.coverT>0&&goalDist<1.3&&!airborne)?1:0;
     e.crouchMix=damp(e.crouchMix,crouchWant,7,dt);
@@ -9319,8 +9810,20 @@ function animate(){
       }
     }else if(state==='playing'){
       gun.visible=true;
-      game.time+=dt;
-      updatePlayer(dt);
+      /* bada frame (hitch ya 30fps) aaye to game chhote kadmon
+         mein chale: harkat ek bade jhatke ki jagah behti hui
+         badhe, takkar/animation ka hisaab har kadam par saaf rahe */
+      var subSteps=dt>0.034?3:(dt>0.02?2:1);
+      var sdt=dt/subSteps;
+      for(var ssi=0;ssi<subSteps&&state==='playing';ssi++){
+        game.time+=sdt;
+        updatePlayer(sdt);
+        updateEnemies(sdt);
+        updateGrenades(sdt);
+        updateBullets(sdt);
+        updatePickups(sdt);
+        updateMatch(sdt);
+      }
       /* parchhai sthir: shadow camera texel-jaali par snap hota hai.
          Pehle sooraj 2m ke kadmon mein kudta tha — zameen ki
          parchhaiyan har kadam par jhatka khati, wahi "zameen ki
@@ -9335,11 +9838,6 @@ function animate(){
         sunRight.y*pr+sunUp.y*pu+sunDir.y*pd,
         sunRight.z*pr+sunUp.z*pu+sunDir.z*pd);
       sun.position.copy(sun.target.position).addScaledVector(sunDir,95);
-      updateEnemies(dt);
-      updateGrenades(dt);
-      updateBullets(dt);
-      updatePickups(dt);
-      updateMatch(dt);
       hudT-=dt;
       if(hudT<=0){ hudT=0.12; updateHUD(); }
       drawMinimap(); /* minimap ke bindu har frame behtay hain */
