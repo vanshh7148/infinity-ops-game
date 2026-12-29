@@ -686,7 +686,7 @@
   .modeCard .selTag,.mapCard .selTag { position:absolute; top:8px; right:9px; padding:2px 7px; display:none;
     color:#201400; background:#ffd740; font-size:10.5px; font-weight:900; letter-spacing:.1em; z-index:2; }
   .modeCard.sel .selTag,.mapCard.sel .selTag { display:block; }
-  .mapRow { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:7px; }
+  .mapRow { display:grid; grid-template-columns:minmax(0,540px); gap:10px; margin-top:7px; }
   .mapCard { position:relative; padding:0; text-align:left; color:#fff; overflow:hidden;
     border:1px solid rgba(120,220,255,.32); background:#06182e;
     clip-path:polygon(13px 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%,0 13px); }
@@ -1228,7 +1228,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.2.1</div>
+  <div class="verTag">v3.3</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -1569,9 +1569,7 @@ var MODES=[
   meta:'SOLO · ENDLESS WAVES',target:0,time:0}
 ];
 var MAPS=[
- {id:'dam',name:'DAM',desc:'A massive dam, blue reservoir water, towering concrete walls and multi-level routes.'},
- {id:'favela',name:'FAVELA',desc:'A colourful hillside favela of tight alleys and rooftop firefights.'},
- {id:'neon',name:'NEON CITY',desc:'A futuristic night city of high platforms and neon glow.'}
+ {id:'dam',name:'DAM',desc:'Industrial dam deck — sea on one side, mountains on the other. Yellow-black containers, big pipes, ramps and a high platform.'}
 ];
 var selMode=0, selMap=0;
 function selectedMode(){ return MODES[selMode]; }
@@ -2303,7 +2301,7 @@ $('game').appendChild(renderer.domElement);
 
 var scene=new THREE.Scene();
 scene.fog=new THREE.FogExp2(0x0a1830,0.0058);
-var camera=new THREE.PerspectiveCamera(82,window.innerWidth/window.innerHeight,0.04,380);
+var camera=new THREE.PerspectiveCamera(90,window.innerWidth/window.innerHeight,0.04,380);
 scene.add(camera);
 setTimeout(function(){
   try{
@@ -2551,7 +2549,7 @@ function canvasTex(w,h,draw){
   return t;
 }
 
-/* ================= WORLD: 3 MAPS (DAM · FAVELA · NEON CITY) =================
+/* ================= WORLD: DAM MAP =================
    Har map ka apna group, apne blockers/shootables, apni roshni aur mahaul.
    Textures canvas se banti hain — concrete, asphalt, plaster, paani — taaki
    satah asli lage, khilona nahi. */
@@ -3059,7 +3057,7 @@ function mStairs(x,z,y0,totalRise,steps,dir,width,mat){
         WMAT.concreteDark,rx,(railTop+segBot)/2,rz,
         {shoot:true,block:true,top:railTop,bottom:segBot,navSkip:true,shadow:false});
       mBox(horiz2?segLen:0.2,0.09,horiz2?0.2:segLen,
-        MAT.cyanGlow,rx,railTop+0.045,rz,
+        WMAT.yellowPaint,rx,railTop+0.045,rz,
         {block:true,top:railTop+0.09,bottom:railTop,navSkip:true,shadow:false});
     }
   });
@@ -3075,7 +3073,7 @@ function mStairs(x,z,y0,totalRise,steps,dir,width,mat){
     var ry=Math.atan2(-dz,dx);
     mBox(len,1.5,0.16,WMAT.concreteDark,mx,y0+0.75,mz,
       {ry:ry,shoot:true,block:true,top:y0+1.5,bottom:y0,navSkip:true,shadow:false});
-    mBox(len,0.09,0.22,MAT.cyanGlow,mx,y0+1.545,mz,
+    mBox(len,0.09,0.22,WMAT.yellowPaint,mx,y0+1.545,mz,
       {ry:ry,block:true,top:y0+1.59,bottom:y0+1.5,navSkip:true,shadow:false});
   });
   return {x:x+dv[0]*steps*depth,z:z+dv[1]*steps*depth,y:y0+totalRise};
@@ -3644,6 +3642,12 @@ function endMap(def){
      jump/roof ka hisaab na bigde. Blockers, spawns, points, pads
      sab usi hisaab se scale, takkar bilkul sahi rehti hai. */
   ctx.group.scale.set(MAP_SCALE,1,MAP_SCALE);
+  /* freeze ne group ka matrixAutoUpdate band kar diya tha — scale
+     lagane ke baad matrix haath se banana zaroori hai, warna
+     dikhne wala map chhota reh jata hai aur solid blocker bade
+     dayre mein — deewaar dikhti kahin, takrati kahin aur thi */
+  ctx.group.updateMatrix();
+  ctx.group.matrixWorldNeedsUpdate=true;
   ctx.blockers.forEach(function(b){
     b.minX*=MAP_SCALE; b.maxX*=MAP_SCALE; b.minZ*=MAP_SCALE; b.maxZ*=MAP_SCALE;
     b.cx*=MAP_SCALE; b.cz*=MAP_SCALE;
@@ -3705,203 +3709,49 @@ function applyMap(mapId,modeId){
 }
 
 
-/* ================= MAP: NEON CITY ================= */
-mapBuilders.neon=function(){
-  beginMap('neon');
-  mSky([[0,'#01030a'],[0.42,'#081a3d'],[0.66,'#123a6e'],[0.8,'#6e3460'],[0.92,'#b8552f'],[1,'#24101f']],
-    {stars:true,clouds:10,cloudColor:0x8fb8dd,cloudSpeed:0.003});
-  var planet=mSph(34,std(0x2a6db8,0.7,0.05,0x0a2c55,0.55),-165,118,-240,{shadow:false,seg:36});
-  var band=new THREE.Mesh(new THREE.TorusGeometry(52,2.2,10,80),
-    new THREE.MeshBasicMaterial({color:0x9fd8ff,transparent:true,opacity:0.4,fog:false}));
-  band.position.copy(planet.position); band.rotation.x=Math.PI/2.35; band.rotation.y=0.4;
-  buildCtx.group.add(band);
-  mSph(11,std(0xd8e4f2,0.85,0,0x445566,0.5),190,150,-215,{shadow:false,seg:28});
-  var groundTexMat=texMat(function(g,w,h){
-    g.fillStyle='#141c2c'; g.fillRect(0,0,w,h);
-    speckle(g,w,h,2600,0.12);
-    g.strokeStyle='rgba(90,140,190,0.55)'; g.lineWidth=2;
-    for(var k=0;k<=8;k++){
-      g.beginPath(); g.moveTo(k*w/8,0); g.lineTo(k*w/8,h); g.stroke();
-      g.beginPath(); g.moveTo(0,k*h/8); g.lineTo(w,k*h/8); g.stroke();
-    }
-    g.strokeStyle='rgba(0,229,255,0.75)'; g.lineWidth=3; g.strokeRect(3,3,w-6,h-6);
-  },9,9,0.5,0.4,{clearcoat:0.3,clearcoatRoughness:0.35,envMapIntensity:0.7});
-  mGround(ARENA_R+3,groundTexMat,0);
-  mGround(320,std(0x0a1220,0.9,0.2),-0.25);
-  [18,34,ARENA_R/MAP_SCALE-0.6].forEach(function(r,i){
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(r,0.09,8,110),
-      i===2?MAT.orangeGlow:MAT.cyanGlow);
-    ring.rotation.x=Math.PI/2; ring.position.y=0.06;
-    buildCtx.group.add(ring);
-  });
-  var wall=new THREE.Mesh(new THREE.CylinderGeometry(ARENA_R/MAP_SCALE,ARENA_R/MAP_SCALE,20,48,1,true),
-    new THREE.MeshBasicMaterial({color:0x00b8ff,transparent:true,opacity:0.07,
-      side:THREE.BackSide,depthWrite:false}));
-  wall.position.y=10; buildCtx.group.add(wall);
-  buildCtx.animated.push({fn:function(t){ wall.material.opacity=0.055+0.03*Math.sin(t*1.6); }});
-  /* sheher ki imaaratein */
-  var winMat=texMat(function(g,w,h){
-    g.fillStyle='#0d1626'; g.fillRect(0,0,w,h);
-    for(var y=8;y<h-8;y+=13) for(var x=8;x<w-8;x+=13){
-      if(Math.random()<0.5){
-        g.fillStyle=Math.random()<0.75?'rgba(125,220,255,0.95)':'rgba(255,190,90,0.95)';
-        g.fillRect(x,y,7,8);
-      }
-    }
-  },1,2,0.85,0.2,{emissive:0xffffff,emissiveIntensity:0.32});
-  winMat.emissiveMap=winMat.map;
-  for(var i=0;i<64;i++){
-    var a=(i/64)*Math.PI*2+rand(-0.03,0.03);
-    var r=rand(92,168),bw=rand(9,20),bh=rand(16,72);
-    mBox(bw,bh,bw,winMat,Math.cos(a)*r,bh/2-1,Math.sin(a)*r,{ry:rand(0,Math.PI),shadow:false});
-    if(Math.random()<0.4)
-      mSph(0.7,MAT.redGlow,Math.cos(a)*r,bh+0.4,Math.sin(a)*r,{shadow:false,seg:10});
-  }
-  /* central spire */
-  mCyl(4.6,5.6,2.2,MAT.darkMetal,0,1.1,0,{seg:10,shoot:true,block:true,bw:9.5,bd:9.5,top:2.2});
-  mCyl(1.5,2.6,15,MAT.hull,0,9.5,0,
-    {seg:10,shoot:true,block:true,bw:4.8,bd:4.8,top:17,bottom:2.2});
-  var deck=mCyl(5.2,5.2,0.7,MAT.hullLight,0,12.4,0,{seg:24,shoot:true,block:true,bw:10.4,bd:10.4,top:12.75,bottom:12.05});
-  glowEdges(deck,0xff9100,0.9);
-  var core=new THREE.Mesh(new THREE.OctahedronGeometry(1.7),MAT.cyanGlow);
-  core.position.y=19.5; buildCtx.group.add(core);
-  addBlocker(0,0,3.0,3.0,21.2,17.8,true);
-  var ring1=new THREE.Mesh(new THREE.TorusGeometry(4.4,0.13,10,64),MAT.cyanGlow);
-  ring1.position.y=19.5; buildCtx.group.add(ring1);
-  var ring2=new THREE.Mesh(new THREE.TorusGeometry(3.2,0.1,10,56),MAT.orangeGlow);
-  ring2.position.y=19.5; buildCtx.group.add(ring2);
-  buildCtx.animated.push({objs:[core,ring1,ring2],fn:function(t,dt){
-    core.rotation.y+=dt*1.1; core.position.y=19.5+Math.sin(t*1.3)*0.45;
-    ring1.rotation.x=t*0.55; ring1.rotation.y=t*0.34;
-    ring2.rotation.x=-t*0.42+1.2; ring2.rotation.z=t*0.5;
-    if(curMap&&curMap.id==='neon') coreLight.intensity=500+140*Math.sin(t*2.1);
-  }});
-  mPlatform(-24,-18,15,11,5.2,MAT.hull,MAT.cyanGlow);
-  mPlatform(25,-20,15,11,6.4,MAT.hull,MAT.orangeGlow);
-  mPlatform(-26,20,14,11,6.8,MAT.hull,MAT.orangeGlow);
-  mPlatform(26,21,14,11,5.4,MAT.hull,MAT.cyanGlow);
-  mPlatform(0,-36,17,10,8.6,MAT.hull,MAT.cyanGlow);
-  mPlatform(0,38,17,10,7.6,MAT.hull,MAT.orangeGlow);
-  function neonTower(x,z,h,glowMat){
-    mCyl(2.1,2.6,h,MAT.hull,x,h/2,z,{seg:10,shoot:true,block:true,bw:5.4,bd:5.4,top:h+0.8});
-    mCyl(3.2,3.6,1.1,MAT.darkMetal,x,0.55,z,
-      {seg:10,block:true,bw:7.0,bd:7.0,top:1.1,bottom:0});
-    mCyl(3.0,2.3,0.8,MAT.hullLight,x,h+0.4,z,
-      {seg:10,shoot:true,block:true,bw:5.6,bd:5.6,top:h+0.8,bottom:h,navSkip:true});
-    mBox(0.34,h*0.86,0.18,glowMat,x,h/2,z+2.45,{shadow:false});
-    var beacon=mSph(0.42,MAT.redGlow,x,h+1.25,z,{shadow:false,seg:12});
-    addBlocker(x,z,0.85,0.85,h+1.67,h+0.8,true);
-    buildCtx.animated.push({objs:[beacon],x:x,z:z,dist:90,fn:function(t){
-      beacon.scale.setScalar(1+0.35*Math.max(0,Math.sin(t*2.4+x))); }});
-  }
-  neonTower(-40,0,15,MAT.cyanGlow); neonTower(40,0,17,MAT.orangeGlow);
-  neonTower(-38,-34,12,MAT.orangeGlow); neonTower(38,34,13,MAT.cyanGlow);
-  neonTower(-38,36,11,MAT.cyanGlow); neonTower(38,-36,12,MAT.orangeGlow);
-  [[-13,8,0],[13,-9,0],[-12,-30,1],[14,31,1],[32,6,1],[-33,-6,1]].forEach(function(w){
-    var ry=w[2]?Math.PI/2:0;
-    var m=mWall(w[0],w[1],8,2.6,ry,MAT.hull,0.9);
-    glowEdges(m,0x00c8ff,0.55);
-    mBox(8.06,0.3,0.96,MAT.orangeGlow,w[0],2.45,w[1],{ry:ry,shadow:false});
-  });
-  mCrate(-8,16,2.4,0,MAT.crate); mCrate(-5.4,16,1.7,0,MAT.crate); mCrate(-6.8,16,1.7,2.4,MAT.crate);
-  mCrate(9,-16,2.4,0,MAT.crate); mCrate(11.6,-16,1.7,0,MAT.crate); mCrate(10.4,-16,1.7,2.4,MAT.crate);
-  mCrate(18,12,2.2,0,MAT.crate); mCrate(-19,-11,2.2,0,MAT.crate);
-  mCrate(-16,32,2.4,0,MAT.crate); mCrate(17,-33,2.4,0,MAT.crate);
-  mCrate(34,-14,2.0,0,MAT.crate); mCrate(-34,15,2.0,0,MAT.crate);
-  mCrate(-24,-18,2.0,5.55,MAT.crate); mCrate(26,21,2.0,5.75,MAT.crate);
-  mCrate(0,-36,2.2,8.95,MAT.crate); mCrate(0,38,2.2,7.95,MAT.crate);
-  [[-30,-30,0.8],[30,30,-2.3],[0,-48,0]].forEach(function(p,i){
-    var tex=canvasTex(512,160,function(g,w,h){
-      g.fillStyle='rgba(2,24,44,0.92)'; g.fillRect(0,0,w,h);
-      g.strokeStyle='#00e5ff'; g.lineWidth=6; g.strokeRect(6,6,w-12,h-12);
-      g.fillStyle='#ffffff'; g.font='900 58px Arial'; g.textAlign='center';
-      g.fillText(i===1?'JETPACK ON':'INFINITY OPS',w/2,76);
-      g.fillStyle='#ffb300'; g.font='700 34px Arial';
-      g.fillText(i===1?'UPAR SE MAARO':'FAN TRIBUTE ARENA',w/2,128);
-    });
-    var board=new THREE.Mesh(new THREE.PlaneGeometry(15,4.7),
-      new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.92,side:THREE.DoubleSide}));
-    board.position.set(p[0],13.5,p[1]); board.rotation.y=p[2];
-    buildCtx.group.add(board);
-    var boardBlocker=addBlockerRot(p[0],p[1],15,0.4,p[2],15.85,11.15,true);
-    buildCtx.animated.push({objs:[board],x:p[0],z:p[1],dist:90,fn:function(t){
-      var dy=Math.sin(t*0.8+p[0])*0.5;
-      board.position.y=13.5+dy;
-      boardBlocker.top=15.85+dy; boardBlocker.bottom=11.15+dy;
-    }});
-  });
-
-  /* geeli sadak: puddle + neon ki parchaai, bhaap, khade sign */
-  [[-18,26,4.6,2.4],[16,14,3.8,2.1],[-30,-4,4.2,2.6],[28,-30,4.8,2.5],
-   [4,-26,3.4,1.9],[-8,40,4.4,2.3],[34,30,3.6,2.0]].forEach(function(p){
-    mPuddle(p[0],p[1],p[2],p[3],0,0x14263e);
-  });
-  [[-38,4,0x00e5ff],[38,4,0xff9100],[-36,-30,0xff9100],[36,38,0x00e5ff]].forEach(function(sg){
-    var sign=mBox(0.32,6.4,1.5,std(0x101820,0.3,0.3,sg[2],2.4),sg[0],5.6,sg[1],
-      {shadow:false,block:true,top:8.8,bottom:2.4,navSkip:true});
-    var streak=new THREE.Mesh(new THREE.PlaneGeometry(1.7,9),
-      new THREE.MeshBasicMaterial({color:sg[2],transparent:true,opacity:0.16,
-        blending:THREE.AdditiveBlending,depthWrite:false}));
-    streak.rotation.x=-Math.PI/2; streak.rotation.z=Math.PI/2;
-    streak.position.set(sg[0]+(sg[0]<0?4.6:-4.6),0.045,sg[1]);
-    streak.renderOrder=2;
-    buildCtx.group.add(streak);
-  });
-  [[-20,8],[20,-12],[-14,-34],[24,34]].forEach(function(v){
-    mCyl(0.85,1.0,0.32,MAT.darkMetal,v[0],0.16,v[1],
-      {seg:16,shoot:true,block:true,bw:1.9,bd:1.9,top:0.32,bottom:0});
-    mSteam(v[0],0.5,v[1],1);
-  });
-  [[-44,-18],[44,18],[-44,34],[44,-34]].forEach(function(p){
-    mBarrel(p[0],p[1],0,0x274b63); mBarrel(p[0]+0.85,p[1]+0.3,0,0x6d3a1e);
-  });
-  /* saaf main raaste: beech wala cross + A/C tak ki galiyan */
-  mRoad(0,0,112,8.5,0,0);
-  mRoad(0,16,96,8,Math.PI/2,0);
-  mRoad(-34,-8,64,6.5,0,0);
-  mRoad(34,-8,64,6.5,0,0);
-  mRoad(0,-34,72,7,Math.PI/2,0);
-  mBackdropCity({wall:'#16233a',win:'rgba(140,225,255,0.95)',
-    win2:'rgba(255,190,100,0.95)',lit:0.55,glow:0.5,roof:0x101a2a});
-  mLiftPad(-17,0,0,0x00e5ff);
-  mLiftPad(17,0,0,0xff9100);
-  addCapturePoint('A',-34,0,16,5.6);
-  addCapturePoint('B',0,0,0,7.2);
-  addCapturePoint('C',34,0,16,5.6);
-  endMap({
-    spawnsBlue:[{x:0,z:44,y:0},{x:-9,z:42,y:0},{x:9,z:42,y:0},{x:3.5,z:38,y:7.95}],
-    spawnsRed:[{x:0,z:-44,y:0},{x:-9,z:-42,y:0},{x:9,z:-42,y:0},{x:3.5,z:-36,y:8.95}],
-    spawnsFFA:[{x:0,z:44,y:0},{x:0,z:-44,y:0},{x:-44,z:0,y:0},{x:44,z:0,y:0},
-      {x:-26,z:20,y:7.15},{x:26,z:-20,y:6.75},{x:29.5,z:21,y:5.75},{x:-20.5,z:-18,y:5.55}],
-    env:{fog:0x0d1d38,fogDensity:0.0021,exposure:1.14,
-      sunColor:0xdceaff,sunInt:2.5,sunPos:new THREE.Vector3(38,58,24),
-      hemiSky:0xa8cdea,hemiGround:0x24304a,hemiInt:0.92,
-      rimColor:0x3388ff,rimInt:0.5,rimPos:new THREE.Vector3(-40,26,-44),
-      coreColor:0x00c8ff,corePos:new THREE.Vector3(0,17,0),coreInt:150,
-      warmColor:0xff8c1a,warmPos:new THREE.Vector3(-30,9,28),warmInt:90}
-  });
-};
-
-/* ================= MAP: DAM ================= */
+/* ================= MAP: DAM (v3.3 — video wala bandh) =================
+   Bandh ke upar industrial deck: ek taraf samundar (uttar, -z),
+   dusri taraf pahad (dakshin, +z). Peela-kaala-grey rang, peeli
+   railing, bade pipe, container/crate jinpar chadh sakte ho,
+   ramp + seedhiyan upar platform tak, beech mein tang galiyara.
+   Har dikhne wali cheez solid hai — blocker bilkul usi aakar ka. */
 mapBuilders.dam=function(){
   beginMap('dam');
-  mSky([[0,'#1f6fc4'],[0.45,'#4aa8e8'],[0.72,'#a8dcf5'],[0.9,'#e4f2e2'],[1,'#d2e4cc']],
-    {clouds:16,cloudColor:0xffffff,cloudSpeed:0.005,
+  /* ---- mahaul: saaf daylight ---- */
+  mSky([[0,'#1c6fc4'],[0.45,'#4aa8e8'],[0.72,'#a8dcf5'],[0.9,'#e6f3e4'],[1,'#d8e8cc']],
+    {clouds:14,cloudColor:0xffffff,cloudSpeed:0.004,
      sunSprite:{pos:new THREE.Vector3(190,150,-120),color:0xfff2c0,size:110}});
-  mMountains(210,26,42,96,WMAT.rock,true);
-  mGround(320,texMat(function(g,w,h){
-    g.fillStyle='#5d7050'; g.fillRect(0,0,w,h);
-    grime(g,w,h,80,0.2); speckle(g,w,h,2400,0.14);
-  },14,14,1,0),-0.3);
-  mGround(ARENA_R+4,WMAT.asphalt,0);
-  /* yard ki painted lines */
-  for(var lx=-40;lx<=40;lx+=10)
-    mBox(4.6,0.03,0.42,WMAT.yellowPaint,lx,0.03,30,{shadow:false});
-  mBox(88,0.03,0.4,WMAT.whitePaint,0,0.03,18,{shadow:false});
-  mBox(0.4,0.03,52,WMAT.whitePaint,-20,0.03,6,{shadow:false});
-  mBox(0.4,0.03,52,WMAT.whitePaint,20,0.03,6,{shadow:false});
-
-  /* ---- reservoir ka paani (bandh ke peeche, uncha) ---- */
+  /* dakshin mein pahad, kinaron par pahadiyaan */
+  for(var mi=0;mi<13;mi++){
+    var mx=-228+mi*38+rand(-9,9), mz=rand(138,205), mh=rand(46,88), mw=rand(40,66);
+    var mtn=new THREE.Mesh(new THREE.ConeGeometry(mw,mh,7),WMAT.rock);
+    mtn.position.set(mx,mh/2-16,mz); mtn.rotation.y=rand(0,3);
+    buildCtx.group.add(mtn);
+    if(mh>62){
+      var cap=new THREE.Mesh(new THREE.ConeGeometry(mw*0.37,mh*0.35,7),
+        std(0xeef4f8,0.9,0));
+      cap.position.set(mx,mh-16-mh*0.16,mz); cap.rotation.y=mtn.rotation.y;
+      buildCtx.group.add(cap);
+    }
+  }
+  [-1,1].forEach(function(side){
+    for(var hi=0;hi<4;hi++){
+      var hh=rand(24,40), hw=rand(40,58);
+      var hill=new THREE.Mesh(new THREE.ConeGeometry(hw,hh,7),WMAT.rock);
+      hill.position.set(side*rand(195,260),hh/2-16,rand(-80,90));
+      hill.rotation.y=rand(0,3);
+      buildCtx.group.add(hill);
+    }
+  });
+  /* dakshin ghaati (hari zameen, bahut neeche) */
+  var valley=new THREE.Mesh(new THREE.PlaneGeometry(620,340),
+    texMat(function(g,w,h){
+      g.fillStyle='#5d7050'; g.fillRect(0,0,w,h);
+      grime(g,w,h,80,0.2); speckle(g,w,h,2400,0.14);
+    },14,14,1,0));
+  valley.rotation.x=-Math.PI/2; valley.position.set(0,-15.8,225);
+  buildCtx.group.add(valley);
+  /* uttar mein samundar */
   var waterTex=canvasTex(256,256,function(g,w,h){
     g.fillStyle='#1d7fb8'; g.fillRect(0,0,w,h);
     for(var i=0;i<240;i++){
@@ -3917,44 +3767,294 @@ mapBuilders.dam=function(){
     }
   });
   waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
-  waterTex.repeat.set(16,7); waterTex.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  var water=new THREE.Mesh(new THREE.PlaneGeometry(340,130),
+  waterTex.repeat.set(20,9);
+  waterTex.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  var sea=new THREE.Mesh(new THREE.PlaneGeometry(640,340),
     new THREE.MeshPhysicalMaterial({map:waterTex,roughness:0.1,metalness:0.15,
-      transparent:true,opacity:0.94,envMapIntensity:1.5,clearcoat:0.6,clearcoatRoughness:0.15}));
-  water.rotation.x=-Math.PI/2;
-  water.position.set(0,15.6,-102);
-  buildCtx.group.add(water);
-  addBlocker(0,-102,340,130,15.6,15.35,true); /* paani ki satah bhi solid */
-  buildCtx.animated.push({objs:[water],fn:function(t,dt){
-    waterTex.offset.x+=dt*0.012; waterTex.offset.y+=dt*0.004;
-    water.position.y=15.6+Math.sin(t*0.7)*0.07;
+      transparent:true,opacity:0.95,envMapIntensity:1.5,clearcoat:0.6,clearcoatRoughness:0.15}));
+  sea.rotation.x=-Math.PI/2; sea.position.set(0,-15.5,-222);
+  buildCtx.group.add(sea);
+  buildCtx.animated.push({objs:[sea],fn:function(t,dt){
+    waterTex.offset.x+=dt*0.01; waterTex.offset.y+=dt*0.0035;
   }});
 
-  /* ---- bandh ki vishaal curved deewaar ---- */
-  function damZ(x){ return -30-(1-Math.pow(x/58,2))*7; }
-  for(var sx=-52;sx<=52;sx+=8){
-    var zc=damZ(sx);
-    var slope=(damZ(sx+4)-damZ(sx-4))/8;
-    var ry=Math.atan2(slope,1);
-    mBox(8.6,24,7,WMAT.concrete,sx,12,zc,{ry:-ry,shoot:true,block:true,top:24});
-    /* crest road */
-    mBox(8.6,0.5,8.4,WMAT.asphalt,sx,24.25,zc,{ry:-ry,shoot:true,block:true,top:24.5,bottom:24});
-    mBox(8.6,0.07,0.36,WMAT.yellowPaint,sx,24.54,zc+3.92,{ry:-ry,shadow:false});
-    mBox(8.6,0.07,0.36,WMAT.whitePaint,sx,24.54,zc-3.92,{ry:-ry,shadow:false});
-    /* buttress fins (neeche ki taraf) */
-    mBox(1.6,19,3.4,WMAT.concreteDark,sx+4,9.5,zc+4.6,{ry:-ry,shoot:true,block:true,top:19});
-    /* railing */
-    mBox(8.6,0.09,0.09,WMAT.metalPanel,sx,25.55,zc+3.9,{ry:-ry,shadow:false});
-    mBox(8.6,0.09,0.09,WMAT.metalPanel,sx,25.55,zc-3.9,{ry:-ry,shadow:false});
-    addBlockerRot(sx,zc+3.9,8.6,0.16,-ry,25.6,24.5,true);
-    addBlockerRot(sx,zc-3.9,8.6,0.16,-ry,25.6,24.5,true);
-    for(var rp=-3;rp<=3;rp+=6){
-      mBox(0.09,1.05,0.09,MAT.darkMetal,sx+rp,25.0,zc+3.9,{shadow:false});
-      mBox(0.09,1.05,0.09,MAT.darkMetal,sx+rp,25.0,zc-3.9,{shadow:false});
-    }
-    if(sx%16===0) mLamp(sx,damZ(sx)+3.4,4.6,0xffe6b0,24.5);
+  /* ---- bandh ka deck (gol, uncha) + uski deewaar ---- */
+  var deckSide=new THREE.Mesh(
+    new THREE.CylinderGeometry(63,57,17,56,1,true),WMAT.concreteDark);
+  deckSide.position.y=-8.5; deckSide.receiveShadow=true;
+  buildCtx.group.add(deckSide); buildCtx.shootables.push(deckSide);
+  /* uttar ki taraf buttress fins (bandh ki pehchan) */
+  for(var fi=-3;fi<=3;fi++){
+    var fa=fi*0.21, fx=Math.sin(fa)*60.5, fz=-Math.cos(fa)*60.5;
+    mBox(2.2,16,5,WMAT.concrete,fx,-8,fz,{ry:-fa,shoot:true,navSkip:true});
   }
-  /* spillway gates + girta paani + jhaag */
+  mGround(63,texMat(function(g,w,h){
+    g.fillStyle='#626c76'; g.fillRect(0,0,w,h);
+    grime(g,w,h,90,0.15); speckle(g,w,h,2000,0.13);
+    g.strokeStyle='rgba(66,72,78,0.6)'; g.lineWidth=2;
+    g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2);
+    g.moveTo(w/2,0); g.lineTo(w/2,h); g.stroke();
+    crackLines(g,w,h,7,0.3);
+  },20,20,0.92,0.02),0);
+  /* crest road: purab-paschim main raasta + beech wala */
+  mRoad(0,2,112,9,Math.PI/2,0);
+  mRoad(0,6,104,8,0,0);
+  for(var lx=-48;lx<=48;lx+=8){
+    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,-3.4,{shadow:false});
+    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,7.4,{shadow:false});
+  }
+
+  /* ---- shared rang / texture: peela-kaala hazard, crate ---- */
+  var hazardMat=texMat(function(g,w,h){
+    g.fillStyle='#f5a800'; g.fillRect(0,0,w,h);
+    g.fillStyle='#191c20';
+    for(var sx=-h;sx<w;sx+=64){
+      g.beginPath();
+      g.moveTo(sx,h); g.lineTo(sx+32,h); g.lineTo(sx+32+h,0); g.lineTo(sx+h,0);
+      g.closePath(); g.fill();
+    }
+    grime(g,w,h,36,0.18); speckle(g,w,h,500,0.1);
+  },2,1,0.65,0.15,null,256);
+  function crateMat(base,frame){
+    return texMat(function(g,w,h){
+      g.fillStyle=base; g.fillRect(0,0,w,h);
+      g.strokeStyle=frame; g.lineWidth=16;
+      g.strokeRect(8,8,w-16,h-16);
+      g.lineWidth=10;
+      g.beginPath(); g.moveTo(10,10); g.lineTo(w-10,h-10);
+      g.moveTo(w-10,10); g.lineTo(10,h-10); g.stroke();
+      grime(g,w,h,44,0.2); speckle(g,w,h,700,0.12);
+    },1,1,0.7,0.2,null,256);
+  }
+  var terraceMat=texMat(function(g,w,h){
+    g.fillStyle='#5b6570'; g.fillRect(0,0,w,h);
+    grime(g,w,h,60,0.16); speckle(g,w,h,1500,0.13);
+    g.strokeStyle='rgba(40,46,52,0.65)'; g.lineWidth=3;
+    g.beginPath(); g.moveTo(0,2); g.lineTo(w,2); g.moveTo(0,h-2); g.lineTo(w,h-2);
+    g.moveTo(2,0); g.lineTo(2,h); g.stroke();
+    crackLines(g,w,h,5,0.3);
+  },6,1.5,0.92,0.02);
+  var panelMat=texMat(function(g,w,h){
+    g.fillStyle='#3f5468'; g.fillRect(0,0,w,h);
+    for(var x=0;x<w;x+=32){
+      g.fillStyle='rgba(255,255,255,0.10)'; g.fillRect(x,0,3,h);
+      g.fillStyle='rgba(0,0,0,0.28)'; g.fillRect(x+26,0,5,h);
+    }
+    grime(g,w,h,50,0.18); speckle(g,w,h,600,0.1);
+  },8,2,0.55,0.6,null,256);
+  var crateY=crateMat('#e8a812','#8a5c00');
+  var crateB=crateMat('#26292e','#0e1013');
+  var crateG=crateMat('#828b93','#4a5158');
+
+  /* peeli railing: do salakhein + khambhe, blocker bilkul wahi */
+  function railRun(x1,z1,x2,z2,y){
+    var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+    var ry=Math.atan2(-dz,dx),cx=(x1+x2)/2,cz=(z1+z2)/2;
+    mBox(len,0.09,0.09,WMAT.yellowPaint,cx,y+1.08,cz,{ry:ry,shadow:false});
+    mBox(len,0.07,0.07,WMAT.yellowPaint,cx,y+0.58,cz,{ry:ry,shadow:false});
+    var n=Math.max(1,Math.round(len/2.8));
+    for(var i=0;i<=n;i++){
+      mBox(0.09,1.12,0.09,MAT.darkMetal,
+        x1+dx*i/n,y+0.56,z1+dz*i/n,{shadow:false});
+    }
+    addBlockerRot(cx,cz,len,0.16,ry,y+1.14,y,true);
+  }
+  /* deck kinare ki poori railing */
+  var railPts=48;
+  for(var ri=0;ri<railPts;ri++){
+    var a1=ri/railPts*Math.PI*2,a2=(ri+1)/railPts*Math.PI*2;
+    railRun(Math.cos(a1)*57.5,Math.sin(a1)*57.5,
+            Math.cos(a2)*57.5,Math.sin(a2)*57.5,0);
+  }
+  /* hazard barrier (cover) */
+  function barrier(x,z,ry,y){
+    y=y||0;
+    mBox(3.2,1.05,0.55,hazardMat,x,y+0.58,z,
+      {ry:ry||0,shoot:true,block:true,top:y+1.1,bottom:y});
+    var cs=Math.cos(ry||0),sn=Math.sin(ry||0);
+    [-1.25,1.25].forEach(function(off){
+      mBox(0.5,0.14,0.95,MAT.darkMetal,
+        x+off*cs,y+0.07,z-off*sn,{ry:ry||0,shadow:false});
+    });
+    mContact(x,z,3.7,1.3,y,ry||0);
+  }
+  /* chauda ramp (kadam-dar-kadam solid, side cheek rail ke saath):
+     x0 par zameen, x1 par unchai — pair har jagah satah par */
+  function rampX(x0,x1,z,width,rise){
+    var steps=15,depth=(x1-x0)/steps,r=rise/steps;
+    for(var i=0;i<steps;i++){
+      var top=r*(i+1),cx=x0+depth*(i+0.5);
+      mBox(Math.abs(depth)+0.04,top,width,WMAT.concrete,cx,top/2,z,
+        {shoot:true,block:true,top:top,bottom:0,shadow:false});
+      mBox(0.16,0.05,width,hazardMat,
+        x0+depth*(i+0.92),top+0.01,z,{shadow:false});
+    }
+    var dirS=x1>x0?1:-1;
+    [-1,1].forEach(function(side){
+      var ax=x0,az=z+side*(width/2-0.07);
+      var bx=x0-dirS*3.4,bz=z+side*(width/2+2.3);
+      var mx=(ax+bx)/2,mz=(az+bz)/2;
+      var gdx=bx-ax,gdz=bz-az,glen=Math.hypot(gdx,gdz);
+      var gry=Math.atan2(-gdz,gdx);
+      mBox(glen,1.5,0.16,WMAT.concreteDark,mx,0.75,mz,
+        {ry:gry,shoot:true,block:true,top:1.5,bottom:0,navSkip:true,shadow:false});
+      mBox(glen,0.09,0.22,WMAT.yellowPaint,mx,1.545,mz,
+        {ry:gry,block:true,top:1.59,bottom:1.5,navSkip:true,shadow:false});
+      for(var j=0;j<steps;j+=3){
+        var j2=Math.min(j+2,steps-1);
+        var segTop=r*(j2+1),segBot=r*(j+1)-0.06,railTop=segTop+0.95;
+        var cx2=x0+depth*(j+j2+1)/2,segLen=Math.abs(depth)*(j2-j+1);
+        mBox(segLen,railTop-segBot,0.14,WMAT.concreteDark,
+          cx2,(railTop+segBot)/2,z+side*(width/2-0.07),
+          {shoot:true,block:true,top:railTop,bottom:segBot,navSkip:true,shadow:false});
+        mBox(segLen,0.09,0.2,WMAT.yellowPaint,
+          cx2,railTop+0.045,z+side*(width/2-0.07),
+          {block:true,top:railTop+0.09,bottom:railTop,navSkip:true,shadow:false});
+      }
+    });
+  }
+  /* floodlight tower */
+  function floodTower(x,z){
+    mBox(1.7,0.8,1.7,WMAT.concreteDark,x,0.4,z,
+      {shoot:true,block:true,top:0.8,bottom:0});
+    mCyl(0.16,0.24,8.6,MAT.darkMetal,x,5.1,z,
+      {seg:10,block:true,bw:0.5,bd:0.5,top:9.4,bottom:0.8});
+    mBox(2.2,0.18,0.18,MAT.darkMetal,x,9.3,z,
+      {block:true,top:9.4,bottom:9.2,navSkip:true});
+    [-0.75,0,0.75].forEach(function(off){
+      var head=mBox(0.55,0.4,0.3,MAT.whiteGlow,x+off,9.05,z,
+        {shadow:false,block:true,top:9.25,bottom:8.85,navSkip:true});
+      head.rotation.x=0.5;
+    });
+    mContact(x,z,2.4,2.4,0,0);
+  }
+
+  /* ---- beech mein powerhouse / control building ---- */
+  mBox(24,6.8,10,panelMat,0,3.4,-14,
+    {shoot:true,block:true,bw:24,bd:10,top:6.8});
+  mBox(24.12,0.7,10.12,hazardMat,0,0.35,-14,
+    {shadow:false,block:true,top:0.7,bottom:0,navSkip:true});
+  mBox(25,0.5,11,WMAT.concreteDark,0,6.85,-14,
+    {shoot:true,block:true,bw:25,bd:11,top:7.1,bottom:6.6});
+  mBox(20,1.6,0.24,WMAT.glass,0,4.7,-8.95,
+    {shadow:false,block:true,top:5.5,bottom:3.9,navSkip:true});
+  mBox(20,1.6,0.24,WMAT.glass,0,4.7,-19.05,
+    {shadow:false,block:true,top:5.5,bottom:3.9,navSkip:true});
+  for(var wx=-9;wx<=9;wx+=3){
+    mBox(0.3,1.6,0.3,MAT.darkMetal,wx,4.7,-8.95,{shadow:false});
+    mBox(0.3,1.6,0.3,MAT.darkMetal,wx,4.7,-19.05,{shadow:false});
+  }
+  [-6,6].forEach(function(dx){
+    mBox(2.6,3.4,0.3,MAT.darkMetal,dx,1.7,-8.92,
+      {shoot:true,block:true,top:3.4,bottom:0,navSkip:true});
+    mBox(2.6,0.35,0.34,hazardMat,dx,3.55,-8.92,{shadow:false});
+  });
+  /* bada DAM board */
+  var signTex=canvasTex(512,128,function(g,w,h){
+    g.fillStyle='#191c20'; g.fillRect(0,0,w,h);
+    g.fillStyle='#f5a800';
+    for(var sx=-h;sx<w;sx+=56){
+      g.beginPath();
+      g.moveTo(sx,h); g.lineTo(sx+20,h); g.lineTo(sx+20+26,h-26); g.lineTo(sx+26,h-26);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle='#ffffff'; g.font='900 74px Arial';
+    g.textAlign='center'; g.textBaseline='middle';
+    g.fillText('DAM',w/2,h/2-12);
+  });
+  var sign=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),
+    new THREE.MeshStandardMaterial({map:signTex,roughness:0.6,metalness:0.2}));
+  sign.position.set(0,6.0,-8.42); buildCtx.group.add(sign);
+  addBlocker(0,-8.42,10,0.16,7.25,4.75,true);
+  /* chhat: crate, vent, chimney, lamp, jhande */
+  mCrate(-6,-14,2,7.1,crateY); mCrate(6,-16,1.8,7.1,crateB);
+  mCrate(6,-13.8,1.4,7.1,crateG);
+  [-9,9].forEach(function(cx){
+    mCyl(0.85,1.05,3.4,WMAT.concreteDark,cx,8.8,-17,
+      {seg:14,shoot:true,block:true,bw:2.1,bd:2.1,top:10.5,bottom:7.1});
+    mCyl(0.95,0.95,0.7,hazardMat,cx,10.2,-17,{seg:14,shadow:false});
+    mSteam(cx,10.7,-17,0.8);
+  });
+  mLamp(0,-11,4.4,0xffe6b0,7.1);
+  mFlag(-11,7.1,-18,0x1597ff,1.1);
+  mFlag(11,7.1,-18,0xff8c1a,1.1);
+  railRun(-12.2,-9.2,12.2,-9.2,7.1);
+  /* dono taraf seedhiyan chhat tak + landing */
+  [-1,1].forEach(function(side){
+    mStairs(side*15.2,6,0,7.1,19,'n',3.2,WMAT.concrete);
+    mBox(4.6,0.5,2.8,WMAT.concreteDark,side*13.8,6.85,-13.5,
+      {shoot:true,block:true,top:7.1,bottom:6.6});
+    mCyl(0.3,0.38,6.6,MAT.darkMetal,side*15.6,3.3,-13.6,
+      {seg:10,block:true,bw:0.8,bd:0.8,top:6.6,bottom:0});
+    railRun(side*16.0,-14.8,side*16.0,-12.3,7.1);
+  });
+
+  /* ---- A / C unche platform (dono taraf) ---- */
+  [-1,1].forEach(function(side){
+    var px=side*38;
+    mTerrace(px,-2,18,16,4.5,terraceMat);
+    mBox(18.2,0.55,16.2,hazardMat,px,0.28,-2,
+      {shadow:false,block:true,top:0.55,bottom:0,navSkip:true});
+    /* beech se ramp, dakshin se seedhi */
+    rampX(side*20,side*29,-2,7,4.5);
+    mStairs(px,18.4,0,4.5,13,'n',4.2,WMAT.concrete);
+    /* kinare ki peeli railing (raaston par khula) */
+    railRun(px-8.7,-9.7,px+8.7,-9.7,4.5);
+    railRun(px+side*8.7,-9.7,px+side*8.7,5.7,4.5);
+    railRun(px-8.7,5.7,px-2.6,5.7,4.5);
+    railRun(px+2.6,5.7,px+8.7,5.7,4.5);
+    railRun(px-side*8.7,-9.7,px-side*8.7,-5.8,4.5);
+    railRun(px-side*8.7,1.8,px-side*8.7,5.7,4.5);
+    /* platform par cover */
+    mContainer(px+side*3,-6,0,side<0?'#e8a812':'#26292e',4.5);
+    mCrate(px-side*5,2.4,2,4.5,side<0?crateB:crateY);
+    mCrate(px-side*3.2,3.6,1.5,4.5,crateG);
+    mCrate(px+side*6.5,3.4,1.7,4.5,crateY);
+    barrier(px-side*1.5,-8.2,0,4.5);
+    mFlag(px+side*7.6,4.5,4.6,side<0?0x1597ff:0xff8c1a,1);
+    mLamp(px-side*7.8,-8.6,4.6,0xffe6b0,4.5);
+  });
+
+  /* ---- uttar lane: bade pipe + container ---- */
+  [-34.5,-38].forEach(function(pz,pi){
+    var pipe=mCyl(1.15,1.15,90,pi?WMAT.rust:WMAT.metalPanel,0,2.3,pz,
+      {seg:20,shoot:true});
+    pipe.rotation.z=Math.PI/2;
+    for(var bx=-40.5;bx<=40.5;bx+=9){
+      var band=mCyl(1.24,1.24,0.55,hazardMat,bx,2.3,pz,{seg:20,shadow:false});
+      band.rotation.z=Math.PI/2;
+      mBox(0.55,1.5,0.55,MAT.darkMetal,bx,0.75,pz,
+        {block:true,top:1.5,bottom:0,navSkip:true});
+    }
+    for(var sx2=-38.5;sx2<=38.5;sx2+=11)
+      addBlocker(sx2,pz,11,2.4,3.45,1.15);
+    [-45,45].forEach(function(ex){
+      var cap=mSph(1.15,WMAT.rust,ex,2.3,pz,{seg:16});
+      addBlockerCirc(ex,pz,1.2,3.45,1.15);
+    });
+  });
+  /* powerhouse se pipe tak upar wale pipe (sar ke upar) */
+  [-8,8].forEach(function(px2){
+    var bp=mCyl(0.7,0.7,16,WMAT.rust,px2,5.6,-26.5,{seg:16,shoot:true});
+    bp.rotation.x=Math.PI/2;
+    addBlocker(px2,-26.5,1.5,16,6.3,4.9,true);
+    mCyl(0.28,0.36,4.9,MAT.darkMetal,px2,2.45,-27,
+      {seg:10,block:true,bw:0.75,bd:0.75,top:4.9,bottom:0});
+    var valve=new THREE.Mesh(cachedGeo('tor0.55,0.09,8,24',function(){
+      return new THREE.TorusGeometry(0.55,0.09,8,24); }),WMAT.yellowPaint);
+    valve.position.set(px2,2.2,-26.2); valve.castShadow=true;
+    buildCtx.group.add(valve);
+    addBlocker(px2,-26.45,1.2,0.9,2.8,1.85,true);
+  });
+  /* spillway gate + girta paani (uttar beech) */
+  mBox(12,3,1.6,WMAT.metalPanel,0,1.5,-55,
+    {shoot:true,block:true,top:3,bottom:0});
+  mBox(12.2,0.5,1.8,hazardMat,0,3.2,-55,
+    {block:true,top:3.45,bottom:2.95,navSkip:true});
+  [-4,0,4].forEach(function(gx){
+    mBox(2.6,2.2,0.3,MAT.darkMetal,gx,1.4,-54.1,
+      {shadow:false,block:true,top:2.5,bottom:0.3,navSkip:true});
+  });
   var fallTex=canvasTex(128,256,function(g,w,h){
     g.clearRect(0,0,w,h);
     for(var i=0;i<90;i++){
@@ -3966,665 +4066,134 @@ mapBuilders.dam=function(){
     }
   });
   fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping;
-  fallTex.repeat.set(2,2);
-  [-16,0,16].forEach(function(gx){
-    var gz=damZ(gx);
-    mBox(7,9,0.7,WMAT.metalPanel,gx,17.5,gz+3.7,
-      {shoot:true,block:true,top:22,bottom:13,navSkip:true});
-    mBox(7.4,0.7,1.1,WMAT.rust,gx,22.3,gz+3.7,
-      {block:true,top:22.65,bottom:21.95,navSkip:true});
-    var fallMat=new THREE.MeshBasicMaterial({map:fallTex,color:0xd8f4ff,transparent:true,opacity:0.62,
-      depthWrite:false,side:THREE.DoubleSide});
-    var fall=new THREE.Mesh(new THREE.PlaneGeometry(6.2,16.5),fallMat);
-    fall.position.set(gx,8.6,gz+5.4); fall.rotation.x=0.1;
-    buildCtx.group.add(fall);
-    var foam=mSph(3.4,std(0xeaf7ff,0.7,0),gx,0.35,gz+9,{scale:[1.25,0.22,1],shadow:false});
-    addBlockerCirc(gx,gz+9,3.6,1.05,0,true);
-    var foamRing=new THREE.Mesh(new THREE.TorusGeometry(3.9,0.3,8,36),
-      new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.5,depthWrite:false}));
-    foamRing.rotation.x=Math.PI/2;
-    foamRing.position.set(gx,0.16,gz+9);
-    foamRing.scale.set(1.2,1,1);
-    buildCtx.group.add(foamRing);
-    buildCtx.animated.push({objs:[foam,foamRing],x:gx,z:gz+9,dist:85,fn:function(t,dt){
-      if(gx===-16) fallTex.offset.y-=dt*1.5;
-      fallMat.opacity=0.54+0.12*Math.sin(t*7+gx);
-      foam.scale.set(1.25+Math.sin(t*3.1+gx)*0.08,0.22,1+Math.cos(t*2.7+gx)*0.08);
-      var fr=1+Math.sin(t*2.3+gx)*0.07;
-      foamRing.scale.set(1.2*fr,fr,1);
-      foamRing.material.opacity=0.38+0.16*Math.sin(t*3.7+gx);
-    }});
-    for(var ms=0;ms<3;ms++){
-      var mist=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,color:0xeaf7ff,
-        transparent:true,opacity:0.35,depthWrite:false}));
-      mist.position.set(gx+rand(-2.4,2.4),rand(1.6,3.6),gz+9+rand(-1.5,1.5));
-      mist.scale.set(rand(7,11),rand(3,4.6),1);
-      buildCtx.group.add(mist);
-    }
-  });
-  /* crest par control house + jhanda */
-  mBox(11,4.4,6.4,WMAT.whitePaint,0,26.7,damZ(0),{shoot:true,block:true,bw:11,bd:6.4,top:28.9,bottom:24.5});
-  mBox(11.6,0.5,7,WMAT.roofTile,0,29.1,damZ(0),
-    {shoot:true,block:true,top:29.35,bottom:28.9});
-  mBox(10.2,1.7,0.24,WMAT.glass,0,27.3,damZ(0)+3.28,{shadow:false});
-  mFlag(-8,24.5,damZ(-8)+2.6,0xff8c1a,1.15);
-  mFlag(8,24.5,damZ(8)+2.6,0x1597ff,1.15);
-
-  /* ---- side terraces + seedhiyan (upar-neeche ke raaste) ---- */
-  mTerrace(-38,-8,28,26,6,WMAT.concreteDark);
-  mTerrace(38,-8,28,26,6,WMAT.concreteDark);
-  mTerrace(-46,-26,16,14,12,WMAT.concreteDark);
-  mTerrace(46,-26,16,14,12,WMAT.concreteDark);
-  mTerrace(-48,-34,13,10,18,WMAT.concreteDark);
-  mTerrace(48,-34,13,10,18,WMAT.concreteDark);
-  mStairs(-30,20.2,0,6,16,'n',4.4,WMAT.concrete);   /* yard -> west terrace */
-  mStairs(30,20.2,0,6,16,'n',4.4,WMAT.concrete);
-  mStairs(-46,-3.8,6,6,16,'n',4,WMAT.concrete);   /* terrace -> 12 */
-  mStairs(46,-3.8,6,6,16,'n',4,WMAT.concrete);
-  mPlatform(-48,-24,11,9,15,WMAT.concreteDark,MAT.orangeGlow); /* 12 -> 15 -> 18 -> crest (jet) */
-  mPlatform(48,-24,11,9,15,WMAT.concreteDark,MAT.orangeGlow);
-  /* terrace railing + ped + lamp */
-  [-38,38].forEach(function(tx){
-    /* railing mein seedhi ke munh par khula raasta — warna seedhi
-       chadh ke upar railing se takra ke girte the */
-    var gapX=tx<0?-30:30;
-    [[tx-14,gapX-2.7],[gapX+2.7,tx+14]].forEach(function(seg){
-      var segLen=seg[1]-seg[0],segCx=(seg[0]+seg[1])/2;
-      mBox(segLen,0.09,0.09,WMAT.metalPanel,segCx,7.05,4.8,{shadow:false});
-      addBlocker(segCx,4.8,segLen,0.16,7.1,6,true);
-    });
-    for(var i=-12;i<=12;i+=4){
-      if(Math.abs(tx+i-gapX)<3) continue;
-      mBox(0.09,1.05,0.09,MAT.darkMetal,tx+i,6.55,4.8,{shadow:false});
-    }
-    mTree(tx-10,-16,1.15,6); mTree(tx+11,-14,0.95,6);
-    mLamp(tx-12,2,4.8,0xffe6b0,6); mLamp(tx+12,2,4.8,0xffe6b0,6);
-    /* crate seedhi ke munh se door, terrace ke beech ki taraf —
-       pehle ek crate upar wali seedhi ke munh par hi rakha tha */
-    var cs=tx<0?1:-1;
-    mCrate(tx+cs*6,-2,2.2,6); mCrate(tx+cs*7,-4,1.8,6); mCrate(tx+cs*7,-4,1.5,7.8);
-  });
-
-  /* ---- powerhouse (beech mein) ---- */
-  mBox(26,9,12,WMAT.metalPanel,0,4.5,-14,{shoot:true,block:true,bw:26,bd:12,top:9});
-  mBox(27,0.6,13,WMAT.concreteDark,0,9.3,-14,{shoot:true,block:true,bw:27,bd:13,top:9.6,bottom:9});
-  mBox(24,2.6,0.3,WMAT.glass,0,6.4,-7.85,
-    {shadow:false,block:true,top:7.7,bottom:5.1,navSkip:true});
-  for(var wx=-10;wx<=10;wx+=5) mBox(0.35,2.6,0.36,MAT.darkMetal,wx,6.4,-7.85,{});
-  mBox(6,4.6,0.4,WMAT.rust,-7,2.3,-7.8,{shoot:true,block:true,top:4.6,bottom:0});
-  mBox(6,4.6,0.4,WMAT.rust,7,2.3,-7.8,{shoot:true,block:true,top:4.6,bottom:0});
-  /* turbine pipes bandh se powerhouse tak */
-  [-9,0,9].forEach(function(px){
-    var pipe=mCyl(1.5,1.5,15,WMAT.rust,px,7.5,-24,{seg:20,shoot:true});
-    pipe.rotation.x=Math.PI/2.6;
-    mCyl(1.9,1.9,1.2,WMAT.metalPanel,px,10.6,-29.5,{seg:20,rx:Math.PI/2.6});
-    addBlocker(px,-29.5,3.8,3.8,12.4,8.8,true);
-    /* tedha pipe bhi solid: dhalaan ke saath 3 hisse */
-    [-4.7,0,4.7].forEach(function(off){
-      addBlocker(px,-24+off*0.935,3,5.2,
-        7.5+off*0.355+1.5,7.5+off*0.355-1.5,true);
-    });
-  });
-  /* chimneys + dhuaan */
-  [-10,10].forEach(function(cx){
-    mCyl(1.1,1.5,9,WMAT.concreteDark,cx,13.5,-17,{seg:16,shoot:true,block:true,bw:3,bd:3,top:18.15,bottom:9.6});
-    mCyl(1.25,1.25,1.1,WMAT.rust,cx,17.6,-17,{seg:16});
-    for(var sm=0;sm<4;sm++){
-      var puff=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,color:0xf2f5f7,
-        transparent:true,opacity:0.4,depthWrite:false}));
-      puff.position.set(cx,18.6+sm*2.4,-17);
-      puff.scale.set(3+sm*1.7,2.2+sm*1.1,1);
-      buildCtx.group.add(puff);
-      (function(p,off){
-        buildCtx.animated.push({objs:[p],x:cx,z:-17,dist:85,hideFar:true,fn:function(t){
-          var f=((t*0.14+off)%1);
-          p.position.y=18.4+f*11;
-          p.position.x=cx+f*4.5;
-          p.material.opacity=0.42*(1-f);
-          var s=3+f*7; p.scale.set(s,s*0.68,1);
-        }});
-      })(puff,sm*0.25);
-    }
-  });
-  mStairs(-16,2,0,9.6,26,'n',3.6,WMAT.concrete); /* yard -> powerhouse roof (paschim side se) */
-  mPlatform(-21.5,-20,5.5,4.5,9.3,WMAT.concreteDark,MAT.cyanGlow); /* seedhi se door: tedha chadhte hue bhi sar deck se na takraye */
-  mCrate(-6,-14,2,9.6); mCrate(6,-12,1.8,9.6);
-  mLamp(0,-9,4.6,0xffe6b0,9.6);
-
-  /* ---- crane ---- */
-  (function crane(cx,cz){
-    mBox(3.4,1.2,3.4,WMAT.concreteDark,cx,0.6,cz,{shoot:true,block:true,top:1.2});
-    for(var ly=0;ly<5;ly++){
-      mBox(1.5,3.4,1.5,WMAT.yellowPaint,cx,2.9+ly*3.4,cz,{shoot:true,block:ly===0,bw:1.9,bd:1.9,top:19.4,bottom:0});
-      mBox(1.9,0.3,1.9,WMAT.rust,cx,4.6+ly*3.4,cz,{});
-    }
-    var jibY=20.6;
-    mBox(1.8,1.8,2.2,WMAT.yellowPaint,cx,jibY-0.6,cz,
-      {shoot:true,block:true,top:jibY+0.3,bottom:jibY-1.5,navSkip:true});
-    mBox(0.35,0.35,26,WMAT.yellowPaint,cx,jibY,cz-9,
-      {block:true,bw:0.55,bd:26,top:jibY+0.2,bottom:jibY-0.2,navSkip:true});
-    mBox(0.35,0.35,9,WMAT.yellowPaint,cx,jibY,cz+6.5,
-      {block:true,bw:0.55,bd:9,top:jibY+0.2,bottom:jibY-0.2,navSkip:true});
-    mBox(2.4,2.6,2.4,WMAT.concreteDark,cx,jibY-1.6,cz+10.4,
-      {shoot:true,block:true,top:jibY-0.3,bottom:jibY-2.9,navSkip:true});
-    mCyl(0.05,0.05,10,MAT.darkMetal,cx,jibY-5,cz-19,{seg:6,shadow:false});
-    addBlocker(cx,cz-19,0.25,0.25,jibY,jibY-10,true);
-    var hookBlockerStart=buildCtx.blockers.length;
-    var hook=mContainer(cx,cz-19,0,'#b8542e',jibY-12.8);
-    var hookBlockers=buildCtx.blockers.slice(hookBlockerStart);
-    var hookBase=hookBlockers.map(function(b){ return [b.top,b.bottom]; });
-    buildCtx.animated.push({objs:[hook],x:cx,z:cz-19,dist:85,fn:function(t){
-      var dy=Math.sin(t*0.55)*0.5;
-      hook.position.y=jibY-12.8+1.35+dy;
-      hook.rotation.z=Math.sin(t*0.55)*0.02;
-      for(var hi=0;hi<hookBlockers.length;hi++){
-        hookBlockers[hi].top=hookBase[hi][0]+dy;
-        hookBlockers[hi].bottom=hookBase[hi][1]+dy;
-      }
-    }});
-  })(26,22);
-
-  /* ---- yard: containers, truck, cover ---- */
-  mContainer(-16,24,0,'#2e6ea8'); mContainer(-16,24,0,'#b8542e',2.7);
-  mContainer(14,34,Math.PI/2,'#3f7a4e'); mContainer(-34,34,0,'#7a4a8c');
-  mContainer(36,16,Math.PI/2,'#b8a02e'); mContainer(-8,-2,0,'#2e8c8c');
-  mWall(-22,8,9,2.4,0,WMAT.concrete); mWall(22,8,9,2.4,0,WMAT.concrete);
-  mWall(0,26,10,2.2,0,WMAT.concreteDark);
-  mWall(-14,-4,8,2.4,Math.PI/2,WMAT.concrete); mWall(14,-4,8,2.4,Math.PI/2,WMAT.concrete);
-  /* ret ki boriyaan (sandbags) */
-  [[-6,14],[6,14],[-26,26],[26,30]].forEach(function(p){
-    for(var row=0;row<3;row++) for(var b=0;b<5-row;b++){
-      var bag=mSph(0.42,WMAT.sandbag,p[0]+(b-(4-row)/2)*0.78,0.3+row*0.42,p[1],
-        {scale:[1.15,0.62,0.8],shadow:false});
-      bag.rotation.y=rand(-0.15,0.15);
-    }
-    addBlocker(p[0],p[1],4.2,1.1,1.45);
-  });
-  /* truck */
-  (function truck(tx,tz,ry){
-    var g=new THREE.Group(); g.position.set(tx,0,tz); g.rotation.y=ry;
-    buildCtx.group.add(g);
-    var cab=box(2.3,1.9,2.2,texMat(function(gr,w,h){
-      gr.fillStyle='#c8d2d8'; gr.fillRect(0,0,w,h); grime(gr,w,h,40,0.15);
-    },1,1,0.4,0.4),0,1.45,2.9,g);
-    box(2.1,0.9,0.16,WMAT.glass,0,1.85,4.02,g);
-    box(2.5,0.5,5.6,WMAT.rust,0,1.05,-0.9,g);
-    box(2.4,1.5,3.4,WMAT.wood,0,2.0,-1.9,g);
-    [[-1.15,3.1],[1.15,3.1],[-1.15,-2.6],[1.15,-2.6],[-1.15,-0.9],[1.15,-0.9]].forEach(function(p){
-      var wheel=cyl(0.55,0.55,0.4,std(0x181c20,0.95,0),p[0],0.55,p[1],g,18);
-      wheel.rotation.z=Math.PI/2;
-    });
-    buildCtx.shootables.push(cab);
-    addBlockerRot(tx+0.2*Math.sin(ry),tz+0.2*Math.cos(ry),2.8,8.4,ry,2.8,0);
-  })(-28,40,Math.PI/2);
-  mCrate(8,20,2.3,0); mCrate(10.5,20,1.7,0); mCrate(-12,36,2.2,0);
-  mCrate(30,40,2.2,0); mCrate(-40,16,2.0,0); mCrate(42,28,2.0,0);
-  mTree(-48,34,1.3); mTree(48,38,1.2); mTree(-48,8,1.1); mTree(49,4,1.25);
-  mTree(-20,46,1.15); mTree(22,47,1.05);
-  mRock(-44,44,2.2); mRock(45,46,2.6); mRock(-50,-2,2.4); mRock(50,-4,2.2);
-  mLamp(-18,30,5.4,0xffe6b0); mLamp(18,30,5.4,0xffe6b0);
-  mLamp(-18,2,5.4,0xffe6b0); mLamp(18,2,5.4,0xffe6b0);
-  /* watch towers */
-  [[-44,22],[44,22]].forEach(function(p){
-    [[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]].forEach(function(o){
-      mCyl(0.32,0.45,7,MAT.darkMetal,p[0]+o[0],3.5,p[1]+o[1],
-        {seg:10,block:true,bw:0.75,bd:0.75,top:6.95,bottom:0});
-    });
-    mBox(4.4,0.5,4.4,WMAT.wood,p[0],7.2,p[1],{shoot:true,block:true,top:7.45,bottom:6.95});
-    mBox(3.6,2.2,3.6,WMAT.wood,p[0],8.55,p[1],{shoot:true,block:true,top:9.65,bottom:7.45});
-    var roof=mCyl(0.2,3.4,1.5,WMAT.roofTile,p[0],10.4,p[1],
-      {seg:4,block:true,bw:4.4,bd:4.4,top:11.15,bottom:9.65});
-    roof.rotation.y=Math.PI/4;
-    mLamp(p[0],p[1],1.2,0xffd98a,9.65);
-  });
-
-  /* yard ki detail: puddle, barrel, cone, ghaas, gallery khidkiyaan, buoy, panchhi */
-  [[-24,14,4.4,2.2],[18,22,3.8,2.0],[6,-2,3.2,1.8],[-38,30,4.0,2.2],[40,8,3.6,1.9]].forEach(function(p){
-    mPuddle(p[0],p[1],p[2],p[3],0,0x2c4a5e);
-  });
-  [[-19,31,0x2e6ea8],[-18.1,31.4,0xb8542e],[24,36,0x3f7a4e],[24.9,35.6,0x8c8c94],
-   [-44,18,0xb8a02e],[45,32,0x2e8c8c]].forEach(function(b){ mBarrel(b[0],b[1],0,b[2]); });
-  [[-12,28],[-4,28],[12,28],[20,28],[-30,44],[30,44]].forEach(function(c){ mCone(c[0],c[1],0); });
-  var damTufts=[];
-  for(var ti=0;ti<150;ti++){
-    var side=Math.random()<0.5?-1:1;
-    damTufts.push([side*rand(50,58),rand(-34,52),0]);
-    damTufts.push([rand(-54,54),rand(48,57),0]);
-  }
-  mTufts(damTufts,0x55763c);
-  /* bandh ki deewaar par gallery ki khidkiyaan */
-  var galInst=new THREE.InstancedMesh(new THREE.PlaneGeometry(1.15,1.55),
-    new THREE.MeshBasicMaterial({color:0xcfe6f2}),15);
-  var gm=new THREE.Matrix4(),gq=new THREE.Quaternion(),ge=new THREE.Euler(),
-      gs=new THREE.Vector3(1,1,1),gp=new THREE.Vector3();
-  for(var gi=0;gi<15;gi++){
-    var gx2=-49+gi*7;
-    var slope2=(damZ(gx2+3)-damZ(gx2-3))/6;
-    ge.set(0,-Math.atan2(slope2,1),0); gq.setFromEuler(ge);
-    gp.set(gx2,13.6,damZ(gx2)+3.56);
-    gm.compose(gp,gq,gs); galInst.setMatrixAt(gi,gm);
-  }
-  buildCtx.group.add(galInst);
-  /* reservoir mein tairte buoy */
-  var buoyBase=[];
-  for(var bi=0;bi<14;bi++){
-    buoyBase.push([rand(-70,70),rand(-86,-50)]);
-    addBlocker(buoyBase[bi][0],buoyBase[bi][1],1.1,1.1,16.3,15.6,true);
-  }
-  var buoyInst=new THREE.InstancedMesh(sphGeo(0.55,14,10),
-    std(0xe8641e,0.55,0.2),buoyBase.length);
-  buildCtx.group.add(buoyInst);
-  var bm=new THREE.Matrix4();
-  /* pehle frame se hi sahi jagah, taaki culling ka dayra sahi bane;
-     lehar par hilna 0.16m hai, dayre mein thodi jagah aur de di */
-  buoyBase.forEach(function(b,i){
-    bm.makeTranslation(b[0],15.75,b[1]); buoyInst.setMatrixAt(i,bm); });
-  buoyInst.computeBoundingSphere();
-  if(buoyInst.boundingSphere) buoyInst.boundingSphere.radius+=0.5;
-  buildCtx.animated.push({objs:[buoyInst],x:0,z:-68,dist:95,fn:function(t){
-    buoyBase.forEach(function(b,i){
-      bm.makeTranslation(b[0],15.75+Math.sin(t*1.3+i*1.7)*0.16,b[1]);
-      buoyInst.setMatrixAt(i,bm);
-    });
-    buoyInst.instanceMatrix.needsUpdate=true;
+  fallTex.repeat.set(3,2);
+  var fallMat=new THREE.MeshBasicMaterial({map:fallTex,color:0xd8f4ff,
+    transparent:true,opacity:0.6,depthWrite:false,side:THREE.DoubleSide});
+  var fall=new THREE.Mesh(new THREE.PlaneGeometry(11,16),fallMat);
+  fall.position.set(0,-7.6,-61.5); fall.rotation.x=0.06;
+  buildCtx.group.add(fall);
+  var foam=mSph(4.2,std(0xeaf7ff,0.7,0),0,-15.1,-64,
+    {scale:[1.5,0.2,1],shadow:false});
+  buildCtx.animated.push({objs:[fall,foam],x:0,z:-60,dist:110,fn:function(t,dt){
+    fallTex.offset.y-=dt*1.4;
+    fallMat.opacity=0.52+0.12*Math.sin(t*7);
+    foam.scale.set(1.5+Math.sin(t*3.1)*0.1,0.2,1+Math.cos(t*2.7)*0.1);
   }});
-  /* kinare ke ped (door ki hariyali) */
-  var shoreTrees=new THREE.InstancedMesh(new THREE.ConeGeometry(2.6,7.5,7),
-    new THREE.MeshStandardMaterial({color:0x3d6034,roughness:1,metalness:0,flatShading:true}),90);
-  var sm=new THREE.Matrix4(),sq=new THREE.Quaternion(),se=new THREE.Euler(),
-      ss=new THREE.Vector3(),sp=new THREE.Vector3();
-  for(var sti=0;sti<90;sti++){
-    var sside=Math.random()<0.5?-1:1;
-    sp.set(sside*rand(72,150),rand(2.5,6),rand(-110,36));
-    se.set(0,rand(0,6.3),0); sq.setFromEuler(se);
-    var ssc=rand(0.8,1.9); ss.set(ssc,ssc,ssc);
-    sm.compose(sp,sq,ss); shoreTrees.setMatrixAt(sti,sm);
-  }
-  buildCtx.group.add(shoreTrees);
-  mBirds(7,44,88,0x2c3a44);
-  /* saaf main raaste: spawn -> B, aur A <-> C wali sadak */
-  mRoad(0,33,42,8.5,0,0);
-  mRoad(0,14,88,8,Math.PI/2,0);
-  mRoad(-38,6,26,6.5,0,0);
-  mRoad(38,6,26,6.5,0,0);
-  mBoundary(0x35c8ff);
-  mBackdropCity({wall:'#9aa7b4',win:'rgba(255,238,190,0.9)',
-    win2:'rgba(190,225,255,0.9)',lit:0.34,glow:0.10,roof:0x5a6672,
-    skip:{ang:-Math.PI/2,width:0.92}});
-  /* bandh ke kinare pahadi se jude hue */
-  mBox(4,24,30,WMAT.concrete,-58,12,-32,{shoot:true,block:true,bw:4,bd:30,top:24});
-  mBox(4,24,30,WMAT.concrete,58,12,-32,{shoot:true,block:true,bw:4,bd:30,top:24});
-  mLiftPad(0,25,0,0x00c8ff);
-  mLiftPad(-24,26,0,0xffb300);
-  mLiftPad(24,26,0,0xffb300);
-  addCapturePoint('A',-38,6,-4,5.6);
-  addCapturePoint('B',0,0,12,5.8);
-  addCapturePoint('C',38,6,-4,5.6);
+
+  /* ---- container / crate cover (peela-kaala-grey) ---- */
+  [-1,1].forEach(function(side){
+    /* uttar lane ke stacked container + chadhne ke crate */
+    mContainer(side*24,-25,0,side<0?'#e8a812':'#26292e');
+    mContainer(side*24,-25,0,side<0?'#26292e':'#e8a812',2.7);
+    mCrate(side*18.6,-25,2.4,0,crateG);
+    mCrate(side*29.6,-25,2.4,0,crateY);
+    mCrate(side*24,-25,1.6,5.4,crateB);
+    /* dakshin lane ke container */
+    mContainer(side*18,17,Math.PI/2,side<0?'#26292e':'#e8a812');
+    mCrate(side*15.2,12.2,2,0,crateY);
+    mCrate(side*20.8,21.8,1.7,0,crateB);
+    /* spawn ke paas cover */
+    mContainer(side*49,12,0,'#e8a812');
+    mContainer(side*49,-15,0,'#26292e');
+    mCrate(side*44,20,2.2,0,crateG);
+    mCrate(side*44,-22,2,0,crateY);
+    mCrate(side*26,12,2,0,crateB);
+    /* beech ke crate */
+    mCrate(side*8,11,2,0,side<0?crateY:crateB);
+    mCrate(side*10.1,11,1.5,0,crateG);
+    mCrate(side*6,-27,1.8,0,crateY);
+    /* barrier kataar */
+    barrier(side*11,3,0); barrier(side*11,-4.5,0);
+    barrier(side*22,8.5,Math.PI/2); barrier(side*22,-12,Math.PI/2);
+    barrier(side*33,12,0); barrier(side*14,25,Math.PI/2);
+    barrier(side*14,-30.5,0); barrier(side*41,-28,0);
+    /* floodlight + lamp */
+    floodTower(side*27,-18);
+    floodTower(side*27,23);
+    mLamp(side*21,10,5.2,0xffe6b0);
+    mLamp(side*34,-14,5.2,0xffe6b0);
+    mLamp(side*8,19,5.2,0xffe6b0);
+    /* barrel + cone */
+    mBarrel(side*13,-8,0,0xe8a812); mBarrel(side*13.9,-7.6,0,0x26292e);
+    mBarrel(side*30,18,0,0x828b93); mBarrel(side*50,22,0,0xe8a812);
+    mBarrel(side*10,30,0,0x26292e);
+    mCone(side*16,5.8,0); mCone(side*16,-1.8,0); mCone(side*36,8.6,0);
+    /* dakshin kinare ped + chattan */
+    mBox(3.4,0.7,3.4,WMAT.concreteDark,side*24,0.35,34,
+      {shoot:true,block:true,top:0.7,bottom:0});
+    mTree(side*24,34,1.15,0.7);
+    mTree(side*38,31,1.05,0);
+    mRock(side*48,34,2.3);
+    mFlag(side*54.5,0,0,side<0?0x1597ff:0xff8c1a,1.2);
+  });
+  barrier(0,15.5,0); barrier(0,-23,0);
+
+  /* ---- tang galiyara (beech-dakshin) + control tower ---- */
+  mContainer(-3.6,25,Math.PI/2,'#e8a812');
+  mContainer(3.6,25,Math.PI/2,'#26292e');
+  mCrate(-1.55,22.8,1.6,0,crateB);
+  mCrate(1.7,27.4,1.3,0,crateY);
+  mCrate(3.6,25,1.5,2.7,crateG);
+  /* tower: shareer, cabin, chhat */
+  mBox(7,6.7,7,WMAT.concrete,0,3.35,38,
+    {shoot:true,block:true,bw:7,bd:7,top:6.7});
+  mBox(7.12,0.6,7.12,hazardMat,0,0.3,38,
+    {shadow:false,block:true,top:0.6,bottom:0,navSkip:true});
+  mBox(7.6,0.5,7.6,WMAT.concreteDark,0,6.8,38,
+    {shoot:true,block:true,bw:7.6,bd:7.6,top:7.05,bottom:6.55});
+  mBox(4,2.3,4,WMAT.metalPanel,-1,8.2,38,
+    {shoot:true,block:true,bw:4,bd:4,top:9.35,bottom:7.05});
+  mBox(4.2,1.1,4.2,WMAT.glass,-1,8.7,38,
+    {shadow:false,block:true,top:9.25,bottom:8.15,navSkip:true});
+  mBox(4.5,0.35,4.5,WMAT.concreteDark,-1,9.5,38,
+    {shoot:true,block:true,top:9.68,bottom:9.35});
+  mCyl(0.05,0.08,3.4,MAT.darkMetal,-1,11.4,38,
+    {seg:8,block:true,bw:0.2,bd:0.2,top:13.1,bottom:9.68,navSkip:true});
+  mSph(0.16,MAT.redGlow,-1,13.2,38,{shadow:false,seg:10});
+  mBox(2.2,3.2,0.3,MAT.darkMetal,0,1.6,34.4,
+    {shoot:true,block:true,top:3.2,bottom:0,navSkip:true});
+  mCrate(2.2,40.5,1.6,7.05,crateY);
+  railRun(-3.6,34.4,3.6,34.4,7.05);
+  railRun(-3.6,41.6,3.6,41.6,7.05);
+  railRun(-3.6,34.4,-3.6,41.6,7.05);
+  /* tower ki seedhi (purab side) + walkway chhat tak */
+  mStairs(7.4,45,0,7.05,19,'n',3.2,WMAT.concrete);
+  mBox(4.4,0.5,9,WMAT.concreteDark,5.4,6.8,31.5,
+    {shoot:true,block:true,top:7.05,bottom:6.55});
+  [[4.2,28.5],[6.6,34.5]].forEach(function(p){
+    mCyl(0.32,0.42,6.55,MAT.darkMetal,p[0],3.27,p[1],
+      {seg:10,block:true,bw:0.85,bd:0.85,top:6.55,bottom:0});
+  });
+  railRun(7.5,27.2,7.5,35.8,7.05);
+  mCrate(-6,40,1.8,0,crateB);
+  mCrate(6,20,1.6,0,crateG);
+  mLamp(-8,33,5.2,0xffe6b0);
+  mLamp(11,38,5.2,0xffe6b0);
+
+  /* lift pad: beech-uttar + dakshin dono taraf */
+  mLiftPad(0,-27.5,0,0xffb300);
+  mLiftPad(-20,27,0,0x00c8ff);
+  mLiftPad(20,27,0,0x00c8ff);
+  mBirds(6,40,84,0x2c3a44);
+  mBoundary(0xffc400);
+
+  addCapturePoint('A',-38,4.5,-1,5.2);
+  addCapturePoint('B',0,0,7,5.8);
+  addCapturePoint('C',38,4.5,-1,5.2);
   endMap({
-    spawnsBlue:[{x:0,z:44,y:0},{x:-11,z:42,y:0},{x:11,z:42,y:0},{x:0,z:38,y:0}],
-    spawnsRed:[{x:-38,z:-16,y:6},{x:38,z:-16,y:6},{x:-14,z:damZ(-14)+1,y:24.5},{x:14,z:damZ(14)+1,y:24.5}],
-    spawnsFFA:[{x:0,z:44,y:0},{x:-34,z:-4,y:6},{x:34,z:-4,y:6},{x:9,z:damZ(9)+1,y:24.5},
-      {x:-44,z:22,y:11.15},{x:44,z:22,y:11.15},{x:0,z:-14,y:9.6},{x:-28,z:30,y:0}],
-    env:{fog:0xbcd9ec,fogDensity:0.00095,exposure:1.1,
-      sunColor:0xfff3da,sunInt:3.35,sunPos:new THREE.Vector3(52,74,-30),
-      hemiSky:0xcfe8ff,hemiGround:0x5d6b52,hemiInt:0.98,
+    spawnsBlue:[{x:-52,z:16,y:0},{x:-52,z:22,y:0},{x:-52,z:-20,y:0},{x:-52,z:-26,y:0}],
+    spawnsRed:[{x:52,z:16,y:0},{x:52,z:22,y:0},{x:52,z:-20,y:0},{x:52,z:-26,y:0}],
+    spawnsFFA:[{x:-52,z:16,y:0},{x:52,z:-20,y:0},{x:-38,z:3,y:4.5},{x:38,z:3,y:4.5},
+      {x:0,z:-14,y:7.1},{x:2.2,z:36,y:7.05},{x:0,z:25,y:0},{x:0,z:-30,y:0}],
+    env:{fog:0xcfe4f2,fogDensity:0.00055,exposure:1.12,
+      sunColor:0xfff3da,sunInt:3.4,sunPos:new THREE.Vector3(55,82,-34),
+      hemiSky:0xd4ecff,hemiGround:0x5d6b52,hemiInt:1.0,
       rimColor:0x9fd4ff,rimInt:0.35,rimPos:new THREE.Vector3(-50,34,40),
       coreColor:0xbfe8ff,corePos:new THREE.Vector3(0,20,-30),coreInt:0,
       warmColor:0xffd9a0,warmPos:new THREE.Vector3(0,10,26),warmInt:0}
   });
 };
 
-/* ================= MAP: FAVELA ================= */
-mapBuilders.favela=function(){
-  /* ghar har baar wahi banein jo test hue hain — random layout mein
-     kabhi ghar seedhi/spawn par aa jata tha */
-  var origRandom=Math.random,seedState=123456789;
-  Math.random=function(){
-    seedState|=0; seedState=seedState+0x6D2B79F5|0;
-    var t=Math.imul(seedState^seedState>>>15,1|seedState);
-    t=t+Math.imul(t^t>>>7,61|t)^t;
-    return ((t^t>>>14)>>>0)/4294967296;
-  };
-  beginMap('favela');
-  mSky([[0,'#2c2450'],[0.4,'#8e4468'],[0.66,'#dd653f'],[0.84,'#f59a45'],[1,'#ffcf8a']],
-    {clouds:13,cloudColor:0xffc9a3,cloudSpeed:0.004,
-     sunSprite:{pos:new THREE.Vector3(-240,52,90),color:0xffb35c,size:130}});
-  mMountains(230,22,36,84,texMat(function(g,w,h){
-    g.fillStyle='#5d5a52'; g.fillRect(0,0,w,h); grime(g,w,h,90,0.25);
-  },3,3,1,0),false);
-  /* samundar (dakshin mein, pahadi ke neeche) */
-  var seaTex=canvasTex(256,256,function(g,w,h){
-    g.fillStyle='#2a7a9e'; g.fillRect(0,0,w,h);
-    for(var i=0;i<200;i++){
-      g.strokeStyle='rgba(255,220,180,'+(0.06+Math.random()*0.2)+')';
-      g.lineWidth=1+Math.random()*2;
-      var x=Math.random()*w,y=Math.random()*h;
-      g.beginPath(); g.moveTo(x,y); g.lineTo(x+16+Math.random()*40,y); g.stroke();
-    }
-  });
-  seaTex.wrapS=seaTex.wrapT=THREE.RepeatWrapping; seaTex.repeat.set(18,8);
-  var sea=new THREE.Mesh(new THREE.PlaneGeometry(420,170),
-    new THREE.MeshPhysicalMaterial({map:seaTex,roughness:0.12,metalness:0.15,
-      envMapIntensity:1.4,clearcoat:0.5,clearcoatRoughness:0.2}));
-  sea.rotation.x=-Math.PI/2; sea.position.set(0,-3.5,150);
-  buildCtx.group.add(sea);
-  addBlocker(0,150,420,170,-3.5,-3.75,true);
-  buildCtx.animated.push({fn:function(t,dt){ seaTex.offset.x+=dt*0.008; }});
-  mGround(320,WMAT.dirt,-0.35);
-  mGround(ARENA_R+4,texMat(function(g,w,h){
-    g.fillStyle='#5a4c3a'; g.fillRect(0,0,w,h);
-    speckle(g,w,h,3600,0.2); grime(g,w,h,80,0.22);
-    g.strokeStyle='rgba(52,44,34,0.5)'; g.lineWidth=2;
-    for(var k=0;k<=6;k++){
-      g.beginPath(); g.moveTo(k*w/6,0); g.lineTo(k*w/6,h); g.stroke();
-      g.beginPath(); g.moveTo(0,k*h/6); g.lineTo(w,k*h/6); g.stroke();
-    }
-  },8,8,1,0),0);
-
-  /* ---- pahadi ke 3 terrace ---- */
-  mTerrace(0,3,110,22,4,WMAT.rock);    /* beech wala: z -8..14 */
-  mTerrace(0,-31,110,46,8,WMAT.rock);  /* upar wala: z -54..-8 */
-  /* retaining wall par mural */
-  var muralTex=canvasTex(512,128,function(g,w,h){
-    var cols=['#e86a5e','#f2d16b','#5eb8c9','#7ec97e','#9b7ed9','#f2994a'];
-    g.fillStyle='#3a4a5c'; g.fillRect(0,0,w,h);
-    for(var i=0;i<26;i++){
-      g.fillStyle=cols[i%cols.length];
-      g.globalAlpha=0.75;
-      g.beginPath();
-      g.arc(Math.random()*w,Math.random()*h,14+Math.random()*40,0,7); g.fill();
-    }
-    g.globalAlpha=1;
-    g.fillStyle='#ffffff'; g.font='900 62px Arial'; g.textAlign='center';
-    g.fillText('FAVELA',w/2,h/2+22);
-  });
-  var mural=new THREE.Mesh(new THREE.PlaneGeometry(30,3.6),
-    new THREE.MeshStandardMaterial({map:muralTex,roughness:0.9}));
-  mural.position.set(-16,2,14.06);
-  buildCtx.group.add(mural);
-  var mural2=mural.clone(); mural2.position.set(20,6,-7.94);
-  buildCtx.group.add(mural2);
-  /* seedhiyan: neeche -> beech -> upar */
-  [-32,0,32].forEach(function(sx){
-    mStairs(sx,23.5,0,4,11,'n',4.2,WMAT.concrete);
-    mStairs(sx,2.5,4,4,11,'n',4.2,WMAT.concrete);
-  });
-
-  /* ---- rang-birange ghar ---- */
-  var palette=[0xe8b93e,0xd94f3d,0x2fa3b8,0x4fae4a,0xe87f2e,0x7d5fc9,0xd94f8e,
-    0xe8dcc0,0x3d7fd9,0xc93d24,0x2f9e6e,0xe8a0b8];
-  var houseMats=palette.map(function(c){
-    var m=WMAT.plaster.clone(); m.color.setHex(c); return m;
-  });
-  var tankMat=std(0x22262c,0.7,0.3);
-  function house(x,z,baseY,w,d,h){
-    var mat=houseMats[Math.floor(Math.random()*houseMats.length)];
-    mBox(w,h,d,mat,x,baseY+h/2,z,{shoot:true,block:true,top:baseY+h,bottom:baseY});
-    /* chhat: slab + parapet */
-    var roofMat=Math.random()<0.45?WMAT.roofTile:WMAT.concreteDark;
-    mBox(w+0.35,0.28,d+0.35,roofMat,x,baseY+h+0.14,z,
-      {shoot:true,block:true,top:baseY+h+0.28,bottom:baseY+h});
-    mBox(w+0.35,0.5,0.18,mat,x,baseY+h+0.4,z+d/2+0.08,
-      {shadow:false,block:true,top:baseY+h+0.65,bottom:baseY+h+0.15});
-    if(Math.random()<0.55){ /* paani ki tanki */
-      mCyl(0.62,0.62,0.95,tankMat,x+rand(-w/4,w/4),baseY+h+0.75,z+rand(-d/4,d/4),
-        {seg:12,shoot:true,shadow:false,block:true,bw:1.3,bd:1.3,
-         top:baseY+h+1.23,bottom:baseY+h+0.28});
-    }
-    if(Math.random()<0.4){ /* antenna */
-      var ax=x+rand(-w/3,w/3),az=z+rand(-d/3,d/3);
-      mCyl(0.025,0.025,2.6,MAT.darkMetal,ax,baseY+h+1.5,az,
-        {seg:6,shadow:false,block:true,bw:0.16,bd:0.16,
-         top:baseY+h+2.8,bottom:baseY+h+0.28,navSkip:true});
-      mBox(1.1,0.05,0.05,MAT.darkMetal,ax,baseY+h+2.5,az,
-        {shadow:false,block:true,bw:1.1,bd:0.12,
-         top:baseY+h+2.53,bottom:baseY+h+2.47,navSkip:true});
-    }
-    if(Math.random()<0.2){ /* AC unit */
-      mBox(0.85,0.65,0.4,WMAT.whitePaint,x+rand(-w/3,w/3),baseY+h-0.7,z+d/2+0.22,
-        {shadow:false,block:true,top:baseY+h-0.37,bottom:baseY+h-1.03,navSkip:true});
-    }
-    mContact(x,z,w+1.1,d+1.1,baseY,0);
-    if(Math.random()<0.3){ /* khidki ke upar rang-biranga chhajja */
-      var awn=mBox(2.3,0.09,1.15,
-        std(palette[Math.floor(Math.random()*palette.length)],0.92,0),
-        x+rand(-w/4,w/4),baseY+h-0.55,z+d/2+0.52,
-        {shadow:false,block:true,top:baseY+h-0.27,bottom:baseY+h-0.83,navSkip:true});
-      awn.rotation.x=0.42;
-    }
-    if(Math.random()<0.2){ /* chhoti balcony + railing */
-      var bx2=x+rand(-w/5,w/5),by2=baseY+h*0.52;
-      mBox(2.5,0.16,1.05,WMAT.concrete,bx2,by2,z+d/2+0.5,
-        {shadow:false,block:true,top:by2+0.08,bottom:by2-0.08,navSkip:true});
-      mBox(2.5,0.07,0.07,MAT.darkMetal,bx2,by2+0.82,z+d/2+0.98,
-        {shadow:false,block:true,bw:2.5,bd:0.14,top:by2+0.86,bottom:by2+0.08,navSkip:true});
-      [-1.15,0,1.15].forEach(function(off){
-        mBox(0.06,0.82,0.06,MAT.darkMetal,bx2+off,by2+0.42,z+d/2+0.98,{shadow:false});
-      });
-      mCyl(0.2,0.26,0.42,std(0xa85a38,0.9,0),bx2+0.85,by2+0.3,z+d/2+0.62,{seg:10,shadow:false});
-      mSph(0.34,WMAT.leaf,bx2+0.85,by2+0.72,z+d/2+0.62,{scale:[1,0.8,1],shadow:false});
-      addBlockerCirc(bx2+0.85,z+d/2+0.62,0.34,by2+1.0,by2+0.08,true);
-    }
-    if(Math.random()<0.18){ /* chhat par dish */
-      var dishX=x+rand(-w/4,w/4),dishZ=z+rand(-d/4,d/4);
-      var dish=mSph(0.52,WMAT.whitePaint,dishX,baseY+h+0.85,dishZ,
-        {scale:[1,1,0.3],shadow:false});
-      addBlocker(dishX,dishZ,1.05,1.05,baseY+h+1.37,baseY+h+0.28,true);
-      dish.rotation.x=-0.75; dish.rotation.y=rand(0,3);
-      mCyl(0.035,0.035,0.85,MAT.darkMetal,dish.position.x,baseY+h+0.42,dish.position.z,
-        {seg:8,shadow:false});
-    }
-    if(Math.random()<0.3){ /* doosri manzil ka chhota kamra */
-      var w2=w*rand(0.45,0.62),d2=d*rand(0.5,0.7),h2=rand(2.2,2.9);
-      var ox=x+rand(-1,1),oz=z+rand(-0.8,0.8);
-      mBox(w2,h2,d2,houseMats[Math.floor(Math.random()*houseMats.length)],
-        ox,baseY+h+h2/2,oz,{shoot:true,block:true,top:baseY+h+h2,bottom:baseY+h});
-      mBox(w2+0.3,0.24,d2+0.3,roofMat,ox,baseY+h+h2+0.12,oz,
-        {shoot:true,block:true,top:baseY+h+h2+0.24,bottom:baseY+h+h2});
-    }
-  }
-  /* clearZones: [cx,cz,halfW,halfD] woh jagah jahan ghar ka kinara
-     bhi nahi aayega — plaza, seedhi aur spawn hamesha khule */
-  function houseBand(baseY,zRows,clearZones){
-    zRows.forEach(function(z){
-      var lastRight=-1e9;
-      for(var x=-49;x<=49;x+=8.6){
-        var hw2=rand(5.8,7.4),hd2=rand(5.6,6.8);
-        var hx=x+rand(-0.8,0.8),hz=z+rand(-0.5,0.5);
-        var clear=false;
-        clearZones.forEach(function(cz){
-          if(Math.abs(hx-cz[0])<cz[2]+hw2/2&&
-             Math.abs(hz-cz[1])<cz[3]+hd2/2) clear=true;
-        });
-        [-32,0,32].forEach(function(ax){
-          if(Math.abs(hx-ax)<2.7+hw2/2) clear=true;
-        });
-        /* padosi ghar se kam se kam 1.7m gali — shareer dab ke
-           deewaar mein na ghuse */
-        if(hx-hw2/2<lastRight+1.7) clear=true;
-        if(clear||Math.random()<0.12) continue;
-        house(hx,hz,baseY,hw2,hd2,rand(3.4,5.6));
-        lastRight=hx+hw2/2;
-      }
-    });
-  }
-  /* neeche wali basti (plaza A, spawn aur FFA jagah khuli) */
-  houseBand(0,[22,31,40,48],[[0,34.5,9,6.5],[0,45.5,10,3.5],
-    [-40,34,2,2],[40,34,2,2],[-24,38,3,3],[24,38,3,3]]);
-  /* beech wali basti (point B plaza) */
-  houseBand(4,[-3,7],[[0,2,8,5],[-24,4,3,3],[24,4,3,3]]);
-  /* upar wali basti (point C plaza, red spawn khule) */
-  houseBand(8,[-16,-25,-34,-43],[[24,-28,7,5],[-24,-28,3,3],
-    [40,-28,3,3],[0,-46,11,3]]);
-
-  /* ---- galiyon ke khambe + taar ---- */
-  var wirePts=[];
-  function wire(x1,y1,z1,x2,y2,z2){
-    var prev=null;
-    for(var i=0;i<=10;i++){
-      var f=i/10;
-      var pt=new THREE.Vector3(
-        x1+(x2-x1)*f,
-        y1+(y2-y1)*f-Math.sin(f*Math.PI)*0.85,
-        z1+(z2-z1)*f);
-      if(prev){
-        wirePts.push(prev,pt);
-        var wdx=pt.x-prev.x,wdz=pt.z-prev.z;
-        var wlen=Math.hypot(wdx,wdz);
-        if(wlen>0.01) addBlockerRot((prev.x+pt.x)/2,(prev.z+pt.z)/2,
-          wlen,0.1,-Math.atan2(wdz,wdx),
-          Math.max(prev.y,pt.y)+0.05,Math.min(prev.y,pt.y)-0.05,true);
-      }
-      prev=pt;
-    }
-  }
-  [[-32,20,0],[0,20,0],[32,20,0],[-32,-2,4],[32,-2,4],[-16,-22,8],[16,-22,8]].forEach(function(p){
-    mCyl(0.09,0.12,7.4,WMAT.trunk,p[0]+3.4,p[2]+3.7,p[1],
-      {seg:8,block:true,bw:0.38,bd:0.38,top:p[2]+7.4,bottom:p[2]});
-    mBox(1.7,0.1,0.1,WMAT.trunk,p[0]+3.4,p[2]+6.9,p[1],
-      {block:true,bw:1.7,bd:0.14,top:p[2]+6.95,bottom:p[2]+6.85,navSkip:true});
-    mLamp(p[0]+2.7,p[1],6.6,0xffc98a,p[2]);
-    wire(p[0]+3.4,p[2]+7.1,p[1],p[0]-4.5,p[2]+8.6,p[1]-6);
-    wire(p[0]+3.4,p[2]+6.8,p[1],p[0]+11,p[2]+8.2,p[1]+5);
-    wire(p[0]+3.4,p[2]+7.1,p[1],p[0]+3.4,p[2]+7.1,p[1]+16);
-  });
-  /* kapde sookh rahe hain */
-  [[-14,26,3.4],[14,26,3.4],[-14,0,7.4],[14,0,7.4],[-8,-20,11.4],[34,-20,11.4]].forEach(function(p){
-    wire(p[0]-4,p[2],p[1],p[0]+4,p[2],p[1]);
-    for(var i=0;i<4;i++){
-      mBox(0.95,1.25,0.04,
-        std(palette[Math.floor(Math.random()*palette.length)],0.95,0),
-        p[0]-2.7+i*1.8,p[2]-0.72,p[1],
-        {shadow:false,block:true,bw:0.95,bd:0.14,ry:rand(-0.2,0.2),
-         top:p[2]-0.1,bottom:p[2]-1.35,navSkip:true});
-    }
-  });
-
-  /* ---- plaza A: bazaar + football ---- */
-  [[-7,30],[7,30],[-7,39],[7,39]].forEach(function(p){
-    mBox(3.6,1.05,2,WMAT.wood,p[0],0.53,p[1],{shoot:true,block:true,top:1.05});
-    var canopyMat=texMat(function(g,w,h){
-      for(var x=0;x<w;x+=42){
-        g.fillStyle=(x/42)%2?'#e86a5e':'#f5efe0'; g.fillRect(x,0,42,h);
-      }
-      grime(g,w,h,26,0.12);
-    },1,1,0.95,0);
-    var canopy=mBox(4.1,0.12,2.7,canopyMat,p[0],2.75,p[1],
-      {shadow:true,block:true,top:3.0,bottom:2.5,navSkip:true});
-    canopy.rotation.x=0.14;
-    [[-1.8,-1.1],[1.8,-1.1],[-1.8,1.1],[1.8,1.1]].forEach(function(o){
-      mCyl(0.05,0.05,2.7,WMAT.trunk,p[0]+o[0],1.35,p[1]+o[1],
-        {seg:8,block:true,bw:0.28,bd:0.28,top:2.7,bottom:0});
-    });
-    mCrate(p[0]+rand(-1,1),p[1]+1.9,1.1,0);
-  });
-  /* goal post + ball */
-  mCyl(0.07,0.07,2.4,WMAT.whitePaint,-3,1.2,44.5,
-    {seg:10,block:true,bw:0.3,bd:0.3,top:2.4,bottom:0});
-  mCyl(0.07,0.07,2.4,WMAT.whitePaint,3,1.2,44.5,
-    {seg:10,block:true,bw:0.3,bd:0.3,top:2.4,bottom:0});
-  var cross=mCyl(0.07,0.07,6.1,WMAT.whitePaint,0,2.4,44.5,{seg:10});
-  cross.rotation.z=Math.PI/2;
-  addBlocker(0,44.5,6.1,0.3,2.47,2.33,true);
-  var ball=mSph(0.34,texMat(function(g,w,h){
-    g.fillStyle='#f4f4f4'; g.fillRect(0,0,w,h);
-    g.fillStyle='#22262c';
-    for(var i=0;i<9;i++){ g.beginPath(); g.arc(Math.random()*w,Math.random()*h,17,0,7); g.fill(); }
-  },1,1,0.7,0),1.6,0.34,42.6,{});
-  addBlockerCirc(1.6,42.6,0.34,0.68,0,true);
-  buildCtx.animated.push({objs:[ball],x:1.6,z:42.6,dist:70,fn:function(t){
-    ball.position.y=0.34+Math.abs(Math.sin(t*1.7))*0.22;
-    ball.rotation.x=t*1.2;
-  }});
-  /* cover: deewarein, crate, ped, pathar */
-  mWall(-16,17,8,2.2,0,WMAT.concrete); mWall(16,17,8,2.2,0,WMAT.concrete);
-  mWall(-16,-6,8,2.2,0,WMAT.concrete); mWall(16,-6,8,2.2,0,WMAT.concrete);
-  mWall(8,-30,8,2.2,Math.PI/2,WMAT.concrete);
-  mCrate(-10,34,2,0); mCrate(11,35,1.8,0); mCrate(-12,2,1.9,4); mCrate(12,0,1.9,4);
-  mCrate(18,-24,1.9,8); mCrate(30,-33,1.8,8); mCrate(-20,-30,2,8);
-  mTree(-44,26,1.25,0); mTree(44,28,1.15,0); mTree(-45,-2,1.1,4); mTree(45,0,1.2,4);
-  mTree(-42,-36,1.15,8); mTree(42,-40,1.05,8); mTree(6,48,1.2,0);
-  mRock(-48,44,2.3,0); mRock(48,46,2.5,0); mRock(-48,-48,2.6,8); mRock(48,-18,2.1,8);
-  mLamp(-8,34,5,0xffc98a,0); mLamp(8,34,5,0xffc98a,0);
-  mLamp(-8,2,5,0xffc98a,4); mLamp(8,2,5,0xffc98a,4);
-  mLamp(16,-28,5,0xffc98a,8); mLamp(32,-28,5,0xffc98a,8);
-  mFlag(-7.5,0,46.5,0x2e9e5b,1.1);
-  mFlag(24,8,-36.5,0xf2d16b,1.1);
-  var wireGeo=new THREE.BufferGeometry().setFromPoints(wirePts);
-  buildCtx.group.add(new THREE.LineSegments(wireGeo,
-    new THREE.LineBasicMaterial({color:0x1c1c22,transparent:true,opacity:0.75})));
-
-  /* plaza ki shaam: bulb ki ladiyaan, football linein, puddle, barrel */
-  mBulbString(-9,5.6,29,9,5.6,29);
-  mBulbString(-9,5.6,40,9,5.6,40);
-  mBulbString(-9,9.6,-3,9,9.6,-3);
-  mBulbString(15,13.6,-33,33,13.6,-33);
-  mBox(15,0.03,0.32,WMAT.whitePaint,0,0.035,37.5,{shadow:false});
-  mBox(0.32,0.03,11,WMAT.whitePaint,-7.5,0.035,42.5,{shadow:false});
-  mBox(0.32,0.03,11,WMAT.whitePaint,7.5,0.035,42.5,{shadow:false});
-  [[-18,24,3.4,1.8],[20,12,3.0,1.7],[-14,-12,3.2,1.8,8],[36,-20,3.4,1.9,8]].forEach(function(p){
-    mPuddle(p[0],p[1],p[2],p[3],p[4]||0,0x4a3a34);
-  });
-  [[-11,27,0x2e6ea8],[12,42,0xb8542e],[-13,6,0x3f7a4e,4],[15,-24,0xb8a02e,8]].forEach(function(b){
-    mBarrel(b[0],b[1],b[3]||0,b[2]);
-  });
-  var favTufts=[];
-  for(var fi=0;fi<110;fi++){
-    favTufts.push([rand(-54,54),rand(15,54),0]);
-    favTufts.push([rand(-54,54),rand(-52,-10),8]);
-  }
-  mTufts(favTufts,0x5d7a38);
-  /* pahadi par door tak phaili basti (gehraai) */
-  var farHouses=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),
-    new THREE.MeshStandardMaterial({roughness:0.95,metalness:0}),210);
-  var fm=new THREE.Matrix4(),fq=new THREE.Quaternion(),fe=new THREE.Euler(),
-      fs=new THREE.Vector3(),fp=new THREE.Vector3(),fc=new THREE.Color();
-  for(var hi=0;hi<210;hi++){
-    if(hi<140){
-      fp.set(rand(-165,165),0,rand(-175,-78));
-      fp.y=12+(-fp.z-78)*0.3+rand(-2,3);
-    }else{
-      var hside=Math.random()<0.5?-1:1;
-      fp.set(hside*rand(82,155),rand(2,16),rand(-64,44));
-    }
-    fe.set(0,rand(-0.35,0.35),0); fq.setFromEuler(fe);
-    fs.set(rand(7,14),rand(6,15),rand(7,12));
-    fp.y+=fs.y/2-3;
-    fm.compose(fp,fq,fs); farHouses.setMatrixAt(hi,fm);
-    fc.setHex(palette[Math.floor(Math.random()*palette.length)]);
-    fc.multiplyScalar(0.72);
-    farHouses.setColorAt(hi,fc);
-  }
-  if(farHouses.instanceColor) farHouses.instanceColor.needsUpdate=true;
-  buildCtx.group.add(farHouses);
-  mBirds(6,40,82,0x3a2c34);
-  /* saaf main raaste: neeche ki badi gali + aadi sadak */
-  mRoad(0,35,34,8.5,0,0);
-  mRoad(0,20,84,7.5,Math.PI/2,0);
-  mBoundary(0xffa040);
-  mBackdropCity({wall:'#c9a189',win:'rgba(255,214,150,0.95)',
-    win2:'rgba(255,170,120,0.95)',lit:0.4,glow:0.18,roof:0x7a4a38,
-    tint:0xffd9c0,skip:{ang:Math.PI/2,width:0.72}});
-  mLiftPad(-16,27,0,0xff9100);
-  mLiftPad(16,27,0,0x00c8ff);
-  addCapturePoint('A',0,0,34.5,5.8);
-  addCapturePoint('B',6.5,4,2,5.8); /* khamba seedhi ke munh se hata ke */
-  addCapturePoint('C',24,8,-28,5.8);
-  endMap({
-    spawnsBlue:[{x:0,z:48,y:0},{x:-9,z:46,y:0},{x:9,z:46,y:0},{x:0,z:43,y:0}],
-    spawnsRed:[{x:0,z:-47,y:8},{x:-10,z:-45,y:8},{x:10,z:-45,y:8},{x:0,z:-42,y:8}],
-    spawnsFFA:[{x:0,z:48,y:0},{x:0,z:-47,y:8},{x:-40,z:34,y:0},{x:40,z:34,y:0},
-      {x:-24,z:2,y:4},{x:24,z:2,y:4},{x:-24,z:-28,y:8},{x:40,z:-28,y:8}],
-    env:{fog:0xd98f66,fogDensity:0.0012,exposure:1.12,
-      sunColor:0xffab66,sunInt:3.05,sunPos:new THREE.Vector3(-64,42,34),
-      hemiSky:0xffd2a8,hemiGround:0x5c4a3e,hemiInt:0.92,
-      rimColor:0xff9e7a,rimInt:0.4,rimPos:new THREE.Vector3(46,30,-50),
-      coreColor:0xffc98a,corePos:new THREE.Vector3(0,16,10),coreInt:50,
-      warmColor:0xffa95e,warmPos:new THREE.Vector3(0,9,34),warmInt:60}
-  });
-  Math.random=origRandom;
-};
-/* map pehli battle par banta hai — menu turant khulta hai */
 
 /* ================= GUN MODELS (home + battle viewmodel) ================= */
 var gun=new THREE.Group();
@@ -6026,9 +5595,9 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.2.1</h2>'+
+    '<h2>UPDATE 3.3</h2>'+
     '<ul>'+
-    '<li>Bug fixes</li>'+
+    '<li>New DAM map</li>'+
     '</ul>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
@@ -6050,42 +5619,21 @@ var MODE_ICONS={
 };
 var MAP_ART={
   dam:'<svg viewBox="0 0 320 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+
-    '<defs><linearGradient id="damSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7ec8f2"/><stop offset="0.7" stop-color="#cfeaf7"/><stop offset="1" stop-color="#eaf6ee"/></linearGradient>'+
-    '<linearGradient id="damWater" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e9fd8"/><stop offset="1" stop-color="#14618f"/></linearGradient></defs>'+
-    '<rect width="320" height="130" fill="url(#damSky)"/><circle cx="272" cy="26" r="15" fill="#fff3b0"/>'+
-    '<path d="M0 78 52 34l38 44z" fill="#5d7a68"/><path d="M226 80l46-48 48 48z" fill="#4d6a5c"/>'+
-    '<rect x="0" y="62" width="320" height="26" fill="url(#damWater)"/>'+
-    '<path d="M38 130 58 76h204l22 54z" fill="#9aa4ab"/><path d="M58 76h204l4 10H54z" fill="#c3ccd2"/>'+
-    '<path d="M84 130l8-44M132 130l4-44M180 130l-2-44M228 130l-8-44" stroke="#7d878f" stroke-width="5"/>'+
-    '<rect x="146" y="52" width="28" height="24" fill="#e8eef2"/><rect x="152" y="58" width="16" height="10" fill="#2b6ea8"/>'+
-    '<path d="M0 88h320" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2"/></svg>',
-  favela:'<svg viewBox="0 0 320 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+
-    '<defs><linearGradient id="favSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb35c"/><stop offset="0.65" stop-color="#ff8a5e"/><stop offset="1" stop-color="#c85a7a"/></linearGradient></defs>'+
-    '<rect width="320" height="130" fill="url(#favSky)"/><circle cx="46" cy="30" r="17" fill="#ffe9a8"/>'+
-    '<path d="M0 130 320 44v86z" fill="#6a4a52"/>'+
-    '<g stroke="rgba(60,30,20,0.35)" stroke-width="1">'+
-    '<rect x="196" y="30" width="34" height="30" fill="#f2d16b"/><rect x="236" y="24" width="30" height="34" fill="#e86a5e"/>'+
-    '<rect x="272" y="34" width="36" height="30" fill="#5eb8c9"/><rect x="158" y="48" width="36" height="32" fill="#7ec97e"/>'+
-    '<rect x="200" y="58" width="34" height="34" fill="#f2994a"/><rect x="240" y="56" width="38" height="36" fill="#9b7ed9"/>'+
-    '<rect x="112" y="66" width="40" height="36" fill="#e86a9e"/><rect x="158" y="80" width="38" height="38" fill="#f2d16b"/>'+
-    '<rect x="202" y="92" width="42" height="38" fill="#5e9ee8"/><rect x="60" y="88" width="44" height="42" fill="#f2994a"/>'+
-    '<rect x="252" y="92" width="46" height="38" fill="#7ec97e"/><rect x="8" y="102" width="46" height="28" fill="#e86a5e"/></g>'+
-    '<g fill="#3a2a30"><rect x="206" y="40" width="7" height="9"/><rect x="246" y="34" width="7" height="9"/><rect x="284" y="44" width="7" height="9"/>'+
-    '<rect x="170" y="58" width="7" height="9"/><rect x="212" y="68" width="7" height="9"/><rect x="254" y="66" width="7" height="9"/>'+
-    '<rect x="126" y="76" width="7" height="9"/><rect x="172" y="90" width="7" height="9"/><rect x="218" y="102" width="7" height="9"/>'+
-    '<rect x="76" y="98" width="7" height="9"/><rect x="268" y="102" width="7" height="9"/></g></svg>',
-  neon:'<svg viewBox="0 0 320 130" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+
-    '<defs><linearGradient id="neonSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060d2a"/><stop offset="0.7" stop-color="#123a6e"/><stop offset="1" stop-color="#7a3d63"/></linearGradient></defs>'+
-    '<rect width="320" height="130" fill="url(#neonSky)"/><circle cx="268" cy="28" r="14" fill="#d8e4f2"/>'+
-    '<circle cx="60" cy="34" r="20" fill="#2a6db8"/><ellipse cx="60" cy="34" rx="34" ry="8" fill="none" stroke="#9fd8ff" stroke-width="3" opacity="0.7"/>'+
-    '<g fill="#0d1c34"><rect x="8" y="52" width="34" height="78"/><rect x="48" y="38" width="28" height="92"/>'+
-    '<rect x="206" y="44" width="32" height="86"/><rect x="244" y="60" width="30" height="70"/><rect x="282" y="48" width="30" height="82"/></g>'+
-    '<g fill="#7ddcff"><rect x="16" y="62" width="6" height="8"/><rect x="28" y="78" width="6" height="8"/><rect x="56" y="52" width="6" height="8"/>'+
-    '<rect x="56" y="76" width="6" height="8"/><rect x="214" y="58" width="6" height="8"/><rect x="226" y="82" width="6" height="8"/>'+
-    '<rect x="252" y="72" width="6" height="8"/><rect x="290" y="62" width="6" height="8"/></g>'+
-    '<path d="M160 130v-64" stroke="#2c4a72" stroke-width="10"/><circle cx="160" cy="52" r="11" fill="#00e5ff"/>'+
-    '<ellipse cx="160" cy="52" rx="30" ry="9" fill="none" stroke="#ff9100" stroke-width="3"/>'+
-    '<rect x="0" y="122" width="320" height="8" fill="#0a1626"/><path d="M0 122h320" stroke="#00e5ff" stroke-width="2"/></svg>'
+    '<defs><linearGradient id="damSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4aa8e8"/><stop offset="0.7" stop-color="#cfeaf7"/><stop offset="1" stop-color="#eaf6ee"/></linearGradient>'+
+    '<linearGradient id="damSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e9fd8"/><stop offset="1" stop-color="#14618f"/></linearGradient></defs>'+
+    '<rect width="320" height="130" fill="url(#damSky)"/><circle cx="276" cy="24" r="14" fill="#fff3b0"/>'+
+    '<path d="M196 66 246 22l44 44z" fill="#5d7a68"/><path d="M246 22l12 12-12 4-10-6z" fill="#eef4f8"/>'+
+    '<rect x="0" y="58" width="196" height="24" fill="url(#damSea)"/>'+
+    '<path d="M0 130 26 82h268l26 48z" fill="#79828c"/><path d="M26 82h268l6 10H20z" fill="#9aa4ab"/>'+
+    '<path d="M20 92h280" stroke="#f5a800" stroke-width="4"/>'+
+    '<rect x="128" y="46" width="64" height="36" fill="#3f5468"/><rect x="128" y="46" width="64" height="10" fill="#191c20"/>'+
+    '<text x="160" y="54" font-family="Arial" font-weight="900" font-size="9" fill="#fff" text-anchor="middle">DAM</text>'+
+    '<rect x="136" y="62" width="48" height="8" fill="#bfe3f5"/>'+
+    '<rect x="52" y="62" width="52" height="20" fill="#e8a812"/><rect x="52" y="42" width="52" height="20" fill="#26292e"/>'+
+    '<rect x="216" y="62" width="52" height="20" fill="#26292e"/><rect x="216" y="42" width="52" height="20" fill="#e8a812"/>'+
+    '<path d="M60 42v40M76 42v40M92 42v40M224 42v40M240 42v40M256 42v40" stroke="rgba(0,0,0,0.35)" stroke-width="3"/>'+
+    '<path d="M0 70h320" stroke="#ffffff" stroke-opacity="0.5" stroke-width="2"/></svg>'
+
 };
 function renderBattleSetup(){
   var mr=$('modeRow'); mr.innerHTML='';
@@ -6405,7 +5953,7 @@ function outlineMat(colorHex,thickness){
 }
 function addTeamOutline(rig,team){
   var ally=team==='blue';
-  var mat=ally?outlineMat(0x1a7dff,0.02):outlineMat(0xff1626,0.027);
+  var mat=ally?outlineMat(0x1a7dff,0.032):outlineMat(0xff1626,0.042);
   var parts=[];
   rig.traverse(function(o){
     if(!o.isMesh||o.name==='flame'||o.userData.noOutline) return;
@@ -7700,7 +7248,7 @@ function respawnPlayer(){
   weapon.ammo=weapon.mag; weapon.reloading=0;
   setAds(false); adsMix=0; camEyeY=null; camSmX=null; camSmZ=null; lookYaw=null; lookPitch=null;
   landDip=0; landVel=0; bobAmp=0; sprintMix=0; airMix=0; rollSm=0;
-  camera.fov=camera.aspect>1.35?82:88; camera.updateProjectionMatrix();
+  camera.fov=camera.aspect>1.35?90:96; camera.updateProjectionMatrix();
   /* grenade respawn par wapas NAHI milte — poore match mein kul 3 hi */
   updateGrenadeUI();
   camera.rotation.z=0;
@@ -9264,7 +8812,7 @@ function updatePlayer(dt){
     gun.visible=false;
     adsMix=damp(adsMix,0,7,dt);
     document.body.classList.remove('scoped');
-    if(Math.abs(camera.fov-82)>0.05){ camera.fov=damp(camera.fov,82,6,dt);
+    if(Math.abs(camera.fov-90)>0.05){ camera.fov=damp(camera.fov,90,6,dt);
       camera.updateProjectionMatrix(); }
     var killer=match.lastAttacker;
     if(killer&&!killer.dead){
@@ -9460,7 +9008,7 @@ function updatePlayer(dt){
   adsMix=damp(adsMix,adsOn?1:0,adsRate,dt);
   if(Math.abs(adsMix-(adsOn?1:0))<0.002) adsMix=adsOn?1:0;
   var adsE=smooth01(adsMix);
-  var baseFov=camera.aspect>1.35?82:88; /* chauda FOV — aas-paas zyada dikhe */
+  var baseFov=camera.aspect>1.35?90:96; /* chauda FOV — aas-paas zyada dikhe */
   var zoomFov=gdNow.zoomFov||58;
   var targetFov=baseFov+(zoomFov-baseFov)*adsE+
     fovKickSm*(1-adsE*0.75)+4*sprintMix; /* sprint FOV bhi behta hua */
@@ -11320,7 +10868,7 @@ requestAnimationFrame(animate);
    Match ke beech mein ye kaam kabhi nahi chalta. */
 (function prebuildIdle(){
   var tasks=[];
-  ['dam','neon','favela'].forEach(function(id){
+  ['dam'].forEach(function(id){
     tasks.push(function(){
       buildWorldMats();
       if(!mapDefs[id]&&mapBuilders[id]) mapBuilders[id]();
@@ -11377,7 +10925,7 @@ requestAnimationFrame(animate);
    upar khade hoke, aur har seedhi chadh ke test karta hai. */
 function runCollisionTests(){
   var R=0.42,results=[];
-  ['dam','neon','favela'].forEach(function(mapId){
+  ['dam'].forEach(function(mapId){
     applyMap(mapId,'capture');
     var list=blockers.slice();
     var pass=0,fail=0,skip=0,fails=[];
@@ -11545,35 +11093,64 @@ function runCollisionTests(){
         ' v'+speed+' maxY='+maxY.toFixed(2)+' top='+top);
     });
   }
-  stairTest('dam',30,23.5,0,6,'dam-east');
-  stairTest('dam',-30,23.5,0,6,'dam-west');
-  stairTest('dam',46,-0.5,6,12,'dam-east-upper');
-  stairTest('dam',-46,-0.5,6,12,'dam-west-upper');
-  stairTest('dam',-16,5,0,9.6,'dam-powerhouse');
-  stairTest('favela',0,26.5,0,4,'favela-low');
-  stairTest('favela',32,26.5,0,4,'favela-low-east');
-  stairTest('favela',0,5.5,4,8,'favela-upper');
-  stairTest('favela',-32,5.5,4,8,'favela-upper-west');
-  /* seedhi ke side mein chalo: hawa mein nahi uthna chahiye */
+  stairTest('dam',38,21.5,0,4.5,'dam-c-stairs');
+  stairTest('dam',-38,21.5,0,4.5,'dam-a-stairs');
+  stairTest('dam',15.2,9.5,0,7.1,'dam-roof-east');
+  stairTest('dam',-15.2,9.5,0,7.1,'dam-roof-west');
+  stairTest('dam',7.4,48.5,0,7.05,'dam-tower');
+  /* ramp chadh ke platform tak (dono taraf, do raftaar) */
   applyMap('dam','capture');
   var S=MAP_SCALE;
-  var sp={pos:{x:33.05*S,y:0,z:23.5*S},vel:{x:0,y:0,z:0},onGround:true};
+  [[-1,'dam-ramp-a'],[1,'dam-ramp-c']].forEach(function(cfg){
+    [4,8,14].forEach(function(speed){
+      var p={pos:{x:cfg[0]*17*S,y:0,z:-2*S},vel:{x:0,y:0,z:0},onGround:true};
+      var maxY=0;
+      for(var i=0;i<900;i++){
+        p.vel.x=cfg[0]*speed; p.vel.z=0;
+        physicsStep(p,1/120,R,p.onGround?0.55:0.22);
+        if(p.pos.y>maxY) maxY=p.pos.y;
+      }
+      results.push((maxY>=4.35?'PASS':'FAIL')+' ramp '+cfg[1]+
+        ' v'+speed+' maxY='+maxY.toFixed(2));
+    });
+    /* tedha ramp: kone se ghus ke bhi upar pahuncho, side se na giro */
+    var pd={pos:{x:cfg[0]*17*S,y:0,z:2.5*S},vel:{x:0,y:0,z:0},onGround:true};
+    var maxYd=0;
+    for(var id2=0;id2<900;id2++){
+      pd.vel.x=cfg[0]*7; pd.vel.z=-2.2;
+      physicsStep(pd,1/120,R,pd.onGround?0.55:0.22);
+      if(pd.pos.y>maxYd) maxYd=pd.pos.y;
+    }
+    results.push((maxYd>=4.35?'PASS':'FAIL')+' ramp-diag '+cfg[1]+
+      ' maxY='+maxYd.toFixed(2));
+  });
+  /* seedhi ke side mein chalo: hawa mein nahi uthna chahiye,
+     platform ki deewaar par rukna chahiye */
+  var sp={pos:{x:41.6*S,y:0,z:21.5*S},vel:{x:0,y:0,z:0},onGround:true};
   var sideMaxY=0;
   for(var i2=0;i2<600;i2++){
     sp.vel.x=0; sp.vel.z=-8;
     physicsStep(sp,1/120,R,sp.onGround?0.55:0.22);
     if(sp.pos.y>sideMaxY) sideMaxY=sp.pos.y;
   }
-  results.push(((sideMaxY<0.2&&sp.pos.z<9.5)?'PASS':'FAIL')+
+  results.push(((sideMaxY<0.2&&sp.pos.z>5*S)?'PASS':'FAIL')+
     ' stairs-side maxY='+sideMaxY.toFixed(2)+' endZ='+sp.pos.z.toFixed(1));
-  /* container ke upar se paar ja sakte ho */
-  var cp={pos:{x:14*S,y:3.4,z:38.5*S},vel:{x:0,y:0,z:0},onGround:false};
+  /* stacked container ke upar se paar ja sakte ho */
+  var cp={pos:{x:-21*S,y:5.95,z:-19*S},vel:{x:0,y:0,z:0},onGround:false};
   for(var i3=0;i3<240;i3++){
-    cp.pos.y=3.4; cp.vel.y=0; cp.vel.x=0; cp.vel.z=-8;
+    cp.pos.y=5.95; cp.vel.y=0; cp.vel.x=0; cp.vel.z=-8;
     physicsStep(cp,1/120,R,0.22);
   }
-  results.push(((cp.pos.z<30*S)?'PASS':'FAIL')+
+  results.push(((cp.pos.z<-31*S)?'PASS':'FAIL')+
     ' container-over endZ='+cp.pos.z.toFixed(1));
+  /* tang galiyara paar karo (dakshin se uttar) */
+  var ap={pos:{x:0,y:0,z:33*S},vel:{x:0,y:0,z:0},onGround:true};
+  for(var i4=0;i4<700;i4++){
+    ap.vel.x=0; ap.vel.z=-8;
+    physicsStep(ap,1/120,R,ap.onGround?0.55:0.22);
+  }
+  results.push(((ap.pos.z<17*S&&ap.pos.y<0.3)?'PASS':'FAIL')+
+    ' alley endZ='+ap.pos.z.toFixed(1)+' y='+ap.pos.y.toFixed(2));
   return results.join('\n');
 }
 if(location.hash.indexOf('colltest')>=0){
