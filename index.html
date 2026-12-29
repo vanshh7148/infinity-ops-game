@@ -1228,7 +1228,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.1</div>
+  <div class="verTag">v3.2</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -2562,17 +2562,55 @@ var cullSprites=[];  // door par chhupne wali glow sprite {obj,x,z}
 var mapDefs={};
 var mapBuilders={};
 var curMap=null, buildCtx=null;
-function addBlocker(x,z,w,d,top,bottom,navSkip){
-  (buildCtx?buildCtx.blockers:blockers).push(
-    {minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,top:top,bottom:bottom||0,
-     navSkip:!!navSkip});
+/* Solid aakar bilkul dikhne wali cheez jaisa: seedha dabba, ghuma
+   hua dabba (OBB) ya gola (cylinder/ped/barrel). minX..maxZ sirf
+   chauda ghaira hai (nav/ray ke liye); asal takkar cx,cz,hw,hd,
+   cos,sin ya rad se hoti hai — kone par adrishya deewaar nahi,
+   aur dikhne wali satah se aar-paar bhi nahi. */
+function addBlocker(x,z,w,d,top,bottom,navSkip,ry){
+  var cos=Math.cos(ry||0),sin=Math.sin(ry||0);
+  var hw=w/2,hd=d/2;
+  var ex=hw*Math.abs(cos)+hd*Math.abs(sin);
+  var ez=hw*Math.abs(sin)+hd*Math.abs(cos);
+  var b={minX:x-ex,maxX:x+ex,minZ:z-ez,maxZ:z+ez,top:top,bottom:bottom||0,
+    navSkip:!!navSkip,cx:x,cz:z,hw:hw,hd:hd,cos:cos,sin:sin,circ:false,rad:0};
+  (buildCtx?buildCtx.blockers:blockers).push(b);
+  return b;
 }
-/* tedhi (rotated) cheez ka solid dabba: uske ghume hue aakar ko
-   poori tarah dhakne wala AABB — tedha crate/container/deewaar
-   bhi aar-paar nahi hoga */
 function addBlockerRot(x,z,w,d,ry,top,bottom,navSkip){
-  var c=Math.abs(Math.cos(ry||0)),s=Math.abs(Math.sin(ry||0));
-  addBlocker(x,z,w*c+d*s,w*s+d*c,top,bottom,navSkip);
+  return addBlocker(x,z,w,d,top,bottom,navSkip,ry||0);
+}
+function addBlockerCirc(x,z,rad,top,bottom,navSkip){
+  var b={minX:x-rad,maxX:x+rad,minZ:z-rad,maxZ:z+rad,top:top,
+    bottom:bottom||0,navSkip:!!navSkip,cx:x,cz:z,hw:rad,hd:rad,
+    cos:1,sin:0,circ:true,rad:rad};
+  (buildCtx?buildCtx.blockers:blockers).push(b);
+  return b;
+}
+/* takkar ki jaali: har blocker un khano mein likha hai jahan woh
+   shareer ko chhu sakta hai, taaki har kadam par poori list na
+   ghumani pade — bot bhi, player bhi, test bhi tez */
+var blockerGrid=null,GRID_CELL=4;
+function gridKey(x,z){
+  return (Math.floor(x/GRID_CELL)+40)*128+(Math.floor(z/GRID_CELL)+40);
+}
+function buildBlockerGrid(list){
+  var grid={};
+  for(var i=0;i<list.length;i++){
+    var b=list[i],pad=0.7;
+    var x0=Math.floor((b.minX-pad)/GRID_CELL),x1=Math.floor((b.maxX+pad)/GRID_CELL);
+    var z0=Math.floor((b.minZ-pad)/GRID_CELL),z1=Math.floor((b.maxZ+pad)/GRID_CELL);
+    for(var gz=z0;gz<=z1;gz++)for(var gx=x0;gx<=x1;gx++){
+      var k=(gx+40)*128+(gz+40);
+      if(!grid[k]) grid[k]=[];
+      grid[k].push(b);
+    }
+  }
+  return grid;
+}
+function blockersNear(x,z){
+  if(!blockerGrid) return blockers;
+  return blockerGrid[gridKey(x,z)]||[];
 }
 
 /* ---------- procedural textures ---------- */
@@ -2866,9 +2904,7 @@ function mBox(w,h,d,mat,x,y,z,o){
   if(o.shoot) buildCtx.shootables.push(m);
   if(o.block){
     var bTop=o.top!=null?o.top:y+h/2;
-    if(o.bw||o.bd) addBlocker(x,z,o.bw||w,o.bd||d,bTop,o.bottom||0,o.navSkip);
-    else if(o.ry) addBlockerRot(x,z,w,d,o.ry,bTop,o.bottom||0,o.navSkip);
-    else addBlocker(x,z,w,d,bTop,o.bottom||0,o.navSkip);
+    addBlocker(x,z,o.bw||w,o.bd||d,bTop,o.bottom||0,o.navSkip,o.ry||0);
   }
   return m;
 }
@@ -2881,7 +2917,7 @@ function mCyl(rt,rb,h,mat,x,y,z,o){
   m.castShadow=o.shadow!==false; m.receiveShadow=true;
   (o.parent||buildCtx.group).add(m);
   if(o.shoot) buildCtx.shootables.push(m);
-  if(o.block) addBlocker(x,z,(o.bw||Math.max(rt,rb)*2),(o.bd||Math.max(rt,rb)*2),
+  if(o.block) addBlockerCirc(x,z,(o.bw||Math.max(rt,rb)*2)/2,
     o.top!=null?o.top:y+h/2,o.bottom||0,o.navSkip);
   return m;
 }
@@ -2906,8 +2942,10 @@ function mCrate(x,z,s,y,mat,ry){
   y=y||0;
   var m=mBox(s,s,s,mat||WMAT.wood,x,y+s/2,z,{ry:ry||0,shoot:true,
     block:true,top:y+s,bottom:y});
-  mBox(s*1.03,s*0.14,s*1.03,WMAT.rust,x,y+s*0.5,z,{ry:ry||0});
-  mBox(s*1.05,s*0.1,s*1.05,WMAT.rust,x,y+s*0.96,z,{ry:ry||0,shadow:false});
+  mBox(s*1.03,s*0.14,s*1.03,WMAT.rust,x,y+s*0.5,z,{ry:ry||0,block:true,
+    top:y+s*0.57,bottom:y+s*0.43,navSkip:true});
+  mBox(s*1.05,s*0.1,s*1.05,WMAT.rust,x,y+s*0.96,z,{ry:ry||0,shadow:false,
+    block:true,top:y+s*1.01,bottom:y+s*0.91,navSkip:true});
   var cs=Math.cos(ry||0),sn=Math.sin(ry||0),pw=Math.max(0.09,s*0.1);
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(c){
     var lx=c[0]*s*0.48,lz=c[1]*s*0.48;
@@ -2947,13 +2985,16 @@ function mContainer(x,z,ry,color,y){
   var ccs=Math.cos(ry||0),csn=Math.sin(ry||0);
   [[-3.55,-1.2],[3.55,-1.2],[-3.55,1.2],[3.55,1.2]].forEach(function(c){
     mBox(0.2,2.78,0.2,MAT.darkMetal,
-      x+c[0]*ccs+c[1]*csn,y+1.39,z-c[0]*csn+c[1]*ccs,{ry:ry||0,shadow:false});
+      x+c[0]*ccs+c[1]*csn,y+1.39,z-c[0]*csn+c[1]*ccs,
+      {ry:ry||0,shadow:false,block:true,top:y+2.78,bottom:y,navSkip:true});
   });
   [-1.22,1.22].forEach(function(lz){
     mBox(7.35,0.16,0.16,MAT.darkMetal,
-      x+lz*csn,y+2.74,z+lz*ccs,{ry:ry||0,shadow:false});
+      x+lz*csn,y+2.74,z+lz*ccs,{ry:ry||0,shadow:false,block:true,
+        top:y+2.82,bottom:y+2.66,navSkip:true});
     mBox(7.35,0.18,0.18,MAT.darkMetal,
-      x+lz*csn,y+0.12,z+lz*ccs,{ry:ry||0,shadow:false});
+      x+lz*csn,y+0.12,z+lz*ccs,{ry:ry||0,shadow:false,block:true,
+        top:y+0.21,bottom:y+0.03,navSkip:true});
   });
   mContact(x,z,8.1,3.4,y,ry||0);
   return cm;
@@ -2966,7 +3007,8 @@ function mTerrace(x,z,w,d,top,mat){
 }
 function mPlatform(x,z,w,d,h,mat,trimMat){
   var deck=mBox(w,0.65,d,mat||MAT.hull,x,h,z,{shoot:true,block:true,top:h+0.33,bottom:h-0.33});
-  if(trimMat) mBox(w*0.97,0.16,d*0.97,trimMat,x,h-0.42,z,{shadow:false});
+  if(trimMat) mBox(w*0.97,0.16,d*0.97,trimMat,x,h-0.42,z,
+    {shadow:false,block:true,top:h-0.34,bottom:h-0.5,navSkip:true});
   var px=w/2-1.1,pz=d/2-1.1;
   [[-px,-pz],[px,-pz],[-px,pz],[px,pz]].forEach(function(p){
     mCyl(0.42,0.62,h,MAT.darkMetal,x+p[0],h/2,z+p[1],
@@ -2992,12 +3034,10 @@ function mStairs(x,z,y0,totalRise,steps,dir,width,mat){
     var top=y0+rise*(i+1);
     var cx=x+dv[0]*(i+0.5)*depth, cz=z+dv[1]*(i+0.5)*depth;
     var horiz=dv[0]!==0;
-    /* solid dabba dikhne wale kadam se halka sa bada: kinare ke
-       paas chadhte hue pair fisal ke neeche nahi girta, har kadam
-       poori chaudaai mein pakka hai */
+    /* solid dabba bilkul dikhne wale kadam jitna: seedhi jahan
+       dikhti hai wahin pair tikta hai, side mein hawa mein nahi */
     mBox(horiz?depth:width,top-y0,horiz?width:depth,mat||WMAT.concrete,
-      cx,y0+(top-y0)/2,cz,{shoot:true,block:true,top:top,bottom:y0,shadow:false,
-        bw:horiz?depth+0.14:width+0.34,bd:horiz?width+0.34:depth+0.14});
+      cx,y0+(top-y0)/2,cz,{shoot:true,block:true,top:top,bottom:y0,shadow:false});
   }
   return {x:x+dv[0]*steps*depth,z:z+dv[1]*steps*depth,y:y0+totalRise};
 }
@@ -3024,7 +3064,7 @@ function mWall(x,z,len,h,ry,mat,thick){
 function mLamp(x,z,h,color,y0){
   y0=y0||0; h=h||5.2;
   mCyl(0.07,0.1,h,MAT.darkMetal,x,y0+h/2,z,
-    {seg:10,block:true,bw:0.36,bd:0.36,top:y0+h+0.27,bottom:y0});
+    {seg:10,block:true,bw:0.24,bd:0.24,top:y0+h+0.27,bottom:y0});
   /* v3.0: lamp sirf sajawat hai — glow sprite nahi, din mein
      bematlab ki roshni vision kharab karti thi */
   var head=mSph(0.15,std(0x2a2f36,0.35,0.3,color,0.55),x,y0+h+0.12,z,{shadow:false,seg:10});
@@ -3044,8 +3084,8 @@ function mTree(x,z,s,y0){
   mSph(0.88*s,WMAT.leaf,x-0.86*s,y0+2.8*s,z-0.28*s,{scale:[1,0.88,1]});
   mSph(0.72*s,WMAT.leaf,x+0.14*s,y0+4.05*s,z-0.1*s,{scale:[1,0.82,1]});
   mContact(x,z,3.6*s,3.6*s,y0,0);
-  addBlocker(x,z,0.6,0.6,y0+2.2*s,y0);
-  addBlocker(x,z,2.7*s,2.7*s,y0+4.45*s,y0+2.2*s,true);
+  addBlockerCirc(x,z,0.3*s,y0+2.2*s,y0);
+  addBlockerCirc(x,z,1.35*s,y0+4.45*s,y0+2.2*s,true);
 }
 function mRock(x,z,s,y0){
   y0=y0||0;
@@ -3056,7 +3096,7 @@ function mRock(x,z,s,y0){
   m.rotation.set(rand(0,3),rand(0,3),rand(0,3));
   m.castShadow=true; m.receiveShadow=true;
   buildCtx.group.add(m); buildCtx.shootables.push(m);
-  addBlocker(x,z,s*1.5,s*1.5,y0+s*0.95,y0);
+  addBlockerCirc(x,z,s*0.85,y0+s*1.1,y0);
   return m;
 }
 var flagMatCache={};
@@ -3068,7 +3108,7 @@ function flagMat(color){
 function mFlag(x,y,z,color,scale){
   scale=scale||1;
   mCyl(0.045,0.06,4.6*scale,MAT.darkMetal,x,y+2.3*scale,z,
-    {seg:8,block:true,bw:0.32,bd:0.32,top:y+4.6*scale,bottom:y});
+    {seg:8,block:true,bw:0.2,bd:0.2,top:y+4.6*scale,bottom:y});
   /* jhanda lehrata hai isliye geometry har jhande ki apni (clone),
      par material rang ke hisaab se shared */
   var geo=cachedGeo('flag'+scale,function(){
@@ -3180,6 +3220,7 @@ function mBulbString(x1,y1,z1,x2,y2,z2){
     var py=y1+(y2-y1)*f-Math.sin(f*Math.PI)*0.85;
     pts.push(new THREE.Vector3(px,py+0.12,pz));
     m.makeTranslation(px,py,pz); inst.setMatrixAt(i,m);
+    addBlockerCirc(px,pz,0.12,py+0.12,py-0.12,true);
   }
   buildCtx.group.add(inst);
   var line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
@@ -3492,7 +3533,7 @@ function addCapturePoint(name,x,y,z,radius){
     return new THREE.CylinderGeometry(radius,radius,11,40,1,true); }),beamMat);
   beam.position.y=5.5; g.add(beam);
   var pole=cyl(0.06,0.08,4.4,MAT.darkMetal,0,2.2,0,g,10);
-  addBlocker(x,z,0.34,0.34,y+4.4,y);
+  addBlockerCirc(x,z,0.13,y+4.4,y);
   var flagMat=new THREE.MeshStandardMaterial({color:0xd8dee6,side:THREE.DoubleSide,roughness:0.85});
   var flag=new THREE.Mesh(cachedGeo('capFlag',function(){
     return new THREE.PlaneGeometry(1.7,0.95,10,4); }).clone(),flagMat);
@@ -3566,6 +3607,8 @@ function endMap(def){
   ctx.group.scale.set(MAP_SCALE,1,MAP_SCALE);
   ctx.blockers.forEach(function(b){
     b.minX*=MAP_SCALE; b.maxX*=MAP_SCALE; b.minZ*=MAP_SCALE; b.maxZ*=MAP_SCALE;
+    b.cx*=MAP_SCALE; b.cz*=MAP_SCALE;
+    b.hw*=MAP_SCALE; b.hd*=MAP_SCALE; b.rad*=MAP_SCALE;
   });
   [ctx.spawnsBlue,ctx.spawnsRed,ctx.spawnsFFA].forEach(function(list){
     (list||[]).forEach(function(sp){ sp.x*=MAP_SCALE; sp.z*=MAP_SCALE; });
@@ -3591,6 +3634,8 @@ function applyMap(mapId,modeId){
   for(var id in mapDefs) mapDefs[id].group.visible=(mapDefs[id]===def);
   shootables=def.shootables;
   blockers=def.blockers;
+  if(!def.grid) def.grid=buildBlockerGrid(def.blockers);
+  blockerGrid=def.grid;
   animated=def.animated;
   cullSprites=def.cullSprites||[];
   var env=def.env;
@@ -3739,8 +3784,12 @@ mapBuilders.neon=function(){
       new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.92,side:THREE.DoubleSide}));
     board.position.set(p[0],13.5,p[1]); board.rotation.y=p[2];
     buildCtx.group.add(board);
-    addBlockerRot(p[0],p[1],15,0.4,p[2],15.85,11.15,true);
-    buildCtx.animated.push({objs:[board],x:p[0],z:p[1],dist:90,fn:function(t){ board.position.y=13.5+Math.sin(t*0.8+p[0])*0.5; }});
+    var boardBlocker=addBlockerRot(p[0],p[1],15,0.4,p[2],15.85,11.15,true);
+    buildCtx.animated.push({objs:[board],x:p[0],z:p[1],dist:90,fn:function(t){
+      var dy=Math.sin(t*0.8+p[0])*0.5;
+      board.position.y=13.5+dy;
+      boardBlocker.top=15.85+dy; boardBlocker.bottom=11.15+dy;
+    }});
   });
 
   /* geeli sadak: puddle + neon ki parchaai, bhaap, khade sign */
@@ -3781,10 +3830,10 @@ mapBuilders.neon=function(){
   addCapturePoint('B',0,0,0,7.2);
   addCapturePoint('C',34,0,16,5.6);
   endMap({
-    spawnsBlue:[{x:0,z:44,y:0},{x:-9,z:42,y:0},{x:9,z:42,y:0},{x:0,z:38,y:7.95}],
-    spawnsRed:[{x:0,z:-44,y:0},{x:-9,z:-42,y:0},{x:9,z:-42,y:0},{x:0,z:-36,y:8.95}],
+    spawnsBlue:[{x:0,z:44,y:0},{x:-9,z:42,y:0},{x:9,z:42,y:0},{x:3.5,z:38,y:7.95}],
+    spawnsRed:[{x:0,z:-44,y:0},{x:-9,z:-42,y:0},{x:9,z:-42,y:0},{x:3.5,z:-36,y:8.95}],
     spawnsFFA:[{x:0,z:44,y:0},{x:0,z:-44,y:0},{x:-44,z:0,y:0},{x:44,z:0,y:0},
-      {x:-26,z:20,y:7.15},{x:26,z:-20,y:6.75},{x:26,z:21,y:5.75},{x:-24,z:-18,y:5.55}],
+      {x:-26,z:20,y:7.15},{x:26,z:-20,y:6.75},{x:29.5,z:21,y:5.75},{x:-20.5,z:-18,y:5.55}],
     env:{fog:0x0d1d38,fogDensity:0.0021,exposure:1.14,
       sunColor:0xdceaff,sunInt:2.5,sunPos:new THREE.Vector3(38,58,24),
       hemiSky:0xa8cdea,hemiGround:0x24304a,hemiInt:0.92,
@@ -3848,13 +3897,13 @@ mapBuilders.dam=function(){
     var zc=damZ(sx);
     var slope=(damZ(sx+4)-damZ(sx-4))/8;
     var ry=Math.atan2(slope,1);
-    mBox(8.6,24,7,WMAT.concrete,sx,12,zc,{ry:-ry,shoot:true,block:true,bw:8.6,bd:8.6,top:24});
+    mBox(8.6,24,7,WMAT.concrete,sx,12,zc,{ry:-ry,shoot:true,block:true,top:24});
     /* crest road */
-    mBox(8.6,0.5,8.4,WMAT.asphalt,sx,24.25,zc,{ry:-ry,shoot:true,block:true,bw:8.6,bd:8.6,top:24.5,bottom:24});
+    mBox(8.6,0.5,8.4,WMAT.asphalt,sx,24.25,zc,{ry:-ry,shoot:true,block:true,top:24.5,bottom:24});
     mBox(8.6,0.07,0.36,WMAT.yellowPaint,sx,24.54,zc+3.92,{ry:-ry,shadow:false});
     mBox(8.6,0.07,0.36,WMAT.whitePaint,sx,24.54,zc-3.92,{ry:-ry,shadow:false});
     /* buttress fins (neeche ki taraf) */
-    mBox(1.6,19,3.4,WMAT.concreteDark,sx+4,9.5,zc+4.6,{ry:-ry,shoot:true,block:true,bw:2.2,bd:4.4,top:19});
+    mBox(1.6,19,3.4,WMAT.concreteDark,sx+4,9.5,zc+4.6,{ry:-ry,shoot:true,block:true,top:19});
     /* railing */
     mBox(8.6,0.09,0.09,WMAT.metalPanel,sx,25.55,zc+3.9,{ry:-ry,shadow:false});
     mBox(8.6,0.09,0.09,WMAT.metalPanel,sx,25.55,zc-3.9,{ry:-ry,shadow:false});
@@ -3891,6 +3940,7 @@ mapBuilders.dam=function(){
     fall.position.set(gx,8.6,gz+5.4); fall.rotation.x=0.1;
     buildCtx.group.add(fall);
     var foam=mSph(3.4,std(0xeaf7ff,0.7,0),gx,0.35,gz+9,{scale:[1.25,0.22,1],shadow:false});
+    addBlockerCirc(gx,gz+9,3.6,1.05,0,true);
     var foamRing=new THREE.Mesh(new THREE.TorusGeometry(3.9,0.3,8,36),
       new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.5,depthWrite:false}));
     foamRing.rotation.x=Math.PI/2;
@@ -3936,9 +3986,18 @@ mapBuilders.dam=function(){
   mPlatform(48,-24,11,9,15,WMAT.concreteDark,MAT.orangeGlow);
   /* terrace railing + ped + lamp */
   [-38,38].forEach(function(tx){
-    mBox(28,0.09,0.09,WMAT.metalPanel,tx,7.05,4.8,{shadow:false});
-    addBlocker(tx,4.8,28,0.16,7.1,6,true);
-    for(var i=-12;i<=12;i+=4) mBox(0.09,1.05,0.09,MAT.darkMetal,tx+i,6.55,4.8,{shadow:false});
+    /* railing mein seedhi ke munh par khula raasta — warna seedhi
+       chadh ke upar railing se takra ke girte the */
+    var gapX=tx<0?-30:30;
+    [[tx-14,gapX-2.7],[gapX+2.7,tx+14]].forEach(function(seg){
+      var segLen=seg[1]-seg[0],segCx=(seg[0]+seg[1])/2;
+      mBox(segLen,0.09,0.09,WMAT.metalPanel,segCx,7.05,4.8,{shadow:false});
+      addBlocker(segCx,4.8,segLen,0.16,7.1,6,true);
+    });
+    for(var i=-12;i<=12;i+=4){
+      if(Math.abs(tx+i-gapX)<3) continue;
+      mBox(0.09,1.05,0.09,MAT.darkMetal,tx+i,6.55,4.8,{shadow:false});
+    }
     mTree(tx-10,-16,1.15,6); mTree(tx+11,-14,0.95,6);
     mLamp(tx-12,2,4.8,0xffe6b0,6); mLamp(tx+12,2,4.8,0xffe6b0,6);
     mCrate(tx-6,-2,2.2,6); mCrate(tx+7,-4,1.8,6); mCrate(tx+7,-4,1.5,7.8);
@@ -3957,6 +4016,7 @@ mapBuilders.dam=function(){
     var pipe=mCyl(1.5,1.5,15,WMAT.rust,px,7.5,-24,{seg:20,shoot:true});
     pipe.rotation.x=Math.PI/2.6;
     mCyl(1.9,1.9,1.2,WMAT.metalPanel,px,10.6,-29.5,{seg:20,rx:Math.PI/2.6});
+    addBlocker(px,-29.5,3.8,3.8,12.4,8.8,true);
     /* tedha pipe bhi solid: dhalaan ke saath 3 hisse */
     [-4.7,0,4.7].forEach(function(off){
       addBlocker(px,-24+off*0.935,3,5.2,
@@ -3985,7 +4045,7 @@ mapBuilders.dam=function(){
     }
   });
   mStairs(-16,2,0,9.6,26,'n',3.6,WMAT.concrete); /* yard -> powerhouse roof (paschim side se) */
-  mPlatform(-14.5,-19,5.5,4.5,9.3,WMAT.concreteDark,MAT.cyanGlow);
+  mPlatform(-20,-19,5.5,4.5,9.3,WMAT.concreteDark,MAT.cyanGlow); /* seedhi se alag, warna chadhte hue deck se takrate the */
   mCrate(-6,-14,2,9.6); mCrate(6,-12,1.8,9.6);
   mLamp(0,-9,4.6,0xffe6b0,9.6);
 
@@ -4007,10 +4067,18 @@ mapBuilders.dam=function(){
       {shoot:true,block:true,top:jibY-0.3,bottom:jibY-2.9,navSkip:true});
     mCyl(0.05,0.05,10,MAT.darkMetal,cx,jibY-5,cz-19,{seg:6,shadow:false});
     addBlocker(cx,cz-19,0.25,0.25,jibY,jibY-10,true);
+    var hookBlockerStart=buildCtx.blockers.length;
     var hook=mContainer(cx,cz-19,0,'#b8542e',jibY-12.8);
+    var hookBlockers=buildCtx.blockers.slice(hookBlockerStart);
+    var hookBase=hookBlockers.map(function(b){ return [b.top,b.bottom]; });
     buildCtx.animated.push({objs:[hook],x:cx,z:cz-19,dist:85,fn:function(t){
-      hook.position.y=jibY-12.8+1.35+Math.sin(t*0.55)*0.5;
+      var dy=Math.sin(t*0.55)*0.5;
+      hook.position.y=jibY-12.8+1.35+dy;
       hook.rotation.z=Math.sin(t*0.55)*0.02;
+      for(var hi=0;hi<hookBlockers.length;hi++){
+        hookBlockers[hi].top=hookBase[hi][0]+dy;
+        hookBlockers[hi].bottom=hookBase[hi][1]+dy;
+      }
     }});
   })(26,22);
 
@@ -4045,7 +4113,7 @@ mapBuilders.dam=function(){
       wheel.rotation.z=Math.PI/2;
     });
     buildCtx.shootables.push(cab);
-    addBlockerRot(tx,tz,2.8,8.4,ry,2.8,0);
+    addBlockerRot(tx+0.2*Math.sin(ry),tz+0.2*Math.cos(ry),2.8,8.4,ry,2.8,0);
   })(-28,40,Math.PI/2);
   mCrate(8,20,2.3,0); mCrate(10.5,20,1.7,0); mCrate(-12,36,2.2,0);
   mCrate(30,40,2.2,0); mCrate(-40,16,2.0,0); mCrate(42,28,2.0,0);
@@ -4153,8 +4221,8 @@ mapBuilders.dam=function(){
   endMap({
     spawnsBlue:[{x:0,z:44,y:0},{x:-11,z:42,y:0},{x:11,z:42,y:0},{x:0,z:38,y:0}],
     spawnsRed:[{x:-38,z:-16,y:6},{x:38,z:-16,y:6},{x:-14,z:damZ(-14)+1,y:24.5},{x:14,z:damZ(14)+1,y:24.5}],
-    spawnsFFA:[{x:0,z:44,y:0},{x:-38,z:-4,y:6},{x:38,z:-4,y:6},{x:0,z:damZ(0)+1,y:24.5},
-      {x:-44,z:22,y:7.45},{x:44,z:22,y:7.45},{x:0,z:-14,y:9.6},{x:-28,z:30,y:0}],
+    spawnsFFA:[{x:0,z:44,y:0},{x:-34,z:-4,y:6},{x:34,z:-4,y:6},{x:9,z:damZ(9)+1,y:24.5},
+      {x:-44,z:22,y:11.15},{x:44,z:22,y:11.15},{x:0,z:-14,y:9.6},{x:-28,z:30,y:0}],
     env:{fog:0xbcd9ec,fogDensity:0.00095,exposure:1.1,
       sunColor:0xfff3da,sunInt:3.35,sunPos:new THREE.Vector3(52,74,-30),
       hemiSky:0xcfe8ff,hemiGround:0x5d6b52,hemiInt:0.98,
@@ -4166,6 +4234,15 @@ mapBuilders.dam=function(){
 
 /* ================= MAP: FAVELA ================= */
 mapBuilders.favela=function(){
+  /* ghar har baar wahi banein jo test hue hain — random layout mein
+     kabhi ghar seedhi/spawn par aa jata tha */
+  var origRandom=Math.random,seedState=123456789;
+  Math.random=function(){
+    seedState|=0; seedState=seedState+0x6D2B79F5|0;
+    var t=Math.imul(seedState^seedState>>>15,1|seedState);
+    t=t+Math.imul(t^t>>>7,61|t)^t;
+    return ((t^t>>>14)>>>0)/4294967296;
+  };
   beginMap('favela');
   mSky([[0,'#2c2450'],[0.4,'#8e4468'],[0.66,'#dd653f'],[0.84,'#f59a45'],[1,'#ffcf8a']],
     {clouds:13,cloudColor:0xffc9a3,cloudSpeed:0.004,
@@ -4284,6 +4361,7 @@ mapBuilders.favela=function(){
       });
       mCyl(0.2,0.26,0.42,std(0xa85a38,0.9,0),bx2+0.85,by2+0.3,z+d/2+0.62,{seg:10,shadow:false});
       mSph(0.34,WMAT.leaf,bx2+0.85,by2+0.72,z+d/2+0.62,{scale:[1,0.8,1],shadow:false});
+      addBlockerCirc(bx2+0.85,z+d/2+0.62,0.34,by2+1.0,by2+0.08,true);
     }
     if(Math.random()<0.18){ /* chhat par dish */
       var dishX=x+rand(-w/4,w/4),dishZ=z+rand(-d/4,d/4);
@@ -4303,26 +4381,39 @@ mapBuilders.favela=function(){
         {shoot:true,block:true,top:baseY+h+h2+0.24,bottom:baseY+h+h2});
     }
   }
+  /* clearZones: [cx,cz,halfW,halfD] woh jagah jahan ghar ka kinara
+     bhi nahi aayega — plaza, seedhi aur spawn hamesha khule */
   function houseBand(baseY,zRows,clearZones){
     zRows.forEach(function(z){
+      var lastRight=-1e9;
       for(var x=-49;x<=49;x+=8.6){
-        var hx=x+rand(-1.1,1.1),hz=z+rand(-0.9,0.9);
+        var hw2=rand(5.8,7.4),hd2=rand(5.6,6.8);
+        var hx=x+rand(-0.8,0.8),hz=z+rand(-0.5,0.5);
         var clear=false;
         clearZones.forEach(function(cz){
-          if(Math.abs(hx-cz[0])<cz[2]&&Math.abs(hz-cz[1])<cz[3]) clear=true;
+          if(Math.abs(hx-cz[0])<cz[2]+hw2/2&&
+             Math.abs(hz-cz[1])<cz[3]+hd2/2) clear=true;
         });
-        [-32,0,32].forEach(function(ax){ if(Math.abs(hx-ax)<4.6) clear=true; });
+        [-32,0,32].forEach(function(ax){
+          if(Math.abs(hx-ax)<2.7+hw2/2) clear=true;
+        });
+        /* padosi ghar se kam se kam 1.7m gali — shareer dab ke
+           deewaar mein na ghuse */
+        if(hx-hw2/2<lastRight+1.7) clear=true;
         if(clear||Math.random()<0.12) continue;
-        house(hx,hz,baseY,rand(5.8,7.6),rand(5.6,7.2),rand(3.4,5.6));
+        house(hx,hz,baseY,hw2,hd2,rand(3.4,5.6));
+        lastRight=hx+hw2/2;
       }
     });
   }
-  /* neeche wali basti (plaza A ke aas-paas jagah chhodo) */
-  houseBand(0,[22,31,40,48],[[0,34,11,9],[-24,38,7,7],[24,38,7,7]]);
+  /* neeche wali basti (plaza A, spawn aur FFA jagah khuli) */
+  houseBand(0,[22,31,40,48],[[0,34.5,9,6.5],[0,45.5,10,3.5],
+    [-40,34,2,2],[40,34,2,2],[-24,38,3,3],[24,38,3,3]]);
   /* beech wali basti (point B plaza) */
-  houseBand(4,[-3,7],[[0,2,12,9],[-24,4,7,7],[24,4,7,7]]);
-  /* upar wali basti (point C plaza) */
-  houseBand(8,[-16,-25,-34,-43],[[24,-28,11,9],[-20,-28,8,8],[0,-46,9,7]]);
+  houseBand(4,[-3,7],[[0,2,8,5],[-24,4,3,3],[24,4,3,3]]);
+  /* upar wali basti (point C plaza, red spawn khule) */
+  houseBand(8,[-16,-25,-34,-43],[[24,-28,7,5],[-24,-28,3,3],
+    [40,-28,3,3],[0,-46,11,3]]);
 
   /* ---- galiyon ke khambe + taar ---- */
   var wirePts=[];
@@ -4334,7 +4425,14 @@ mapBuilders.favela=function(){
         x1+(x2-x1)*f,
         y1+(y2-y1)*f-Math.sin(f*Math.PI)*0.85,
         z1+(z2-z1)*f);
-      if(prev) wirePts.push(prev,pt);
+      if(prev){
+        wirePts.push(prev,pt);
+        var wdx=pt.x-prev.x,wdz=pt.z-prev.z;
+        var wlen=Math.hypot(wdx,wdz);
+        if(wlen>0.01) addBlockerRot((prev.x+pt.x)/2,(prev.z+pt.z)/2,
+          wlen,0.1,-Math.atan2(wdz,wdx),
+          Math.max(prev.y,pt.y)+0.05,Math.min(prev.y,pt.y)-0.05,true);
+      }
       prev=pt;
     }
   }
@@ -4352,12 +4450,11 @@ mapBuilders.favela=function(){
   [[-14,26,3.4],[14,26,3.4],[-14,0,7.4],[14,0,7.4],[-8,-20,11.4],[34,-20,11.4]].forEach(function(p){
     wire(p[0]-4,p[2],p[1],p[0]+4,p[2],p[1]);
     for(var i=0;i<4;i++){
-      var cloth=mBox(0.95,1.25,0.04,
+      mBox(0.95,1.25,0.04,
         std(palette[Math.floor(Math.random()*palette.length)],0.95,0),
         p[0]-2.7+i*1.8,p[2]-0.72,p[1],
-        {shadow:false,block:true,bw:0.95,bd:0.14,
+        {shadow:false,block:true,bw:0.95,bd:0.14,ry:rand(-0.2,0.2),
          top:p[2]-0.1,bottom:p[2]-1.35,navSkip:true});
-      cloth.rotation.y=rand(-0.2,0.2);
     }
   });
 
@@ -4371,7 +4468,7 @@ mapBuilders.favela=function(){
       grime(g,w,h,26,0.12);
     },1,1,0.95,0);
     var canopy=mBox(4.1,0.12,2.7,canopyMat,p[0],2.75,p[1],
-      {shadow:true,block:true,top:2.95,bottom:2.85,navSkip:true});
+      {shadow:true,block:true,top:3.0,bottom:2.5,navSkip:true});
     canopy.rotation.x=0.14;
     [[-1.8,-1.1],[1.8,-1.1],[-1.8,1.1],[1.8,1.1]].forEach(function(o){
       mCyl(0.05,0.05,2.7,WMAT.trunk,p[0]+o[0],1.35,p[1]+o[1],
@@ -4392,6 +4489,7 @@ mapBuilders.favela=function(){
     g.fillStyle='#22262c';
     for(var i=0;i<9;i++){ g.beginPath(); g.arc(Math.random()*w,Math.random()*h,17,0,7); g.fill(); }
   },1,1,0.7,0),1.6,0.34,42.6,{});
+  addBlockerCirc(1.6,42.6,0.34,0.68,0,true);
   buildCtx.animated.push({objs:[ball],x:1.6,z:42.6,dist:70,fn:function(t){
     ball.position.y=0.34+Math.abs(Math.sin(t*1.7))*0.22;
     ball.rotation.x=t*1.2;
@@ -4468,7 +4566,7 @@ mapBuilders.favela=function(){
   mLiftPad(-16,27,0,0xff9100);
   mLiftPad(16,27,0,0x00c8ff);
   addCapturePoint('A',0,0,34.5,5.8);
-  addCapturePoint('B',0,4,2,5.8);
+  addCapturePoint('B',6.5,4,2,5.8); /* khamba seedhi ke munh se hata ke */
   addCapturePoint('C',24,8,-28,5.8);
   endMap({
     spawnsBlue:[{x:0,z:48,y:0},{x:-9,z:46,y:0},{x:9,z:46,y:0},{x:0,z:43,y:0}],
@@ -4482,6 +4580,7 @@ mapBuilders.favela=function(){
       coreColor:0xffc98a,corePos:new THREE.Vector3(0,16,10),coreInt:50,
       warmColor:0xffa95e,warmPos:new THREE.Vector3(0,9,34),warmInt:60}
   });
+  Math.random=origRandom;
 };
 /* map pehli battle par banta hai — menu turant khulta hai */
 
@@ -5876,11 +5975,9 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.1</h2>'+
+    '<h2>UPDATE 3.2</h2>'+
     '<ul>'+
-    '<li>Walls and boxes are now solid</li>'+
-    '<li>No shooting through walls</li>'+
-    '<li>Aim assist locks only visible enemies</li>'+
+    '<li>Bug fixes</li>'+
     '</ul>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
@@ -6726,7 +6823,7 @@ function spawnEnemy(type,wave,frontArc){
   }else ang=rand(0,Math.PI*2);
   var x=clamp(player.pos.x+Math.sin(ang)*dist,-ARENA_R+4,ARENA_R-4);
   var z=clamp(player.pos.z+Math.cos(ang)*dist,-ARENA_R+4,ARENA_R-4);
-  var gy=groundHeightAt(x,z,30);
+  var gy=groundHeightAt(x,z,30,0.55);
   return spawnBot({type:type,team:'red',
     spawn:{x:x,z:z,y:gy},
     waveScale:1+(wave-1)*0.16,
@@ -7948,7 +8045,7 @@ function botThrowGrenade(e,tx,ty,tz){
   var aimX=tx+rand(-1.6,1.6), aimZ=tz+rand(-1.6,1.6);
   if(e.targetIsPlayer){ aimX+=player.vel.x*T*0.55; aimZ+=player.vel.z*T*0.55; }
   else{ aimX+=e.targetVelX*T*0.55; aimZ+=e.targetVelZ*T*0.55; }
-  var aimY=groundHeightAt(aimX,aimZ,ty)+0.2;
+  var aimY=groundHeightAt(aimX,aimZ,ty,0.55)+0.2;
   var vel=new THREE.Vector3((aimX-start.x)/T,
     (aimY-start.y)/T+0.5*21*T,(aimZ-start.z)/T);
   mesh.position.copy(start);
@@ -8061,7 +8158,7 @@ function updateGrenades(dt){
     g.vel.y-=21*dt;
     g.pos.addScaledVector(g.vel,dt);
     /* zameen / chhat par uchhal */
-    var gh=groundHeightAt(g.pos.x,g.pos.z,g.pos.y);
+    var gh=groundHeightAt(g.pos.x,g.pos.z,g.pos.y,0.3);
     if(g.pos.y<gh+0.16&&g.vel.y<0){
       g.pos.y=gh+0.16;
       g.vel.y=Math.abs(g.vel.y)>1.6?-g.vel.y*0.42:0;
@@ -8071,19 +8168,18 @@ function updateGrenades(dt){
         sfx.grenadeBounce(bdp.dist,bdp.pan,clamp(g.vel.y/6,0.2,1));
       }
     }
-    /* deewaar se takra ke wapas */
-    for(var bi=0;bi<blockers.length;bi++){
-      var b=blockers[bi];
+    /* deewaar se takra ke wapas — asal aakar se, kone se bhi */
+    var gList=blockersNear(g.pos.x,g.pos.z);
+    for(var bi=0;bi<gList.length;bi++){
+      var b=gList[bi];
       if(g.pos.y>b.top||g.pos.y<b.bottom) continue;
-      if(g.pos.x>b.minX-0.16&&g.pos.x<b.maxX+0.16&&
-         g.pos.z>b.minZ-0.16&&g.pos.z<b.maxZ+0.16){
-        var pl=g.pos.x-(b.minX-0.16),pr=(b.maxX+0.16)-g.pos.x;
-        var pb=g.pos.z-(b.minZ-0.16),pf=(b.maxZ+0.16)-g.pos.z;
-        var m=Math.min(pl,pr,pb,pf);
-        if(m===pl){ g.pos.x=b.minX-0.16; g.vel.x=-Math.abs(g.vel.x)*0.45; }
-        else if(m===pr){ g.pos.x=b.maxX+0.16; g.vel.x=Math.abs(g.vel.x)*0.45; }
-        else if(m===pb){ g.pos.z=b.minZ-0.16; g.vel.z=-Math.abs(g.vel.z)*0.45; }
-        else { g.pos.z=b.maxZ+0.16; g.vel.z=Math.abs(g.vel.z)*0.45; }
+      var gn=pushOutOf(b,g.pos,0.16);
+      if(gn){
+        var gdot=g.vel.x*gn[0]+g.vel.z*gn[1];
+        if(gdot<0){
+          g.vel.x-=1.45*gdot*gn[0];
+          g.vel.z-=1.45*gdot*gn[1];
+        }
       }
     }
     var hd=Math.hypot(g.pos.x,g.pos.z);
@@ -8892,15 +8988,155 @@ function drawMinimap(){
 }
 
 /* ================= UPDATE ================= */
-function groundHeightAt(x,z,feetY){
-  var h=0;
-  for(var i=0;i<blockers.length;i++){
-    var b=blockers[i];
-    if(x>b.minX-0.55&&x<b.maxX+0.55&&z>b.minZ-0.55&&z<b.maxZ+0.55){
-      if(b.top<=feetY+0.55&&b.top>h) h=b.top;
-    }
+/* ===== SOLID TAKKAR: har cheez jahan dikhti hai, wahin solid =====
+   Shareer ek gola (radius r) hai. Takkar asal aakar se hoti hai:
+   seedha dabba, ghuma dabba ya gola — kone par adrishya deewaar
+   nahi, side mein hawa mein khade hona nahi, aur kisi cheez ke
+   beech se aar-paar bhi nahi. Pair sirf usi satah par tikta hai
+   jiske upar shareer ka beech sach mein hai. */
+function shapeLocal(b,x,z){
+  var dx=x-b.cx,dz=z-b.cz;
+  return [dx*b.cos-dz*b.sin,dx*b.sin+dz*b.cos];
+}
+function shapeDist(b,x,z){
+  /* bindu se aakar ki satah tak ki doori (andar ho to 0) */
+  if(b.circ){
+    var d=Math.hypot(x-b.cx,z-b.cz)-b.rad;
+    return d>0?d:0;
+  }
+  var l=shapeLocal(b,x,z);
+  var qx=Math.abs(l[0])-b.hw,qz=Math.abs(l[1])-b.hd;
+  if(qx<=0&&qz<=0) return 0;
+  return Math.hypot(Math.max(qx,0),Math.max(qz,0));
+}
+function shapeContains(b,x,z,eps){
+  eps=eps||0;
+  if(b.circ) return Math.hypot(x-b.cx,z-b.cz)<=b.rad+eps;
+  var l=shapeLocal(b,x,z);
+  return Math.abs(l[0])<=b.hw+eps&&Math.abs(l[1])<=b.hd+eps;
+}
+/* Pairon ke neeche ki satah: sirf wahi blocker jiske upar beech
+   sach mein hai, aur jiski chhat kadam-chadhai (step) ke andar hai.
+   Seedhi ke side mein khade ho to pair zameen par hi rahega. */
+function groundHeightAt(x,z,feetY,step){
+  if(step==null) step=0.55;
+  var h=0,list=blockersNear(x,z);
+  for(var i=0;i<list.length;i++){
+    var b=list[i];
+    if(b.top<=feetY+step&&b.top>h&&shapeContains(b,x,z,0.12)) h=b.top;
   }
   return h;
+}
+function solidFor(b,feetY,step){
+  return feetY<b.top-step&&feetY+1.8>b.bottom+0.02;
+}
+/* Gole ko ek blocker se bahar dhakelo. Dhakka laga to disha
+   (normal) lautao, warna null. Beech andar ghus gaya ho to sabse
+   paas wali satah se bahar — paar wali taraf kabhi nahi. */
+function pushOutOf(b,pos,r){
+  if(b.circ){
+    var dx=pos.x-b.cx,dz=pos.z-b.cz;
+    var d=Math.hypot(dx,dz),need=b.rad+r;
+    if(d>=need) return null;
+    if(d<1e-6){ dx=1; dz=0; d=1; }
+    pos.x=b.cx+dx/d*need; pos.z=b.cz+dz/d*need;
+    return [dx/d,dz/d];
+  }
+  var l=shapeLocal(b,pos.x,pos.z);
+  var qx=clamp(l[0],-b.hw,b.hw),qz=clamp(l[1],-b.hd,b.hd);
+  var ddx=l[0]-qx,ddz=l[1]-qz;
+  var d2=ddx*ddx+ddz*ddz;
+  var nlx,nlz,tx,tz;
+  if(d2>1e-12){
+    var d=Math.sqrt(d2);
+    if(d>=r) return null;
+    nlx=ddx/d; nlz=ddz/d;
+    tx=qx+nlx*r; tz=qz+nlz*r;
+  }else{
+    var px=b.hw-Math.abs(l[0]),pz=b.hd-Math.abs(l[1]);
+    if(px<pz){ nlx=l[0]>=0?1:-1; nlz=0; tx=nlx*(b.hw+r); tz=l[1]; }
+    else{ nlx=0; nlz=l[1]>=0?1:-1; tx=l[0]; tz=nlz*(b.hd+r); }
+  }
+  pos.x=b.cx+tx*b.cos+tz*b.sin;
+  pos.z=b.cz-tx*b.sin+tz*b.cos;
+  return [nlx*b.cos+nlz*b.sin,-nlx*b.sin+nlz*b.cos];
+}
+/* Saare paas wale solid se bahar. Chhote kadmon (<=1/120s) mein
+   chalta hai isliye tez raftaar par bhi patli deewaar paar nahi
+   hoti: ek kadam mein harkat shareer ke radius se kam rehti hai. */
+function collideCircle(pos,r,step){
+  var hitN=null;
+  for(var pass=0;pass<6;pass++){
+    var list=blockersNear(pos.x,pos.z),any=false;
+    for(var i=0;i<list.length;i++){
+      var b=list[i];
+      if(!solidFor(b,pos.y,step)) continue;
+      var n=pushOutOf(b,pos,r);
+      if(n){ any=true; hitN=n; }
+    }
+    if(!any) break;
+  }
+  return hitN;
+}
+function depenetrate(pos,r,step){ return collideCircle(pos,r,step); }
+/* upar koodte hue sar latki satah se takraye to wahin ruko */
+function headHit(pos,prevY){
+  var clamped=false,list=blockersNear(pos.x,pos.z);
+  for(var i=0;i<list.length;i++){
+    var b=list[i];
+    if(b.bottom<=0) continue;
+    if(prevY+1.8<=b.bottom+0.02&&pos.y+1.8>b.bottom&&
+       shapeContains(b,pos.x,pos.z,0.3)){
+      pos.y=b.bottom-1.8; clamped=true;
+    }
+  }
+  return clamped;
+}
+/* Ek physics kadam — player aur bot dono ke liye ek hi niyam.
+   p={pos,vel:{x,y,z},onGround}; lautata hai land impact (vy)
+   ya 0. Deewaar se takraaye to raftaar ka woh hissa kat jata
+   hai, baaki disha mein fisalna jaari rehta hai. */
+function physicsStep(p,dt,r,stepUp){
+  p.vel.y-=23*dt;
+  if(p.vel.y<-26) p.vel.y=-26;
+  var prevY=p.pos.y,wasGround=p.onGround;
+  /* aadi harkat chhote tukdon mein: kone ke dabav mein bhi shareer
+     deewaar ke andar na ghuse, satah ke saath fisle */
+  var hDist=Math.hypot(p.vel.x,p.vel.z)*dt;
+  var hSteps=Math.max(1,Math.ceil(hDist/0.045));
+  for(var hs=0;hs<hSteps;hs++){
+    p.pos.x+=p.vel.x*dt/hSteps;
+    p.pos.z+=p.vel.z*dt/hSteps;
+    var n=collideCircle(p.pos,r,stepUp);
+    if(n){
+      var dot=p.vel.x*n[0]+p.vel.z*n[1];
+      if(dot<0){ p.vel.x-=dot*n[0]; p.vel.z-=dot*n[1]; }
+    }
+  }
+  p.pos.y+=p.vel.y*dt;
+  if(p.pos.y>27){ p.pos.y=27; p.vel.y=Math.min(p.vel.y,0); }
+  if(p.vel.y>0&&headHit(p.pos,prevY)) p.vel.y=0;
+  var landY=-1;
+  if(p.vel.y<=0){
+    var list=blockersNear(p.pos.x,p.pos.z);
+    for(var i=0;i<list.length;i++){
+      var b=list[i];
+      if(b.top>landY&&prevY>=b.top-0.02&&p.pos.y<=b.top&&
+         shapeContains(b,p.pos.x,p.pos.z,0.12))
+        landY=b.top;
+    }
+  }
+  var gh=groundHeightAt(p.pos.x,p.pos.z,p.pos.y,stepUp);
+  if(landY>gh) gh=landY;
+  var impact=0;
+  if(p.pos.y<=gh||(wasGround&&p.vel.y<=0&&gh>=p.pos.y-0.6&&gh<p.pos.y)){
+    if(!wasGround&&p.vel.y<0) impact=p.vel.y;
+    p.pos.y=gh; p.vel.y=0; p.onGround=true;
+  }else if(p.pos.y>gh+0.05){
+    p.onGround=false;
+  }
+  collideCircle(p.pos,r,p.onGround?stepUp:Math.min(stepUp,0.22));
+  return impact;
 }
 /* Camera se saamne wali deewaar kitni door hai (blocker AABB par ray).
    Pairon ke neeche wali satah (chhat/zameen jispar khade ho) nahi ginte. */
@@ -8913,104 +9149,13 @@ function wallDistAhead(){
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
     if(b.top<=player.pos.y+0.15) continue;
-    var tmin=0,tmax=best,t1,t2,tt;
-    if(Math.abs(dx)<1e-6){ if(ox<b.minX||ox>b.maxX) continue; }
-    else{ t1=(b.minX-ox)/dx; t2=(b.maxX-ox)/dx;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(Math.abs(dy)<1e-6){ if(oy<b.bottom||oy>b.top) continue; }
-    else{ t1=(b.bottom-oy)/dy; t2=(b.top-oy)/dy;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(Math.abs(dz)<1e-6){ if(oz<b.minZ||oz>b.maxZ) continue; }
-    else{ t1=(b.minZ-oz)/dz; t2=(b.maxZ-oz)/dz;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(tmin>0.01&&tmin<best) best=tmin;
+    if(shapeContains(b,ox,oz,0)&&oy>b.bottom&&oy<b.top) continue;
+    var t=rayBlockerT(b,ox,oy,oz,dx,dy,dz,0,best);
+    if(t>0.01&&t<best) best=t;
   }
   return best;
 }
 var gunWallMix=0;
-/* ===== SOLID TAKKAR (deewaar/ghar sab pakke) =====
-   Harkat aksh-dar-aksh hoti hai: pehle X, takkar suljhao, phir Z,
-   phir Y. Isse kone par fisalna bhi sahi rehta hai aur tez raftaar
-   par bhi koi deewaar/ghar ke aar-paar nahi nikal sakta. Aakhir
-   mein depenetration ki jaanch: agar kisi wajah se shareer kisi
-   solid ke andar reh gaya (spawn, kone ka dabav), to sabse paas
-   wali satah se bahar nikalo — paar wali taraf kabhi nahi.
-   step = itni unchai kadam rakh ke chadh sakte ho (seedhi/curb);
-   usse unchi har cheez pakki deewaar hai. Sar ke upar latki cheez
-   (platform, balcony, board) ke neeche se guzar sakte ho, par
-   koodo to sar takrayega, aar-paar nahi jaoge. */
-function solidFor(b,feetY,step){
-  return feetY<b.top-step&&feetY+1.8>b.bottom+0.02;
-}
-function resolveAxis(pos,axis,dir,r,step,prev){
-  if(!dir) return false;
-  /* SWEPT takkar: sirf aakhri jagah nahi, poora raasta jaancho.
-     Frame kitna bhi bada ho ya raftaar kitni bhi tez, shareer
-     pehli deewaar/box ki satah par hi rukega — beech se kud ke
-     paar kabhi nahi niklega. Jo pehle se andar hai (spawn/kona)
-     use is aksh se dhakka nahi; depenetration use paas wali
-     satah se bahar nikalega, paar wali taraf kabhi nahi. */
-  var hit=false;
-  var cur=axis===0?pos.x:pos.z;
-  for(var i=0;i<blockers.length;i++){
-    var b=blockers[i];
-    if(!solidFor(b,pos.y,step)) continue;
-    var fMin,fMax;
-    if(axis===0){
-      if(pos.z<=b.minZ-r||pos.z>=b.maxZ+r) continue;
-      fMin=b.minX-r; fMax=b.maxX+r;
-    }else{
-      if(pos.x<=b.minX-r||pos.x>=b.maxX+r) continue;
-      fMin=b.minZ-r; fMax=b.maxZ+r;
-    }
-    if(dir>0){
-      if(prev<=fMin&&cur>fMin){ cur=fMin; hit=true; }
-    }else{
-      if(prev>=fMax&&cur<fMax){ cur=fMax; hit=true; }
-    }
-  }
-  if(axis===0) pos.x=cur; else pos.z=cur;
-  return hit;
-}
-function depenetrate(pos,r,step){
-  for(var pass=0;pass<3;pass++){
-    var any=false;
-    for(var i=0;i<blockers.length;i++){
-      var b=blockers[i];
-      if(!solidFor(b,pos.y,step)) continue;
-      if(pos.x>b.minX-r&&pos.x<b.maxX+r&&pos.z>b.minZ-r&&pos.z<b.maxZ+r){
-        var pushL=pos.x-(b.minX-r),pushR=(b.maxX+r)-pos.x;
-        var pushB=pos.z-(b.minZ-r),pushF=(b.maxZ+r)-pos.z;
-        var m=Math.min(pushL,pushR,pushB,pushF);
-        if(m===pushL) pos.x=b.minX-r;
-        else if(m===pushR) pos.x=b.maxX+r;
-        else if(m===pushB) pos.z=b.minZ-r;
-        else pos.z=b.maxZ+r;
-        any=true;
-      }
-    }
-    if(!any) break;
-  }
-}
-/* upar koodte hue sar latki satah se takraye to wahin ruko.
-   prevY = is kadam se pehle ke pair; sar pehle neeche tha aur
-   ab satah paar kar raha hai tabhi takkar hai. */
-function headHit(pos,prevY){
-  var clamped=false;
-  for(var i=0;i<blockers.length;i++){
-    var b=blockers[i];
-    if(b.bottom<=0) continue;
-    if(prevY+1.8<=b.bottom+0.02&&pos.y+1.8>b.bottom&&
-       pos.x>b.minX-0.25&&pos.x<b.maxX+0.25&&
-       pos.z>b.minZ-0.25&&pos.z<b.maxZ+0.25){
-      pos.y=b.bottom-1.8; clamped=true;
-    }
-  }
-  return clamped;
-}
 function updatePlayer(dt){
   if(player.dead){
     setJetSound(false);
@@ -9028,7 +9173,7 @@ function updatePlayer(dt){
         killer.pos.z-Math.cos(killer.yaw)*4.8);
       camera.position.lerp(tmpV,dampF(3.4,dt));
       var camGround=groundHeightAt(camera.position.x,camera.position.z,
-        camera.position.y+2)+0.7;
+        camera.position.y+2,0.55)+0.7;
       if(camera.position.y<camGround)
         camera.position.y=damp(camera.position.y,camGround,10,dt);
       tmpV2.set(killer.pos.x,killer.pos.y+1.35,killer.pos.z);
@@ -9083,55 +9228,22 @@ function updatePlayer(dt){
   player.fuel=player.maxFuel*(jetWindowT>0?1:clamp(1-jetCd/JET_COOLDOWN,0,1));
   updateJetUI();
   setJetSound(thrusting&&state==='playing',jetBoosted);
-  /* Physics chhote kadmon (<=1/120s) mein: tez girte hue bhi ek frame
-     mein chhat paar nahi hoti. Upar se swept landing — pair pehle
-     top ke upar tha aur ab top se neeche gaya, to seedha top par
-     land karo, chahe frame kitna bhi bada ho. */
+  /* Physics chhote kadmon (<=1/120s) mein: tez girte ya daudte hue
+     bhi ek frame mein deewaar/chhat paar nahi hoti. Zameen par
+     kadam-chadhai 0.55m (seedhi), hawa mein sirf 0.22m kinara
+     pakad — deewaar ke upar se fisal ke paar nahi. */
   var steps=Math.max(1,Math.ceil(dt/0.0083)), sdt=dt/steps;
   for(var si=0;si<steps;si++){
-    player.vel.y-=23*sdt;
-    if(player.vel.y<-26) player.vel.y=-26;
-    var prevY=player.pos.y;
-    /* aksh-dar-aksh harkat: deewaar/ghar har disha mein pakke.
-       Zameen par kadam-chadhai 0.55m (seedhi), hawa mein sirf
-       0.22m kinara pakad — deewaar ke upar se fisal ke paar nahi. */
-    var stepUp=player.onGround?0.55:0.22;
-    var prevX=player.pos.x,prevZ=player.pos.z;
-    player.pos.x+=player.vel.x*sdt;
-    if(resolveAxis(player.pos,0,player.vel.x,0.55,stepUp,prevX)) player.vel.x=0;
-    player.pos.z+=player.vel.z*sdt;
-    if(resolveAxis(player.pos,1,player.vel.z,0.55,stepUp,prevZ)) player.vel.z=0;
-    player.pos.y+=player.vel.y*sdt;
-    if(player.pos.y>27){ player.pos.y=27; player.vel.y=Math.min(player.vel.y,0); }
-    if(player.vel.y>0&&headHit(player.pos,prevY)) player.vel.y=0;
-    var landY=-1;
-    if(player.vel.y<=0){
-      for(var bi=0;bi<blockers.length;bi++){
-        var bb=blockers[bi];
-        if(bb.top>landY&&prevY>=bb.top-0.12&&player.pos.y<=bb.top&&
-           player.pos.x>bb.minX-0.55&&player.pos.x<bb.maxX+0.55&&
-           player.pos.z>bb.minZ-0.55&&player.pos.z<bb.maxZ+0.55)
-          landY=bb.top;
-      }
+    var impact=physicsStep(player,sdt,0.42,player.onGround?0.55:0.22);
+    if(impact<-4.5){
+      sfx.land(clamp(-impact/17,0.3,1));
+      landVel=Math.min(1.7,-impact*0.11); /* spring dabega, phir naram uthega */
     }
-    var gh=groundHeightAt(player.pos.x,player.pos.z,player.pos.y);
-    if(landY>gh) gh=landY;
-    if(player.pos.y<=gh){
-      if(!player.onGround&&player.vel.y<-4.5){
-        sfx.land(clamp(-player.vel.y/17,0.3,1));
-        landVel=Math.min(1.7,-player.vel.y*0.11); /* spring dabega, phir naram uthega */
-      }
-      if(!player.onGround&&player.vel.y<-9){
-        shake=Math.min(0.5,shake+0.16);
-        spawnParticles(player.pos,12,0x9df3ff,2.4,0.45,0.8,4,0.4);
-      }
-      player.pos.y=gh; player.vel.y=0; player.onGround=true;
-      jetSmallUsed=false; /* land = agli chhoti jump taiyaar, bina recharge */
-    }else if(player.pos.y>gh+0.05){
-      player.onGround=false;
+    if(impact<-9){
+      shake=Math.min(0.5,shake+0.16);
+      spawnParticles(player.pos,12,0x9df3ff,2.4,0.45,0.8,4,0.4);
     }
-    /* aakhri jaanch: kisi solid ke andar to nahi reh gaye */
-    depenetrate(player.pos,0.55,player.onGround?0.55:0.22);
+    if(player.onGround) jetSmallUsed=false; /* land = agli chhoti jump taiyaar */
     var ad=Math.hypot(player.pos.x,player.pos.z);
     if(ad>ARENA_R-1.2){
       player.pos.x*=(ARENA_R-1.2)/ad;
@@ -9357,30 +9469,48 @@ function updatePlayer(dt){
    Mesh raycast ke saath ye doosri jaanch hai: jo cheez dikhti hai
    par shootable list mein nahi, uske paar bhi goli nahi jayegi.
    Aankh jis dabbe ke andar hai woh apni hi nazar nahi rokega. */
+/* Ek blocker par ray: aakar ke apne frame mein slab hisaab.
+   shrink se dabba halka sikudta hai (LOS ke liye). t lautao ya -1. */
+function rayBlockerT(b,ox,oy,oz,dx,dy,dz,shrink,tmax){
+  var botY=b.bottom,topY=b.top-shrink*0.4;
+  var tmin=0,t1,t2,tt;
+  if(Math.abs(dy)<1e-9){ if(oy<botY||oy>topY) return -1; }
+  else{ t1=(botY-oy)/dy; t2=(topY-oy)/dy;
+    if(t1>t2){ tt=t1; t1=t2; t2=tt; }
+    if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) return -1; }
+  if(b.circ){
+    var rad=Math.max(0.01,b.rad-shrink);
+    var ex=ox-b.cx,ez=oz-b.cz;
+    var qa=dx*dx+dz*dz;
+    if(qa<1e-12) return (ex*ex+ez*ez<rad*rad)?tmin:-1;
+    var qb=2*(ex*dx+ez*dz),qc=ex*ex+ez*ez-rad*rad;
+    var disc=qb*qb-4*qa*qc;
+    if(disc<0) return -1;
+    var sq=Math.sqrt(disc);
+    t1=(-qb-sq)/(2*qa); t2=(-qb+sq)/(2*qa);
+    if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2;
+    return tmin<=tmax?tmin:-1;
+  }
+  var l=shapeLocal(b,ox,oz);
+  var ldx=dx*b.cos-dz*b.sin,ldz=dx*b.sin+dz*b.cos;
+  var hw=Math.max(0.01,b.hw-shrink),hd=Math.max(0.01,b.hd-shrink);
+  if(Math.abs(ldx)<1e-9){ if(l[0]<-hw||l[0]>hw) return -1; }
+  else{ t1=(-hw-l[0])/ldx; t2=(hw-l[0])/ldx;
+    if(t1>t2){ tt=t1; t1=t2; t2=tt; }
+    if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) return -1; }
+  if(Math.abs(ldz)<1e-9){ if(l[1]<-hd||l[1]>hd) return -1; }
+  else{ t1=(-hd-l[1])/ldz; t2=(hd-l[1])/ldz;
+    if(t1>t2){ tt=t1; t1=t2; t2=tt; }
+    if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) return -1; }
+  return tmin;
+}
 function rayBlockerDist(ox,oy,oz,dx,dy,dz,maxDist){
   var best=maxDist;
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
-    var minX=b.minX+0.02,maxX=b.maxX-0.02;
-    var minZ=b.minZ+0.02,maxZ=b.maxZ-0.02;
-    var botY=b.bottom,topY=b.top;
-    if(minX>maxX){ minX=b.minX; maxX=b.maxX; }
-    if(minZ>maxZ){ minZ=b.minZ; maxZ=b.maxZ; }
-    if(ox>minX&&ox<maxX&&oz>minZ&&oz<maxZ&&oy>botY&&oy<topY) continue;
-    var tmin=0,tmax=best,t1,t2,tt;
-    if(Math.abs(dx)<1e-9){ if(ox<minX||ox>maxX) continue; }
-    else{ t1=(minX-ox)/dx; t2=(maxX-ox)/dx;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(Math.abs(dy)<1e-9){ if(oy<botY||oy>topY) continue; }
-    else{ t1=(botY-oy)/dy; t2=(topY-oy)/dy;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(Math.abs(dz)<1e-9){ if(oz<minZ||oz>maxZ) continue; }
-    else{ t1=(minZ-oz)/dz; t2=(maxZ-oz)/dz;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(tmin>0.01&&tmin<best) best=tmin;
+    if(shapeContains(b,ox,oz,0)&&oy>b.bottom&&oy<b.top) continue;
+    var t=rayBlockerT(b,ox,oy,oz,dx,dy,dz,0.02,best);
+    if(t>0.01&&t<best) best=t;
   }
   return best;
 }
@@ -9392,31 +9522,12 @@ function losClear(x1,y1,z1,x2,y2,z2,pad){
   if(maxT<=0) return true;
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
-    /* blocker ke dabbe asal mesh se halke bade hote hain; nazar ke
-       hisaab mein unhe halka sikod lo, warna kinare par khada
-       dushman deewaar ke peeche chhupa lagta hai */
-    var minX=b.minX+0.1, maxX=b.maxX-0.1;
-    var minZ=b.minZ+0.1, maxZ=b.maxZ-0.1;
-    var botY=b.bottom, topY=b.top-0.04;
-    if(minX>maxX){ minX=b.minX; maxX=b.maxX; }
-    if(minZ>maxZ){ minZ=b.minZ; maxZ=b.maxZ; }
-    /* aankh khud is dabbe ke andar hai (crate/deewaar se chipka
-       khada hai) to ye dabba uski nazar nahi rokega */
-    if(x1>minX&&x1<maxX&&z1>minZ&&z1<maxZ&&y1>botY&&y1<topY) continue;
-    var tmin=0, tmax=maxT, t1, t2, tt;
-    if(Math.abs(dx)<1e-9){ if(x1<minX||x1>maxX) continue; }
-    else{ t1=(minX-x1)/dx; t2=(maxX-x1)/dx;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(Math.abs(dy)<1e-9){ if(y1<botY||y1>topY) continue; }
-    else{ t1=(botY-y1)/dy; t2=(topY-y1)/dy;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    if(Math.abs(dz)<1e-9){ if(z1<minZ||z1>maxZ) continue; }
-    else{ t1=(minZ-z1)/dz; t2=(maxZ-z1)/dz;
-      if(t1>t2){ tt=t1; t1=t2; t2=tt; }
-      if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) continue; }
-    return false;
+    /* kinare par khada dushman deewaar ke peeche chhupa na lage,
+       isliye nazar ke hisaab mein aakar halka sikoda hai; aankh
+       khud jis cheez ke andar hai woh nazar nahi rokegi */
+    if(shapeContains(b,x1,z1,0)&&y1>b.bottom&&y1<b.top) continue;
+    var t=rayBlockerT(b,x1,y1,z1,dx,dy,dz,0.1,maxT);
+    if(t>=0&&t<=maxT) return false;
   }
   return true;
 }
@@ -9429,7 +9540,7 @@ function findCover(bot,tx,ty,tz){
       var dist=r?7.5:4.6;
       var cx=bot.pos.x+Math.cos(a)*dist, cz=bot.pos.z+Math.sin(a)*dist;
       if(Math.hypot(cx,cz)>ARENA_R-2.5) continue;
-      var cy=groundHeightAt(cx,cz,bot.pos.y+3);
+      var cy=groundHeightAt(cx,cz,bot.pos.y+3,0.55);
       if(Math.abs(cy-bot.pos.y)>2.6) continue;
       if(losClear(tx,ty,tz,cx,cy+1.25,cz)) continue;
       var score=dist+Math.hypot(cx-bot.goalX,cz-bot.goalZ)*0.35;
@@ -9625,7 +9736,7 @@ function botGoal(bot){
       bot.roamZ=clamp(Math.sin(ra)*rr,-ARENA_R+5,ARENA_R-5);
     }
     bot.goalX=bot.roamX; bot.goalZ=bot.roamZ;
-    bot.goalY=groundHeightAt(bot.roamX,bot.roamZ,bot.pos.y+3);
+    bot.goalY=groundHeightAt(bot.roamX,bot.roamZ,bot.pos.y+3,0.55);
     bot.goalKind='roam'; bot.atGoal=false;
   }
   if(tx!=null&&bot.seesTarget&&bot.coverCd<=0&&targetDist<36&&
@@ -9646,7 +9757,7 @@ function botCollide(bot){
   /* bot bhi wahi solid niyam maanta hai jo player: deewaar/ghar
      ke aar-paar nahi, andar reh gaya to paas wali satah se bahar.
      Kadam-chadhai bot ki thodi zyada (seedhi par atke nahi). */
-  depenetrate(bot.pos,0.5,bot.onGround?0.85:0.35);
+  collideCircle(bot.pos,0.48,bot.onGround?0.85:0.35);
   var d=Math.hypot(bot.pos.x,bot.pos.z);
   if(d>ARENA_R-1.6){
     bot.pos.x*=(ARENA_R-1.6)/d;
@@ -9655,11 +9766,12 @@ function botCollide(bot){
 }
 /*NAV-BEGIN*/
 function pointBlocked(x,z,y,pad){
-  for(var i=0;i<blockers.length;i++){
-    var b=blockers[i];
+  var list=blockersNear(x,z);
+  for(var i=0;i<list.length;i++){
+    var b=list[i];
     if(y>=b.top-0.35) continue;
     if(b.bottom>0&&y+1.8<=b.bottom+0.05) continue;
-    if(x>b.minX-pad&&x<b.maxX+pad&&z>b.minZ-pad&&z<b.maxZ+pad) return b;
+    if(shapeDist(b,x,z)<pad) return b;
   }
   return null;
 }
@@ -9932,7 +10044,7 @@ function botPickDetour(e,gx,gz){
       var cx=clamp(e.pos.x+Math.cos(a)*dist,-ARENA_R+3,ARENA_R-3);
       var cz=clamp(e.pos.z+Math.sin(a)*dist,-ARENA_R+3,ARENA_R-3);
       if(pointBlocked(cx,cz,e.pos.y,0.85)) continue;
-      var cy=groundHeightAt(cx,cz,e.pos.y+3);
+      var cy=groundHeightAt(cx,cz,e.pos.y+3,0.55);
       if(Math.abs(cy-e.pos.y)>3.4) continue;
       var score=Math.hypot(cx-gx,cz-gz)+Math.abs(offs[i])*1.6+dist*0.25;
       if(!segClear(e.pos.x,e.pos.y,e.pos.z,cx,cy,cz)) score+=16;
@@ -9956,7 +10068,7 @@ function updateEnemies(dt){
       e.deathT+=dt;
       e.vy-=23*dt;
       e.pos.y+=e.vy*dt;
-      var deathGround=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
+      var deathGround=groundHeightAt(e.pos.x,e.pos.z,e.pos.y,0.55);
       if(e.pos.y<=deathGround){ e.pos.y=deathGround; e.vy=0; }
       /* knockback fisalta hua thame, deewaar mein na ghuse */
       if(e.deathVX||e.deathVZ){
@@ -9965,6 +10077,7 @@ function updateEnemies(dt){
         e.deathVX*=kDecay; e.deathVZ*=kDecay;
         e.pos.x=clamp(e.pos.x,-ARENA_R+1.5,ARENA_R-1.5);
         e.pos.z=clamp(e.pos.z,-ARENA_R+1.5,ARENA_R-1.5);
+        collideCircle(e.pos,0.48,0.85);
       }
       e.renderX=e.pos.x; e.renderZ=e.pos.z; e.visY=e.pos.y;
       e.group.position.x=e.pos.x; e.group.position.z=e.pos.z;
@@ -10257,12 +10370,8 @@ function updateEnemies(dt){
     var velRate=e.dodgeT>0?13:(!e.onGround?3.4:(mLen>0.01?7.5:9.5));
     e.velX=damp(e.velX,wantVX,velRate,dt);
     e.velZ=damp(e.velZ,wantVZ,velRate,dt);
-    var botStep=e.onGround?0.85:0.35;
-    var botPrevX=e.pos.x,botPrevZ=e.pos.z;
-    e.pos.x+=e.velX*dt;
-    if(resolveAxis(e.pos,0,e.velX,0.5,botStep,botPrevX)) e.velX=0;
-    e.pos.z+=e.velZ*dt;
-    if(resolveAxis(e.pos,1,e.velZ,0.5,botStep,botPrevZ)) e.velZ=0;
+    /* asal harkat neeche physicsStep mein chhote kadmon mein hoti
+       hai — yahan sirf alag-alag rehne ka dhakka hai */
     /* alag-alag raho, ek doosre mein na ghuso */
     for(var j=0;j<enemies.length;j++){
       if(j===i) continue;
@@ -10280,7 +10389,7 @@ function updateEnemies(dt){
       }
     }
     botCollide(e);
-    var movedDist=Math.hypot(e.pos.x-oldX,e.pos.z-oldZ);
+    var movedDist=e.lastMovedDist||0; /* pichhle frame ki asal harkat */
     /* aakhri ilaaj wali ghadi: bot jaana chahta hai par 0.9s mein
        aadha kadam bhi nahi badha to atka hai — cover chhodo, naya
        raasta lo. Jaan ke ruka bot (cover, guard, saathi ke paas,
@@ -10314,7 +10423,7 @@ function updateEnemies(dt){
     /* ---- unchai: jetpack + gravity, player wale hi niyam ----
        Koi hover nahi: tap par impulse, baaki samay gravity kheenchti
        hai, land karte hi chhoti jump phir taiyaar. */
-    var groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
+    var groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y,0.85);
     /* ghayal hai to boost se jagah badlo (recharge ke niyam ke andar) */
     if(e.hp<e.maxHp*0.3&&e.seesTarget&&e.escapeCd<=0&&
        Math.random()<dt*0.5){
@@ -10367,39 +10476,30 @@ function updateEnemies(dt){
         }
       }
     }
-    /* gravity hamesha, sab par barabar */
-    var prevY=e.pos.y, fallV=e.vy;
-    e.vy-=23*dt;
-    if(e.vy<-26) e.vy=-26;
-    e.pos.y+=e.vy*dt;
-    if(e.pos.y>27){ e.pos.y=27; e.vy=Math.min(e.vy,0); }
-    if(e.vy>0&&headHit(e.pos,prevY)) e.vy=0;
-    /* swept landing: tez girte hue bhi chhat ke aar-paar nahi */
-    var landY=-1;
-    if(e.vy<=0){
-      for(var bi2=0;bi2<blockers.length;bi2++){
-        var bb2=blockers[bi2];
-        if(bb2.top>landY&&prevY>=bb2.top-0.12&&e.pos.y<=bb2.top&&
-           e.pos.x>bb2.minX-0.55&&e.pos.x<bb2.maxX+0.55&&
-           e.pos.z>bb2.minZ-0.55&&e.pos.z<bb2.maxZ+0.55)
-          landY=bb2.top;
-      }
+    /* gravity hamesha, sab par barabar — player wala hi physics
+       kadam, chhote substeps mein, taaki bot bhi kisi cheez ke
+       aar-paar na nikle */
+    if(!e.phys) e.phys={pos:e.pos,vel:{x:0,y:0,z:0},onGround:true};
+    e.phys.pos=e.pos;
+    e.phys.vel.x=e.velX; e.phys.vel.y=e.vy; e.phys.vel.z=e.velZ;
+    e.phys.onGround=e.onGround;
+    var botSteps=Math.max(1,Math.ceil(dt/0.0083)),botSdt=dt/botSteps;
+    var botImpact=0;
+    for(var bsi=0;bsi<botSteps;bsi++){
+      var imp=physicsStep(e.phys,botSdt,0.48,e.phys.onGround?0.85:0.35);
+      if(imp<botImpact) botImpact=imp;
     }
-    groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y+0.55);
-    if(landY>groundY) groundY=landY;
-    if(e.pos.y<=groundY){
-      if(!e.onGround&&fallV<-2.5)
-        e.landSquashVel=Math.min(1.5,-fallV*0.09);
-      if(!e.onGround&&fallV<-7){
-        var ldp=audioDistPan(e.pos);
-        sfx.land(clamp(-fallV/18,0.25,0.8),ldp.dist,ldp.pan);
-        spawnParticles(e.pos,8,0x9df3ff,2,0.4,0.8,3.5,0.35);
-      }
-      e.pos.y=groundY; e.vy=0; e.onGround=true;
-      e.jetSmallUsed=false; /* land = agli chhoti jump taiyaar */
-    }else if(e.pos.y>groundY+0.05){
-      e.onGround=false;
+    e.velX=e.phys.vel.x; e.vy=e.phys.vel.y; e.velZ=e.phys.vel.z;
+    e.onGround=e.phys.onGround;
+    if(e.onGround) e.jetSmallUsed=false;
+    if(botImpact<-2.5) e.landSquashVel=Math.min(1.5,-botImpact*0.09);
+    if(botImpact<-7){
+      var ldp=audioDistPan(e.pos);
+      sfx.land(clamp(-botImpact/18,0.25,0.8),ldp.dist,ldp.pan);
+      spawnParticles(e.pos,8,0x9df3ff,2,0.4,0.8,3.5,0.35);
     }
+    groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y,0.85);
+    e.lastMovedDist=Math.hypot(e.pos.x-oldX,e.pos.z-oldZ);
     botCollide(e); /* unchai badli, takkar phir jaancho */
     var jetting=e.jetFlameT>0;
     if(jetting&&Math.random()<0.75){
@@ -11169,8 +11269,225 @@ requestAnimationFrame(animate);
   }
   setTimeout(schedule,1600);
 })();
+/* ===== COLLISION SELF-TEST (sirf #colltest par chalta hai) =====
+   Har map ki har solid cheez ko chaaron taraf + konon se takra ke,
+   upar khade hoke, aur har seedhi chadh ke test karta hai. */
+function runCollisionTests(){
+  var R=0.42,results=[];
+  ['dam','neon','favela'].forEach(function(mapId){
+    applyMap(mapId,'capture');
+    var list=blockers.slice();
+    var pass=0,fail=0,skip=0,fails=[];
+    function note(ok,msg){
+      if(ok) pass++;
+      else{ fail++; if(fails.length<25) fails.push(msg); }
+    }
+    list.forEach(function(b,bi){
+      var dirs=[];
+      if(b.circ){
+        dirs=[[1,0],[-1,0],[0,1],[0,-1],
+          [0.7071,0.7071],[-0.7071,0.7071],[0.7071,-0.7071],[-0.7071,-0.7071]];
+      }else{
+        var ax=[b.cos,-b.sin],az=[b.sin,b.cos];
+        dirs=[ax,[-ax[0],-ax[1]],az,[-az[0],-az[1]]];
+        [[1,1],[1,-1],[-1,1],[-1,-1]].forEach(function(d){
+          var wx=d[0]*b.cos+d[1]*b.sin,wz=-d[0]*b.sin+d[1]*b.cos;
+          var m=Math.hypot(wx,wz); dirs.push([wx/m,wz/m]);
+        });
+      }
+      var feetY=b.bottom>0.9?b.bottom-0.9:0;
+      if(b.top-feetY<=0.6) skip++;
+      else dirs.forEach(function(dir,di){
+        var ext;
+        if(b.circ) ext=b.rad;
+        else{
+          ext=0;
+          [[b.hw,b.hd],[b.hw,-b.hd],[-b.hw,b.hd],[-b.hw,-b.hd]].forEach(function(c){
+            var wx=c[0]*b.cos+c[1]*b.sin,wz=-c[0]*b.sin+c[1]*b.cos;
+            ext=Math.max(ext,wx*dir[0]+wz*dir[1]);
+          });
+        }
+        /* do-do baar: player radius + bot radius, chal ke + daud ke */
+        [[0.42,8],[0.42,14],[0.48,8],[0.48,14]].forEach(function(combo){
+          var rad=combo[0],speed=combo[1];
+          var sx=b.cx+dir[0]*(ext+rad+1.3),sz=b.cz+dir[1]*(ext+rad+1.3);
+          if(Math.hypot(sx,sz)>ARENA_R-1){ skip++; return; }
+          var spawnInside=false,nearS=blockersNear(sx,sz);
+          for(var si2=0;si2<nearS.length;si2++){
+            var oS=nearS[si2];
+            if(solidFor(oS,feetY,0.55)&&shapeDist(oS,sx,sz)<rad-0.02)
+              spawnInside=true;
+          }
+          if(spawnInside){ skip++; return; }
+          var p={pos:{x:sx,y:feetY,z:sz},vel:{x:0,y:0,z:0},onGround:true};
+          var minDist=1e9;
+          var steps=speed>10?55:80;
+          for(var step=0;step<steps;step++){
+            p.pos.y=feetY; p.vel.y=0; p.onGround=true;
+            p.vel.x=-dir[0]*speed; p.vel.z=-dir[1]*speed;
+            physicsStep(p,1/120,rad,0.55);
+            var d=shapeDist(b,p.pos.x,p.pos.z);
+            if(d<minDist) minDist=d;
+          }
+          var along=(p.pos.x-b.cx)*dir[0]+(p.pos.z-b.cz)*dir[1];
+          if(minDist>rad+0.3){ skip++; return; } /* wahan tak pahuncha hi nahi (beech mein kuch aur tha) */
+          b._reached=(b._reached||0)+1;
+          note(minDist>=rad-0.03,
+            mapId+'#'+bi+' dir'+di+' r'+rad+' v'+speed+
+            ' c('+b.cx.toFixed(1)+','+b.cz.toFixed(1)+
+            ') top'+b.top.toFixed(2)+' bot'+b.bottom.toFixed(2)+
+            ' minD'+minDist.toFixed(2)+' along'+along.toFixed(2)+
+            ' ext'+ext.toFixed(2));
+        });
+      });
+      if(b.top>0.05){
+        var obstructed=false,near2=blockersNear(b.cx,b.cz);
+        for(var oi=0;oi<near2.length;oi++){
+          var o2=near2[oi];
+          if(o2===b) continue;
+          if(o2.top>b.top+0.05&&o2.bottom<b.top+2.1&&
+             shapeContains(o2,b.cx,b.cz,0)) obstructed=true;
+          /* khade hone par shareer kisi aur solid mein ghusta ho
+             (AC ke upar parapet) to wahan khada hona mumkin hi nahi */
+          if(solidFor(o2,b.top,0.22)&&shapeDist(o2,b.cx,b.cz)<R-0.02)
+            obstructed=true;
+        }
+        if(obstructed) skip++;
+        else [0.35,3.0].forEach(function(dropH){
+          var p2={pos:{x:b.cx,y:b.top+dropH,z:b.cz},
+            vel:{x:0,y:0,z:0},onGround:false};
+          var traj=[];
+          for(var s2=0;s2<220;s2++){
+            physicsStep(p2,1/120,R,0.22);
+            if(s2%15===0) traj.push(s2+':'+p2.pos.y.toFixed(2)+','+
+              p2.pos.z.toFixed(2));
+          }
+          if(p2.pos.y>=b.top-0.06&&p2.onGround) b._reached=(b._reached||0)+1;
+          note(p2.pos.y>=b.top-0.06&&p2.onGround,
+            mapId+'#'+bi+' stand drop'+dropH+' c('+b.cx.toFixed(1)+','+
+            b.cz.toFixed(1)+') hw'+b.hw.toFixed(2)+' hd'+b.hd.toFixed(2)+
+            ' top'+b.top.toFixed(2)+' bot'+b.bottom.toFixed(2)+
+            ' landed'+p2.pos.y.toFixed(2)+
+            ' at('+p2.pos.x.toFixed(1)+','+p2.pos.z.toFixed(1)+')'+
+            ' traj['+traj.join(' ')+']');
+        });
+      }
+    });
+    [curMap.spawnsBlue,curMap.spawnsRed,curMap.spawnsFFA].forEach(function(spawns){
+      (spawns||[]).forEach(function(sp){
+        var p={pos:{x:sp.x,y:sp.y,z:sp.z},vel:{x:0,y:0,z:0},onGround:true};
+        collideCircle(p.pos,R,0.55);
+        var moved=Math.hypot(p.pos.x-sp.x,p.pos.z-sp.z);
+        var gh=groundHeightAt(sp.x,sp.z,sp.y,0.55);
+        note(moved<0.05&&Math.abs(gh-sp.y)<0.35,
+          mapId+' spawn('+sp.x.toFixed(1)+','+sp.y+','+sp.z.toFixed(1)+
+          ') moved'+moved.toFixed(2)+' gh'+gh.toFixed(2));
+      });
+    });
+    /* jo cheez neeche se na mili (doosri cheezon ke peeche dabi),
+       use uski chhat ke paas wali unchai se phir takra ke dekho */
+    list.forEach(function(b,bi){
+      var fY=b.bottom>0.9?b.bottom-0.9:0;
+      if(b.top-fY<=0.6||b._reached) return;
+      var feet2=Math.max(fY,b.top-0.9);
+      [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dir,di){
+        var ext=b.circ?b.rad:Math.abs(dir[0])*b.hw+Math.abs(dir[1])*b.hd;
+        var sx=b.cx+dir[0]*(ext+R+1.3),sz=b.cz+dir[1]*(ext+R+1.3);
+        if(Math.hypot(sx,sz)>ARENA_R-1) return;
+        var inside=false,nearS=blockersNear(sx,sz);
+        for(var si2=0;si2<nearS.length;si2++){
+          if(solidFor(nearS[si2],feet2,0.55)&&
+             shapeDist(nearS[si2],sx,sz)<R-0.02) inside=true;
+        }
+        if(inside) return;
+        var p={pos:{x:sx,y:feet2,z:sz},vel:{x:0,y:0,z:0},onGround:true};
+        var minDist=1e9;
+        for(var step=0;step<80;step++){
+          p.pos.y=feet2; p.vel.y=0; p.onGround=true;
+          p.vel.x=-dir[0]*8; p.vel.z=-dir[1]*8;
+          physicsStep(p,1/120,R,0.55);
+          var d=shapeDist(b,p.pos.x,p.pos.z);
+          if(d<minDist) minDist=d;
+        }
+        if(minDist>R+0.3) return;
+        b._reached=(b._reached||0)+1;
+        note(minDist>=R-0.03,
+          mapId+'#'+bi+' retry dir'+di+' c('+b.cx.toFixed(1)+','+
+          b.cz.toFixed(1)+') top'+b.top.toFixed(2)+' bot'+
+          b.bottom.toFixed(2)+' minD'+minDist.toFixed(2));
+      });
+    });
+    var neverReached=0;
+    list.forEach(function(b){
+      var fY=b.bottom>0.9?b.bottom-0.9:0;
+      if(b.top-fY>0.6&&!b._reached) neverReached++;
+      delete b._reached;
+    });
+    results.push(mapId+': blockers='+list.length+' pass='+pass+
+      ' fail='+fail+' skip='+skip+' neverReached='+neverReached);
+    fails.forEach(function(f){ results.push('FAIL '+f); });
+  });
+  function stairTest(mapId,x,z,y0,top,label){
+    applyMap(mapId,'capture');
+    var S=MAP_SCALE;
+    [4,8].forEach(function(speed){
+      var p={pos:{x:x*S,y:y0,z:z*S},vel:{x:0,y:0,z:0},onGround:true};
+      var maxY=y0;
+      for(var i=0;i<1100;i++){
+        p.vel.x=0; p.vel.z=-speed;
+        physicsStep(p,1/120,R,p.onGround?0.55:0.22);
+        if(p.pos.y>maxY) maxY=p.pos.y;
+      }
+      results.push((maxY>=top-0.15?'PASS':'FAIL')+' stairs '+label+
+        ' v'+speed+' maxY='+maxY.toFixed(2)+' top='+top);
+    });
+  }
+  stairTest('dam',30,23.5,0,6,'dam-east');
+  stairTest('dam',-30,23.5,0,6,'dam-west');
+  stairTest('dam',46,-0.5,6,12,'dam-east-upper');
+  stairTest('dam',-46,-0.5,6,12,'dam-west-upper');
+  stairTest('dam',-16,5,0,9.6,'dam-powerhouse');
+  stairTest('favela',0,26.5,0,4,'favela-low');
+  stairTest('favela',32,26.5,0,4,'favela-low-east');
+  stairTest('favela',0,5.5,4,8,'favela-upper');
+  stairTest('favela',-32,5.5,4,8,'favela-upper-west');
+  /* seedhi ke side mein chalo: hawa mein nahi uthna chahiye */
+  applyMap('dam','capture');
+  var S=MAP_SCALE;
+  var sp={pos:{x:33.05*S,y:0,z:23.5*S},vel:{x:0,y:0,z:0},onGround:true};
+  var sideMaxY=0;
+  for(var i2=0;i2<600;i2++){
+    sp.vel.x=0; sp.vel.z=-8;
+    physicsStep(sp,1/120,R,sp.onGround?0.55:0.22);
+    if(sp.pos.y>sideMaxY) sideMaxY=sp.pos.y;
+  }
+  results.push(((sideMaxY<0.2&&sp.pos.z<9.5)?'PASS':'FAIL')+
+    ' stairs-side maxY='+sideMaxY.toFixed(2)+' endZ='+sp.pos.z.toFixed(1));
+  /* container ke upar se paar ja sakte ho */
+  var cp={pos:{x:14*S,y:3.4,z:38.5*S},vel:{x:0,y:0,z:0},onGround:false};
+  for(var i3=0;i3<240;i3++){
+    cp.pos.y=3.4; cp.vel.y=0; cp.vel.x=0; cp.vel.z=-8;
+    physicsStep(cp,1/120,R,0.22);
+  }
+  results.push(((cp.pos.z<30*S)?'PASS':'FAIL')+
+    ' container-over endZ='+cp.pos.z.toFixed(1));
+  return results.join('\n');
+}
+if(location.hash.indexOf('colltest')>=0){
+  setTimeout(function(){
+    var pre=document.createElement('pre');
+    pre.id='collTestResults';
+    pre.style.cssText='position:fixed;inset:0;z-index:99999;background:#06121f;'+
+      'color:#bdefff;font:13px monospace;padding:16px;overflow:auto;'+
+      'white-space:pre-wrap';
+    try{ pre.textContent=runCollisionTests(); }
+    catch(err){ pre.textContent='COLLTEST ERROR: '+(err&&err.stack||err); }
+    document.body.appendChild(pre);
+  },600);
+}
+
 /* debug/testing hook (also lets the page be driven by automated checks) */
-window.__game={state:function(){return state;},start:startGame,
+window.__game={state:function(){return state;},start:startGame,collTest:runCollisionTests,
   player:player,game:game,enemies:enemies,shoot:tryShoot,jet:jetPress,
   grenade:throwGrenade,
   grenadeInfo:function(){return {count:grenadeState.count,max:GRENADE_MAX,
