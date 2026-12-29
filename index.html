@@ -1463,7 +1463,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.4</div>
+  <div class="verTag">v3.4.1</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -2645,6 +2645,8 @@ setTimeout(function(){
         ' float s=max(dot(normalize(vP),sd),0.0);'+
         ' c+=vec3(1.0,0.88,0.62)*pow(s,180.0)*14.0;'+   /* sooraj ka gola */
         ' c+=vec3(1.0,0.92,0.74)*pow(s,7.0)*0.55;'+     /* uske aas-paas ki garmi */
+        ' c+=vec3(0.10,0.05,0.0)*pow(1.0-abs(h),6.0);'+ /* kshitij ki halki garmi */
+        ' c+=vec3(1.0,0.85,0.55)*pow(s,36.0)*0.4*smoothstep(0.02,-0.25,h);'+ /* neeche samundar par sooraj ki lakeer, lohe par wahi jhalak */
         ' gl_FragColor=vec4(c,1.0); }'});
     envScene.add(new THREE.Mesh(skyGeo,skyMat));
     var pmrem=new THREE.PMREMGenerator(renderer);
@@ -2652,13 +2654,13 @@ setTimeout(function(){
     scene.environment=envTex;
     /* ambient halka rakho: zyada IBL rang pheeke kar deta hai,
        asli roshni sooraj se aaye, parchaai gehri rahe */
-    if('environmentIntensity' in scene) scene.environmentIntensity=0.62;
+    if('environmentIntensity' in scene) scene.environmentIntensity=0.66;
     if(typeof homeScene!=='undefined'&&homeScene) homeScene.environment=envTex;
     pmrem.dispose(); skyGeo.dispose(); skyMat.dispose();
   }catch(e){}
 },60);
 
-var composer=null, bloomPass=null, useComposer=true;
+var composer=null, bloomPass=null, useComposer=true, gradePass=null;
 try{
   if(isSoftwareGL) throw new Error('software gl');
   /* MSAA hamesha: unche ratio par 2x, neeche 4x — kinare saaf, bojh sambhla */
@@ -2677,12 +2679,20 @@ try{
      garmi aur parchaai mein halki thandak, kinaron par bahut
      halka andhera taaki beech ki ladai ubhre. Ek chhota sa pass,
      adaptive quality par composer ke saath khud band ho jata hai. */
-  var gradePass=new THREE.ShaderPass({
-    uniforms:{tDiffuse:{value:null}},
+  gradePass=new THREE.ShaderPass({
+    uniforms:{tDiffuse:{value:null},
+      uTexel:{value:new THREE.Vector2(1/window.innerWidth,1/window.innerHeight)}},
     vertexShader:'varying vec2 vUv; void main(){ vUv=uv;'+
       ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader:'uniform sampler2D tDiffuse; varying vec2 vUv;'+
+    fragmentShader:'uniform sampler2D tDiffuse; uniform vec2 uTexel; varying vec2 vUv;'+
       ' void main(){ vec3 c=texture2D(tDiffuse,vUv).rgb;'+
+      /* bareek detail ubharo (unsharp): kinare aur daane saaf,
+         bina resolution badhaye — 4 tap, kharcha na ke barabar */
+      ' vec3 blur=(texture2D(tDiffuse,vUv+vec2(uTexel.x*1.4,0.0)).rgb'+
+      '+texture2D(tDiffuse,vUv-vec2(uTexel.x*1.4,0.0)).rgb'+
+      '+texture2D(tDiffuse,vUv+vec2(0.0,uTexel.y*1.4)).rgb'+
+      '+texture2D(tDiffuse,vUv-vec2(0.0,uTexel.y*1.4)).rgb)*0.25;'+
+      ' c+=(c-blur)*0.34;'+
       ' float l=dot(c,vec3(0.2126,0.7152,0.0722));'+
       ' c=mix(vec3(l),c,1.22);'+                              /* rang gehre */
       ' c=(c-0.5)*1.09+0.5;'+                                /* contrast */
@@ -2690,6 +2700,9 @@ try{
       ' c=mix(c,c*vec3(1.05,1.01,0.94),smoothstep(0.55,1.0,l)*0.5);'+        /* roshni garam */
       ' float d=distance(vUv,vec2(0.5,0.5));'+
       ' c*=1.0-smoothstep(0.55,0.95,d)*0.16;'+                /* halka vignette */
+      /* dither: aasmaan ke rang mein seedhi-daar banding nahi */
+      ' float hash=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);'+
+      ' c+=(hash-0.5)/255.0;'+
       ' gl_FragColor=vec4(clamp(c,0.0,1.0),1.0); }'});
   composer.addPass(gradePass);
   composer.setSize(window.innerWidth,window.innerHeight);
@@ -2704,15 +2717,18 @@ window.addEventListener('resize',function(){
     homeCamera.updateProjectionMatrix();
   }
   renderer.setSize(window.innerWidth,window.innerHeight);
+  if(gradePass) gradePass.uniforms.uTexel.value.set(
+    1/(window.innerWidth*renderer.getPixelRatio()),
+    1/(window.innerHeight*renderer.getPixelRatio()));
   if(typeof framePodiumCamera==='function') framePodiumCamera();
   syncPixelRatio();
 });
 
 /* ── SUB-ROOM 09.3 — Roshni (sooraj, parchhai) ── */
 /* lights */
-var hemiLight=new THREE.HemisphereLight(0x8fc4e8,0x1a1030,0.62);
+var hemiLight=new THREE.HemisphereLight(0x8fc4e8,0x33291c,0.68); /* neeche se garam zameen-bounce, baingani andhera nahi */
 scene.add(hemiLight);
-var sun=new THREE.DirectionalLight(0xfff2d8,2.25);
+var sun=new THREE.DirectionalLight(0xfff2d8,2.35);
 sun.position.set(38,58,24);
 sun.castShadow=!isSoftwareGL;
 sun.shadow.mapSize.set(isSoftwareGL?1024:2048,isSoftwareGL?1024:2048);
@@ -2724,7 +2740,7 @@ sun.shadow.radius=2;
 scene.add(sun); scene.add(sun.target);
 var sunDir=new THREE.Vector3(0.5,0.85,0.35).normalize();
 var sunRight=new THREE.Vector3(1,0,0), sunUp=new THREE.Vector3(0,1,0);
-var rim=new THREE.DirectionalLight(0x3388ff,0.9); rim.position.set(-40,26,-44); scene.add(rim);
+var rim=new THREE.DirectionalLight(0x3388ff,1.05); rim.position.set(-40,26,-44); scene.add(rim);
 var coreLight=new THREE.PointLight(0x00c8ff,520,90,1.9); coreLight.position.set(0,17,0); scene.add(coreLight);
 var warmLight=new THREE.PointLight(0xff8c1a,420,70,1.9); warmLight.position.set(-30,9,28); scene.add(warmLight);
 
@@ -2743,42 +2759,210 @@ var warmLight=new THREE.PointLight(0xff8c1a,420,70,1.9); warmLight.position.set(
    hoti hai. Dhyaan: std() wala material baad mein badla nahi jata
    (flash/opacity wale material alag se bante hain). */
 var stdCache={};
-/* Bareek detail wali ek hi noise texture, saare std material
-   yahi baant-te hain: satah par halki khurdurapan (bump) aur
-   chamak mein jagah-jagah fark (roughness) — sapaat khilona
-   wala ehsaas khatam, load ek chhoti texture ka. */
-var detailTex=null;
-function getDetailTex(){
-  if(detailTex) return detailTex;
-  detailTex=canvasTex(256,256,function(g,w,h){
-    g.fillStyle='#b4b4b4'; g.fillRect(0,0,w,h);
-    var i,x,y,r;
-    for(i=0;i<5200;i++){ /* bareek daane */
-      var v=120+Math.random()*120|0;
-      g.fillStyle='rgba('+v+','+v+','+v+',0.55)';
-      g.fillRect(Math.random()*w,Math.random()*h,1.6,1.6);
+/* ── Update 3.4.1: detail ki doosri parat ──────────────────────────
+   Ek hi bareek height-field (512, kinare se kinara mila hua taaki
+   tile dikhe nahi) se do naap bante hain: normal map (satah ka
+   asal khurdurapan, roshni har daane par alag padti hai) aur
+   roughness map (ghisi jagah chamke, gaddhe wali jagah pheeki).
+   Ye jodi har std material aur har map-texture wale material ko
+   milti hai — deewaar, zameen, crate, bandook, armor sab par
+   2x bareek detail, par texture sirf ek jodi, load wahi purana.
+   Saath mein shader ki teen chhoti chaalein, bina koi extra pass:
+   kinaron par aasmaan ki halki rim roshni, neeche ki taraf gehra
+   hota rang (upar halka, neeche gehra), aur zameen ke paas
+   contact grime taaki cheez zameen se chipki lage, tairti nahi. */
+var detailCanvasPair=null;
+function detailCanvases(){
+  if(detailCanvasPair) return detailCanvasPair;
+  var S=isSoftwareGL?256:512;
+  /* pakka seed: har baar wahi detail, khel ka look badle nahi */
+  var seed=341341;
+  function rnd(){ seed=(seed*1664525+1013904223)>>>0; return seed/4294967296; }
+  var hgt=new Float32Array(S*S);
+  /* tileable value-noise, 6 parat: bade dhabbe se bareek daane tak */
+  var oct=[[4,0.30],[8,0.24],[16,0.18],[32,0.13],[64,0.09],[128,0.06]];
+  for(var oi=0;oi<oct.length;oi++){
+    var n=oct[oi][0],amp=oct[oi][1],grid=new Float32Array(n*n),gi;
+    for(gi=0;gi<n*n;gi++) grid[gi]=rnd();
+    var cell=S/n;
+    for(var y=0;y<S;y++){
+      var gy=y/cell,y0=Math.floor(gy),fy=gy-y0;
+      fy=fy*fy*(3-2*fy);
+      var rowA=(y0%n)*n,rowB=((y0+1)%n)*n;
+      for(var x=0;x<S;x++){
+        var gx=x/cell,x0=Math.floor(gx),fx=gx-x0;
+        fx=fx*fx*(3-2*fx);
+        var a=grid[rowA+(x0%n)],b=grid[rowA+((x0+1)%n)];
+        var c=grid[rowB+(x0%n)],d=grid[rowB+((x0+1)%n)];
+        hgt[y*S+x]+=amp*((a+(b-a)*fx)+((c+(d-c)*fx)-(a+(b-a)*fx))*fy);
+      }
     }
-    for(i=0;i<260;i++){ /* halke dhabbe / ghisav */
-      x=Math.random()*w; y=Math.random()*h; r=4+Math.random()*22;
-      var gr=g.createRadialGradient(x,y,0,x,y,r);
-      var dark=Math.random()<0.55;
-      gr.addColorStop(0,dark?'rgba(88,88,88,0.20)':'rgba(226,226,226,0.18)');
-      gr.addColorStop(1,'rgba(128,128,128,0)');
-      g.fillStyle=gr; g.beginPath(); g.arc(x,y,r,0,7); g.fill();
+  }
+  var i,x2,y2;
+  for(i=0;i<150;i++){ /* ghisav ke dhabbe, kinare paar bhi lapete hue */
+    var cx=rnd()*S,cy=rnd()*S,rad=5+rnd()*26,amt=(rnd()<0.55?-1:1)*(0.05+rnd()*0.10);
+    for(y2=-rad;y2<=rad;y2++)for(x2=-rad;x2<=rad;x2++){
+      var dd=(x2*x2+y2*y2)/(rad*rad);
+      if(dd>=1) continue;
+      var px=((cx+x2)%S+S)%S|0,py=((cy+y2)%S+S)%S|0;
+      hgt[py*S+px]+=amt*(1-dd)*(1-dd);
     }
-    g.strokeStyle='rgba(96,96,96,0.16)'; /* bareek kharonch */
-    for(i=0;i<130;i++){
-      x=Math.random()*w; y=Math.random()*h;
-      g.lineWidth=0.7; g.beginPath(); g.moveTo(x,y);
-      g.lineTo(x+(Math.random()-0.5)*36,y+(Math.random()-0.5)*10); g.stroke();
+  }
+  for(i=0;i<170;i++){ /* bareek kharonch */
+    var sx=rnd()*S,sy=rnd()*S,ang=rnd()*6.283,len=18+rnd()*80;
+    var dx=Math.cos(ang),dy=Math.sin(ang),dep=0.05+rnd()*0.09;
+    for(var st=0;st<len;st++){
+      var qx=((sx+dx*st)%S+S)%S|0,qy=((sy+dy*st)%S+S)%S|0;
+      hgt[qy*S+qx]-=dep;
+      if(qx+1<S) hgt[qy*S+qx+1]-=dep*0.5;
     }
-  });
-  detailTex.colorSpace=THREE.NoColorSpace; /* ye rang nahi, naap hai */
-  detailTex.wrapS=detailTex.wrapT=THREE.RepeatWrapping;
-  detailTex.repeat.set(3,3);
-  detailTex.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return detailTex;
+  }
+  var nCan=document.createElement('canvas'); nCan.width=nCan.height=S;
+  var rCan=document.createElement('canvas'); rCan.width=rCan.height=S;
+  var nCtx=nCan.getContext('2d'),rCtx=rCan.getContext('2d');
+  var nImg=nCtx.createImageData(S,S),rImg=rCtx.createImageData(S,S);
+  var STR=3.1; /* khurdurapan ki taakat */
+  for(var yy=0;yy<S;yy++)for(var xx=0;xx<S;xx++){
+    var idx=yy*S+xx;
+    var hl=hgt[yy*S+((xx-1+S)%S)],hr=hgt[yy*S+((xx+1)%S)];
+    var hu=hgt[((yy-1+S)%S)*S+xx],hd=hgt[((yy+1)%S)*S+xx];
+    var nx=(hl-hr)*STR,ny=(hd-hu)*STR;
+    var inv=1/Math.sqrt(nx*nx+ny*ny+1);
+    var o=idx*4;
+    nImg.data[o]=(nx*inv*0.5+0.5)*255;
+    nImg.data[o+1]=(ny*inv*0.5+0.5)*255;
+    nImg.data[o+2]=(inv*0.5+0.5)*255;
+    nImg.data[o+3]=255;
+    /* unchi ghisi jagah = zyada chamak (kam roughness),
+       gaddha = pheeka. Ausat ~0.72, material usi hisaab se
+       apna roughness upar rakhta hai taaki kul chamak wahi rahe. */
+    var rv=238-hgt[idx]*118;
+    rv=rv<120?120:(rv>245?245:rv);
+    rImg.data[o]=rImg.data[o+1]=rImg.data[o+2]=rv;
+    rImg.data[o+3]=255;
+  }
+  nCtx.putImageData(nImg,0,0); rCtx.putImageData(rImg,0,0);
+  detailCanvasPair={normal:nCan,rough:rCan};
+  return detailCanvasPair;
 }
+var detailTexCache={};
+function detailMaps(rx,ry){
+  /* repeat sirf 4 naap mein bandha hai, taaki ek hi canvas ki
+     mutthi-bhar copy GPU par jayein, har material ki alag nahi */
+  function bucket(v){
+    v=Math.max(2.5,Math.min(40,v*2.5));
+    return v<5.7?4:(v<11.3?8:(v<22.6?16:32));
+  }
+  var bx=bucket(rx||1),by=bucket(ry||1),key=bx+'x'+by;
+  var pair=detailTexCache[key];
+  if(!pair){
+    var can=detailCanvases();
+    function mk(cv){
+      var t=new THREE.CanvasTexture(cv);
+      t.colorSpace=THREE.NoColorSpace; /* ye rang nahi, naap hai */
+      t.wrapS=t.wrapT=THREE.RepeatWrapping;
+      t.repeat.set(bx,by);
+      t.anisotropy=isSoftwareGL?1:renderer.capabilities.getMaxAnisotropy();
+      return t;
+    }
+    pair={normal:mk(can.normal),rough:mk(can.rough)};
+    detailTexCache[key]=pair;
+  }
+  return pair;
+}
+/* Har material ko uski apni chamak + detail + rim/gradient.
+   Map-texture wale material (deewaar, zameen, armor, suit) khud
+   pakde jate hain; std() wale yahan haath se aate hain. Pardarshi
+   cheez (paani, sheesha, puddle) aur bina-map wali (twacha, baal,
+   jhanda) chhooti nahi — unka look jaisa hai waisa rahe. */
+function gfxEnhance(m,forced){
+  if(!m||m.userData.gfx341) return m;
+  if(!forced&&(!m.map||m.transparent)) return m;
+  m.userData.gfx341=true;
+  var maps=detailMaps(forced&&forced.repeat?forced.repeat:
+      (m.map?m.map.repeat.x:1),
+    forced&&forced.repeat?forced.repeat:(m.map?m.map.repeat.y:1));
+  if(!m.normalMap&&!m.flatShading){
+    m.normalMap=maps.normal;
+    var ns=forced?0.6:(m.bumpMap?0.36:0.45);
+    m.normalScale=new THREE.Vector2(ns,ns);
+  }
+  if(!m.roughnessMap){
+    m.roughnessMap=maps.rough;
+    /* roughnessMap guna karta hai: ausat chamak purani wali,
+       fark sirf jagah-jagah ka (ghisi jagah chamkegi) */
+    m.roughness=Math.min(1,m.roughness/0.72*0.97);
+  }
+  if(!forced){
+    /* har cheez ki apni aasmaan-chamak: loha zyada pakde,
+       khurdura patthar kam — ek jaisi chamak nakli lagti hai */
+    var env=(0.34+0.85*m.metalness)*(1.12-0.45*m.roughness);
+    m.envMapIntensity=Math.max(0.18,Math.min(1.15,env));
+  }
+  var rimStrength=(0.08+0.24*m.metalness)*(1.05-0.55*m.roughness);
+  var groundStrength=forced?0.13:0.20;
+  m.onBeforeCompile=function(shader){
+    shader.uniforms.uGfxRim={value:new THREE.Vector4(0.42,0.62,1.0,rimStrength)};
+    shader.uniforms.uGfxGround={value:groundStrength};
+    shader.vertexShader='varying vec3 vGfxWPos;\nvarying vec3 vGfxWNormal;\n'+
+      shader.vertexShader
+      .replace('#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\n'+
+        ' vec3 gfxWN=objectNormal;\n'+
+        ' #ifdef USE_INSTANCING\n  gfxWN=mat3(instanceMatrix)*gfxWN;\n #endif\n'+
+        ' vGfxWNormal=normalize(mat3(modelMatrix)*gfxWN);')
+      .replace('#include <project_vertex>',
+        '#include <project_vertex>\n'+
+        ' vec4 gfxWP=vec4(transformed,1.0);\n'+
+        ' #ifdef USE_INSTANCING\n  gfxWP=instanceMatrix*gfxWP;\n #endif\n'+
+        ' vGfxWPos=(modelMatrix*gfxWP).xyz;');
+    shader.fragmentShader=
+      'varying vec3 vGfxWPos;\nvarying vec3 vGfxWNormal;\n'+
+      'uniform vec4 uGfxRim;\nuniform float uGfxGround;\n'+
+      shader.fragmentShader
+      .replace('#include <map_fragment>',
+        '#include <map_fragment>\n'+
+        /* upar halka, neeche gehra: khadi satah zameen ke paas
+           gehri (contact grime), upar ki satah halki si khili,
+           neeche munh wali satah dabbi hui — cheez mein wazan */
+        ' float gfxVert=1.0-abs(vGfxWNormal.y);\n'+
+        ' float gfxContact=smoothstep(2.4,0.0,vGfxWPos.y)*'+
+        'smoothstep(0.25,0.75,gfxVert);\n'+
+        ' diffuseColor.rgb*=1.0-uGfxGround*gfxContact;\n'+
+        ' diffuseColor.rgb*=1.0+0.045*max(vGfxWNormal.y,0.0);\n'+
+        ' diffuseColor.rgb*=1.0-0.10*max(-vGfxWNormal.y,0.0);')
+      .replace('#include <opaque_fragment>',
+        /* kinaron par halki aasmaan-rim: cheez pichhle mahaul se
+           alag ubhre, khaaskar gehre rang ki bandook/armor */
+        ' float gfxFres=pow(1.0-saturate(dot(normalize(normal),'+
+        'normalize(vViewPosition))),3.0);\n'+
+        ' outgoingLight+=uGfxRim.rgb*(gfxFres*uGfxRim.a);\n'+
+        '#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey=function(){ return 'gfx341'; };
+  /* clone (bot armor, haath wali gun) par bhi yahi sajawat rahe,
+     warna aadhi cheezein purani aur aadhi nayi lagengi */
+  var origClone=m.clone;
+  m.clone=function(){
+    var c=origClone.call(this);
+    c.userData.gfx341=false;
+    return gfxEnhance(c,forced);
+  };
+  return m;
+}
+(function installGfxMaterialWrap(){
+  /* Map-texture wala har naya standard/physical material bante hi
+     saj jaye — isiliye baaki room chhedne ki zarurat hi nahi */
+  ['MeshStandardMaterial','MeshPhysicalMaterial'].forEach(function(name){
+    var Orig=THREE[name];
+    function Wrapped(opts){
+      var m=new Orig(opts);
+      return gfxEnhance(m);
+    }
+    Wrapped.prototype=Orig.prototype;
+    THREE[name]=Wrapped;
+  });
+})();
 /* ── SUB-ROOM 10.1 — Material cache ── */
 function std(color,rough,metal,emissive,ei){
   var key=color+'|'+(rough==null?0.45:rough)+'|'+(metal==null?0.55:metal)+
@@ -2788,20 +2972,15 @@ function std(color,rough,metal,emissive,ei){
     var mt=metal==null?0.55:metal;
     var rg=rough==null?0.45:rough;
     var glow=(ei||0)>0;
-    m=new THREE.MeshStandardMaterial({color:color,
-      /* roughnessMap naap ko guna karta hai, isliye asal naap
-         thoda upar taaki ausat chamak wahi rahe, fark jagah ka ho */
-      roughness:glow?rg:Math.min(1,rg*1.22),
+    m=new THREE.MeshStandardMaterial({color:color,roughness:rg,
       metalness:mt,emissive:emissive||0x000000,emissiveIntensity:ei||0,
       /* har cheez ki apni chamak: loha aasmaan pakde, patthar/
          rang-roghan halka — sab ek jaisa chamke to nakli lagta hai */
       envMapIntensity:0.34+0.78*mt});
     if(!glow){
-      var dt=getDetailTex();
-      m.bumpMap=dt; m.bumpScale=0.26;
-      m.roughnessMap=dt;
       /* rang halka gehra + bhara hua, ACES ki pheekapan ke khilaf */
       m.color.offsetHSL(0,0.035,-0.012);
+      gfxEnhance(m,{repeat:1.6});
     }
     stdCache[key]=m;
   }
@@ -2979,7 +3158,7 @@ function canvasTex(w,h,draw){
   var t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace;
   /* tedhi satah (zameen, samundar) door tak bareek rahe, dhundhli na ho */
-  t.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  t.anisotropy=isSoftwareGL?1:renderer.capabilities.getMaxAnisotropy();
   return t;
 }
 
@@ -6116,7 +6295,7 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.4</h2>'+
+    '<h2>UPDATE 3.4.1</h2>'+
     '<ul>'+
     '<li>Graphics improvement</li>'+
     '</ul>'+
