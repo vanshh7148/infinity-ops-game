@@ -100,6 +100,7 @@
         15.4  Character/gun chunna
         15.5  Gear + home jaankari
         15.6  Gun detail interface
+        15.7  Character detail interface
      ROOM 16 — PROFILE ROOM
         16.1  Profile data
         16.2  Quest / contract data
@@ -1465,7 +1466,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v4.0</div>
+  <div class="verTag">v4.1</div>
   <div class="loadoutTag" id="homeLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -1791,7 +1792,12 @@ setTimeout(function(){
    3D character hain, sab ki unchai 2.2 metre. Home par wahi
    character dikhta hai jo player ne select kiya hai, aur bots bhi
    inhi 12 characters se bante hain (Room 19).
-   Character models: vinish.dev (CC BY 4.0). */
+   Character models: vinish.dev (CC BY 4.0).
+   Update 4.1: har character ke detail number bhi yahin hain —
+   armorPts / movePct / jetRecharge / absorbPct aur perks wali
+   linein, jo character detail interface (15.7) mein dikhti hain.
+   Number asal taakat (hp/shield/speed/jet) ke hisaab se hain:
+   Tank bhaari aur dheema, Ghost/Killer halke aur tez. */
 var CHAR_HEIGHT=2.2;              /* har character ki unchai (metre) */
 var CHAR_RIG_H=1.95;              /* rig ke andar ki unchai (purana hisaab) */
 var CHAR_RIG_SCALE=CHAR_HEIGHT/CHAR_RIG_H;
@@ -1799,51 +1805,63 @@ var CLASSES=[
  {id:'fortune', model:'medic', hero:'SOLDIER OF FORTUNE', name:'Combat Medic',
   desc:'A fearless combat medic in white armour with teal lights. She patches the squad up and never backs down. Special: stronger pickups.',
   hp:115, shield:60, speed:8.6, dmg:1.05, fuel:100, jet:1.1, fireRate:0.92,
-  armor:0xf2f5f7, armor2:0x14b8a6, accent:0x14b8a6, visor:0x22d3ee, bulk:0.92, height:2.2, crest:'fin'},
+  armor:0xf2f5f7, armor2:0x14b8a6, accent:0x14b8a6, visor:0x22d3ee, bulk:0.92, height:2.2, crest:'fin', armorPts:149, movePct:0, jetRecharge:5.4, absorbPct:28,
+  perks:['+50% stronger pickups', '+5% weapon damage', '8% faster fire rate']},
  {id:'starship', model:'commander', hero:'STARSHIP ASSAULT', name:'Fleet Commander',
   desc:'The fleet commander himself — dark navy uniform, gold trim, calm under fire. Special: shield recharges twice as fast.',
   hp:140, shield:70, speed:7.9, dmg:1.15, fuel:95, jet:1.05,
-  armor:0x1e2a4a, armor2:0xc9a227, accent:0xc9a227, visor:0xf5c542, bulk:1.0, height:2.2, crest:'starship'},
+  armor:0x1e2a4a, armor2:0xc9a227, accent:0xc9a227, visor:0xf5c542, bulk:1.0, height:2.2, crest:'starship', armorPts:179, movePct:-8, jetRecharge:5.7, absorbPct:32,
+  perks:['Shield recharges twice as fast', '+15% weapon damage', 'Heavy command armour']},
  {id:'killer', model:'stealth', hero:'KILLER', name:'Stealth Operative',
   desc:'A silent operative in a black suit with cyan light lines. You never see her coming. Special: deadliest headshots.',
   hp:100, shield:50, speed:9.2, dmg:1.35, fuel:110, jet:1.12, fireRate:0.9,
-  armor:0x111318, armor2:0x1f2937, accent:0x22d3ee, visor:0x22d3ee, bulk:0.9, height:2.2, crest:'hood'},
+  armor:0x111318, armor2:0x1f2937, accent:0x22d3ee, visor:0x22d3ee, bulk:0.9, height:2.2, crest:'hood', armorPts:128, movePct:7, jetRecharge:5.2, absorbPct:22,
+  perks:['+35% weapon damage', '10% faster fire rate', 'Silent, fast stealth movement']},
  {id:'tank', model:'heavy', hero:'TANK', name:'Heavy Trooper',
   desc:'A mountain of black armour with a burning red visor. Slow, but almost impossible to put down. Special: reduced damage taken.',
   hp:200, shield:95, speed:6.5, dmg:1.2, fuel:70, jet:0.85,
-  armor:0x2b3038, armor2:0x3f4652, accent:0xff2d2d, visor:0xff2d2d, bulk:1.3, height:2.2, crest:'horns'},
+  armor:0x2b3038, armor2:0x3f4652, accent:0xff2d2d, visor:0xff2d2d, bulk:1.3, height:2.2, crest:'horns', armorPts:251, movePct:-24, jetRecharge:6.5, absorbPct:40,
+  perks:['Absorbs 15% of incoming damage', '+20% weapon damage', 'Massive 200 HP armour pool']},
  {id:'vanguard', model:'trooper', hero:'VOID VANGUARD', name:'Assault Trooper',
   desc:'The all-round assault trooper in white and blue armour. Fastest jetpack, perfect balance. Special: fastest reload.',
   hp:125, shield:60, speed:8.2, dmg:1.1, fuel:100, jet:1.15,
-  armor:0xf4f6f8, armor2:0x2563eb, accent:0x2563eb, visor:0x3b82f6, bulk:1.02, height:2.2, crest:'fin'},
+  armor:0xf4f6f8, armor2:0x2563eb, accent:0x2563eb, visor:0x3b82f6, bulk:1.02, height:2.2, crest:'fin', armorPts:157, movePct:-5, jetRecharge:5.1, absorbPct:27,
+  perks:['Balanced assault armour', '+10% weapon damage', 'Strong jetpack for rooftop fights']},
  {id:'deadeye', model:'sniper', hero:'DEADEYE', name:'Sniper',
   desc:'A hooded sniper in green armour. One clean shot from across the dam. Special: quickest scope.',
   hp:95, shield:45, speed:8.8, dmg:1.5, fuel:90, jet:1.05, fireRate:0.95,
-  armor:0x4a5d23, armor2:0x2f3a1a, accent:0xa3e635, visor:0xa3e635, bulk:0.9, height:2.2, crest:'hood'},
+  armor:0x4a5d23, armor2:0x2f3a1a, accent:0xa3e635, visor:0xa3e635, bulk:0.9, height:2.2, crest:'hood', armorPts:119, movePct:2, jetRecharge:5.5, absorbPct:20,
+  perks:['+50% weapon damage', '5% faster fire rate', 'Built for long-range eliminations']},
  {id:'skyace', model:'pilot', hero:'SKY ACE', name:'Dropship Pilot',
   desc:'A dropship pilot who treats the jetpack like a second home. Special: biggest fuel tank.',
   hp:105, shield:55, speed:8.4, dmg:1.0, fuel:130, jet:1.3,
-  armor:0x3d4f63, armor2:0x27364a, accent:0xfacc15, visor:0xfacc15, bulk:0.95, height:2.2, crest:'antenna'},
+  armor:0x3d4f63, armor2:0x27364a, accent:0xfacc15, visor:0xfacc15, bulk:0.95, height:2.2, crest:'antenna', armorPts:136, movePct:-2, jetRecharge:4.6, absorbPct:24,
+  perks:['Biggest jetpack fuel tank', 'Strongest jetpack boost', 'At home in the air']},
  {id:'forge', model:'engineer', hero:'FORGE', name:'Combat Engineer',
   desc:'A combat engineer in orange armour who keeps the whole squad flying. Special: tougher shield.',
   hp:130, shield:65, speed:7.6, dmg:1.05, fuel:95, jet:1.0,
-  armor:0xe86a17, armor2:0x9aa3ad, accent:0xffb020, visor:0xffb020, bulk:1.08, height:2.2, crest:'fin'},
+  armor:0xe86a17, armor2:0x9aa3ad, accent:0xffb020, visor:0xffb020, bulk:1.08, height:2.2, crest:'fin', armorPts:166, movePct:-12, jetRecharge:5.8, absorbPct:30,
+  perks:['Tougher shield', '+5% weapon damage', 'Engineer armour built to last']},
  {id:'ghost', model:'recon', hero:'GHOST', name:'Recon Scout',
   desc:'A recon scout with green optics — fastest feet on the battlefield. Special: quickest trigger.',
   hp:92, shield:48, speed:9.6, dmg:1.15, fuel:105, jet:1.18, fireRate:0.85,
-  armor:0x8b95a1, armor2:0x556b2f, accent:0x4ade80, visor:0x4ade80, bulk:0.88, height:2.2, crest:'antenna'},
+  armor:0x8b95a1, armor2:0x556b2f, accent:0x4ade80, visor:0x4ade80, bulk:0.88, height:2.2, crest:'antenna', armorPts:118, movePct:12, jetRecharge:5.0, absorbPct:21,
+  perks:['Fastest feet on the battlefield', '15% faster fire rate', '+15% weapon damage']},
  {id:'shock', model:'shock', hero:'SHOCKWAVE', name:'Shock Trooper',
   desc:'A red-armoured shock trooper with an energy shield. First through every door. Special: heavy damage.',
   hp:160, shield:80, speed:7.2, dmg:1.25, fuel:80, jet:0.95,
-  armor:0xb91c1c, armor2:0x7f1d1d, accent:0x38bdf8, visor:0x111827, bulk:1.18, height:2.2, crest:'horns'},
+  armor:0xb91c1c, armor2:0x7f1d1d, accent:0x38bdf8, visor:0x111827, bulk:1.18, height:2.2, crest:'horns', armorPts:204, movePct:-16, jetRecharge:6.1, absorbPct:36,
+  perks:['+25% weapon damage', 'Heavy 160 HP shock armour', 'First through every door']},
  {id:'titan', model:'exo', hero:'EXO TITAN', name:'Exo-Suit Soldier',
   desc:'A soldier inside a powered exo-suit with an orange visor. Every step shakes the deck. Special: huge health pool.',
   hp:185, shield:90, speed:6.8, dmg:1.3, fuel:75, jet:0.9,
-  armor:0x343a44, armor2:0x59616b, accent:0xff8c1a, visor:0xff8c1a, bulk:1.35, height:2.2, crest:'horns'},
+  armor:0x343a44, armor2:0x59616b, accent:0xff8c1a, visor:0xff8c1a, bulk:1.35, height:2.2, crest:'horns', armorPts:234, movePct:-21, jetRecharge:6.3, absorbPct:38,
+  perks:['Huge 185 HP health pool', '+30% weapon damage', 'Powered exo-suit armour']},
  {id:'legion', model:'desert', hero:'SAND LEGIONNAIRE', name:'Desert Legionnaire',
   desc:'A desert legionnaire in sand-coloured armour, built for the longest fights. Special: balanced endurance.',
   hp:135, shield:60, speed:7.8, dmg:1.1, fuel:100, jet:1.05,
-  armor:0xd9c49a, armor2:0xb39b6d, accent:0xd97706, visor:0x92400e, bulk:1.05, height:2.2, crest:'fin'}
+  armor:0xd9c49a, armor2:0xb39b6d, accent:0xd97706, visor:0x92400e, bulk:1.05, height:2.2, crest:'fin', armorPts:165, movePct:-9, jetRecharge:5.6, absorbPct:29,
+  perks:['Balanced endurance', '+10% weapon damage', 'Built for the longest fights']}
 ];
 /* ── SUB-ROOM 04.2 — Character model library (3D model + animation) ──
    Har model apni alag file mein hai (assets/models/), jo
@@ -6036,7 +6054,7 @@ function updateHomeScene(dt,t){
 /* ══════════════════════════════════════════════════════════════════════════
    ROOM 15 — HOME + EQUIPMENT SCREEN ROOM
    Home aur equipment screen ka kaam
-   Sub-room: 15.1 Toast + character/gun art  ·  15.2 Loadout dikhana  ·  15.3 Equipment screen banana  ·  15.4 Character/gun chunna  ·  15.5 Gear + home jaankari  ·  15.6 Gun detail interface
+   Sub-room: 15.1 Toast + character/gun art  ·  15.2 Loadout dikhana  ·  15.3 Equipment screen banana  ·  15.4 Character/gun chunna  ·  15.5 Gear + home jaankari  ·  15.6 Gun detail interface  ·  15.7 Character detail interface
    NIYAM: is cheez ko theek karna ho to sirf isi room mein haath lagao,
    dusre room ko mat chhedo — tabhi dusri cheez nahi bigdegi.
    ══════════════════════════════════════════════════════════════════════════ */
@@ -6142,7 +6160,7 @@ function renderEquipment(){
     renderEquipment();
   });
   left.appendChild(cyc);
-  /* right upar: chuna character dabba — dabane par character picker khulta hai */
+  /* right upar: chuna character dabba — dabane par character detail (15.7) khulta hai */
   var c=selectedCharacter();
   var cs=$('equipCharSlot');
   cs.setAttribute('aria-label','Character '+c.hero+', '+c.name+'. Tap to change');
@@ -6168,8 +6186,7 @@ function renderEquipment(){
       '<div class="cardName">'+def.hero+'</div>'+
       '<div class="cardSub">'+def.name+' · HP '+def.hp+' · Shield '+def.shield+'<br>'+def.desc+'</div>';
     b.addEventListener('click',function(){
-      selectCharacter(i);
-      $('charPicker').classList.add('hidden');
+      openCharDetail(i);
     });
     pg.appendChild(b);
   });
@@ -6235,8 +6252,7 @@ function closeEquipment(){
 $('btnEquipment').addEventListener('click',openEquipment);
 $('btnEquipmentBack').addEventListener('click',closeEquipment);
 $('equipCharSlot').addEventListener('click',function(){
-  initAudio(); sfx.ui();
-  $('charPicker').classList.remove('hidden');
+  openCharDetail(selClass);
 });
 $('btnPickerClose').addEventListener('click',function(){
   initAudio(); sfx.ui();
@@ -6698,6 +6714,348 @@ function closeGunDetail(){
   if(gunDetailEl) gunDetailEl.classList.remove('open');
   if(gdBuilt&&gdBuilt.instance) gdBuilt.instance.active=false;
 }
+
+/* ── SUB-ROOM 15.7 — Character detail interface (photo wala look) ──
+   Equipment mein character par click karte hi ye screen khulti hai,
+   bilkul gun detail (15.6) ki tarah: beech mein character ka bada
+   ghumta hua 3D model (ungli se ghumao bhi), upar uska naam,
+   dayein Armor / Movement / Jetpack recharge / Damage Absorption,
+   bayein uski khaasiyat wali star linein, neeche saare 12 character
+   ki patti aur Use button. Jo character Use karo wahi home par
+   khada dikhega aur battle mein tumhare saath jayega. Design photo
+   se prerit hai, par saare character, naam aur number humare apne
+   hain (Room 04) — koi keemat, lock ya upgrade nahi, sab free. */
+var charDetailEl=null, charDetailIdx=0, charDetailOpen=false;
+var cdRenderer=null, cdScene=null, cdCamera=null, cdHolder=null;
+var cdCache={}, cdEntry=null, cdYaw=0.15, cdPitch=0;
+var cdDrag=null, cdLastDragT=0, cdLoopToken=0, cdLastT=0;
+var CD_SHORT={fortune:'FORTUNE',starship:'STARSHIP',killer:'KILLER',
+  tank:'TANK',vanguard:'VANGUARD',deadeye:'DEADEYE',skyace:'SKY ACE',
+  forge:'FORGE',ghost:'GHOST',shock:'SHOCKWAVE',titan:'EXO TITAN',
+  legion:'LEGION'};
+function injectCharDetailStyle(){
+  if(document.getElementById('charDetailStyle')) return;
+  var st=document.createElement('style');
+  st.id='charDetailStyle';
+  st.textContent=[
+  '#charDetail{position:fixed;inset:0;z-index:26;display:none;',
+  'flex-direction:column;color:#eaf4ff;overflow:hidden;',
+  'background:radial-gradient(ellipse 46% 58% at 50% 46%,',
+  'rgba(46,104,196,.42),rgba(10,22,44,.55) 52%,rgba(3,7,15,.94) 78%),',
+  'linear-gradient(180deg,rgba(3,6,12,.94),rgba(5,10,20,.97));',
+  'backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}',
+  '#charDetail.open{display:flex}',
+  '.cdTop{display:flex;align-items:center;gap:12px;',
+  'padding:calc(8px + env(safe-area-inset-top,0px)) 14px 4px}',
+  '.cdBack{width:46px;height:46px;flex:none;display:grid;place-items:center;',
+  'color:#fff;background:rgba(10,24,44,.75);border:1px solid rgba(150,220,255,.4);',
+  'font-size:26px;line-height:1}',
+  '.cdTopLabel{font-size:12.5px;font-weight:800;letter-spacing:.3em;',
+  'color:#ffd740;text-shadow:0 1px 6px rgba(0,30,70,.85)}',
+  '.cdMid{flex:1;min-height:0;display:flex;align-items:stretch;gap:8px;',
+  'padding:0 18px;position:relative}',
+  '.cdPerks{width:min(300px,26vw);flex:none;display:flex;flex-direction:column;',
+  'justify-content:flex-end;gap:11px;padding-bottom:16px}',
+  '.cdPerk{display:flex;gap:9px;align-items:baseline;',
+  'font-size:clamp(13px,2.5vh,16.5px);font-weight:600;line-height:1.25;',
+  'color:#e8f2fb;text-shadow:0 1px 5px rgba(0,0,0,.8)}',
+  '.cdPerk i{font-style:normal;color:#ffd740;font-size:.92em;flex:none}',
+  '.cdStageWrap{flex:1;min-width:0;display:flex;flex-direction:column}',
+  '.cdName{text-align:center;font-family:Orbitron,sans-serif;',
+  'font-size:clamp(20px,4vh,32px);font-weight:800;letter-spacing:.05em;',
+  'color:#ffc233;text-shadow:0 2px 16px rgba(255,150,0,.4);padding-top:2px;',
+  'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '.cdRole{text-align:center;font-size:12px;font-weight:800;',
+  'letter-spacing:.34em;color:#9fd8f5;margin-top:1px}',
+  '.cdStage{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab}',
+  '.cdStage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
+  '.cdLoad{position:absolute;inset:0;display:grid;place-items:center;',
+  'pointer-events:none}',
+  '.cdLoad img{max-width:56%;max-height:82%;object-fit:contain;',
+  'filter:drop-shadow(0 14px 26px rgba(0,0,0,.65))}',
+  '.cdLoad span{position:absolute;bottom:8%;font-size:12px;font-weight:800;',
+  'letter-spacing:.3em;color:#9fd8f5}',
+  '.cdHint{text-align:center;font-size:11.5px;font-weight:700;',
+  'letter-spacing:.22em;color:rgba(159,216,245,.75);padding:2px 0 4px}',
+  '.cdStats{width:min(300px,26vw);flex:none;display:flex;flex-direction:column;',
+  'justify-content:center;gap:clamp(11px,2.8vh,24px)}',
+  '.cdStatRow{display:flex;align-items:baseline;justify-content:space-between;',
+  'gap:12px;padding-bottom:7px;border-bottom:1px solid rgba(150,220,255,.14)}',
+  '.cdStatRow span{font-size:clamp(13px,2.5vh,17px);font-weight:600;color:#c7dcee}',
+  '.cdStatRow b{font-size:clamp(15px,2.9vh,20px);font-weight:800;color:#fff;',
+  'font-variant-numeric:tabular-nums;white-space:nowrap}',
+  '.cdActions{display:flex;justify-content:center;padding:4px 14px 8px}',
+  '.cdUse{min-width:min(240px,36vw);min-height:52px;padding:10px 30px;',
+  'font-size:19px;font-weight:700;letter-spacing:.04em;color:#0a1420;',
+  'background:linear-gradient(180deg,#ffffff,#d7e6f2);border:none}',
+  '.cdUse.equipped{background:linear-gradient(180deg,#ffe082,#ffb300);color:#231300}',
+  '.cdUse:active{transform:scale(.975)}',
+  '.cdStrip{display:flex;gap:6px;padding:0 10px',
+  'calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}',
+  '.cdCard{flex:1;min-width:0;padding:5px 6px 15px;text-align:left;color:#eaf7ff;',
+  'background:linear-gradient(160deg,rgba(10,26,48,.88),rgba(4,12,26,.92));',
+  'border:1px solid rgba(150,220,255,.2);border-top:3px solid rgba(150,220,255,.25);',
+  'position:relative}',
+  '.cdCard.sel{border-color:#57e6ff;border-top-color:#57e6ff;',
+  'background:linear-gradient(160deg,rgba(18,52,88,.95),rgba(6,20,40,.95));',
+  'box-shadow:0 0 18px rgba(0,200,255,.3)}',
+  '.cdCard .cdCardName{font-size:9.5px;font-weight:900;letter-spacing:.04em;',
+  'color:#ffd740;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+  '.cdCard img{width:100%;height:clamp(38px,9vh,62px);object-fit:contain;',
+  'display:block;filter:drop-shadow(0 5px 8px rgba(0,0,0,.55))}',
+  '.cdCard .cdEq{position:absolute;left:5px;bottom:3px;font-size:9.5px;',
+  'font-weight:900;letter-spacing:.06em;color:#2ee66b;display:none;',
+  'text-shadow:0 1px 4px rgba(0,0,0,.85)}',
+  '.cdCard.equipped .cdEq{display:block}',
+  '@media (max-aspect-ratio:1/1){',
+  '.cdPerks{width:30vw}.cdStats{width:30vw}',
+  '.cdName{font-size:16px;white-space:normal;line-height:1.15}',
+  '.cdRole{font-size:10px;letter-spacing:.18em}',
+  '.cdHint{font-size:10px;letter-spacing:.14em}',
+  '.cdPerk{font-size:12px}.cdStatRow span{font-size:12px}',
+  '.cdStrip{overflow-x:auto}.cdCard{flex:none;width:66px}',
+  '.cdCard .cdCardName{font-size:9px}}',
+  '@media (max-height:430px){',
+  '.cdPerks{gap:7px;padding-bottom:8px}.cdPerk{font-size:12.5px}',
+  '.cdStats{gap:9px}.cdUse{min-height:44px;font-size:16px;padding:7px 20px}',
+  '.cdCard img{height:36px}.cdCard{padding-bottom:13px}}'
+  ].join('');
+  document.head.appendChild(st);
+}
+function buildCharDetail(){
+  injectCharDetailStyle();
+  if(charDetailEl) return;
+  charDetailEl=document.createElement('div');
+  charDetailEl.id='charDetail';
+  charDetailEl.setAttribute('role','dialog');
+  charDetailEl.setAttribute('aria-label','Character details');
+  charDetailEl.innerHTML=
+    '<div class="cdTop">'+
+      '<button class="cdBack" id="cdBack" aria-label="Back to equipment">‹</button>'+
+      '<div class="cdTopLabel">CHARACTER</div>'+
+    '</div>'+
+    '<div class="cdMid">'+
+      '<div class="cdPerks" id="cdPerks"></div>'+
+      '<div class="cdStageWrap">'+
+        '<div class="cdName" id="cdName"></div>'+
+        '<div class="cdRole" id="cdRole"></div>'+
+        '<div class="cdStage" id="cdStage">'+
+          '<div class="cdLoad" id="cdLoad"><img id="cdLoadImg" alt="">'+
+          '<span>LOADING 3D MODEL</span></div>'+
+        '</div>'+
+        '<div class="cdHint">DRAG TO ROTATE</div>'+
+      '</div>'+
+      '<div class="cdStats" id="cdStats"></div>'+
+    '</div>'+
+    '<div class="cdActions">'+
+      '<button class="cdUse" id="cdUse">Use</button>'+
+    '</div>'+
+    '<div class="cdStrip" id="cdStrip"></div>';
+  document.body.appendChild(charDetailEl);
+  /* neeche saare 12 character ki patti (tasveer + naam) */
+  var strip=$('cdStrip');
+  CLASSES.forEach(function(def,i){
+    var b=document.createElement('button');
+    b.className='cdCard'; b.dataset.i=i;
+    b.setAttribute('aria-label','View '+def.hero);
+    b.innerHTML='<div class="cdCardName">'+(CD_SHORT[def.id]||def.hero)+'</div>'+
+      '<img alt=""><span class="cdEq">✓ Equipped</span>';
+    var img=b.querySelector('img');
+    if(HERO_IMGS[i]&&HERO_IMGS[i].indexOf('blob:')===0) img.src=HERO_IMGS[i];
+    else loadHeroImg(i).then(function(url){ if(url) img.src=url; });
+    b.addEventListener('click',function(){ setCharDetail(i); sfx.ui(); });
+    strip.appendChild(b);
+  });
+  $('cdBack').addEventListener('click',function(){
+    initAudio(); sfx.back(); closeCharDetail();
+  });
+  $('cdUse').addEventListener('click',function(){
+    initAudio();
+    if(charDetailIdx!==selClass) selectCharacter(charDetailIdx);
+    else sfx.select();
+    closeCharDetail();
+  });
+  /* ungli se ghumao */
+  var stage=$('cdStage');
+  stage.addEventListener('pointerdown',function(e){
+    cdDrag={x:e.clientX,y:e.clientY};
+    cdLastDragT=performance.now();
+    try{ stage.setPointerCapture(e.pointerId); }catch(err){}
+  });
+  stage.addEventListener('pointermove',function(e){
+    if(!cdDrag) return;
+    cdYaw+=(e.clientX-cdDrag.x)*0.011;
+    cdPitch=clamp(cdPitch+(e.clientY-cdDrag.y)*0.004,-0.32,0.32);
+    cdDrag={x:e.clientX,y:e.clientY};
+    cdLastDragT=performance.now();
+  });
+  var endDrag=function(){ cdDrag=null; cdLastDragT=performance.now(); };
+  stage.addEventListener('pointerup',endDrag);
+  stage.addEventListener('pointercancel',endDrag);
+  window.addEventListener('resize',function(){
+    if(charDetailOpen) sizeCharDetail();
+  });
+  document.addEventListener('keydown',function(e){
+    if(charDetailOpen&&e.code==='Escape') closeCharDetail();
+  });
+}
+function ensureCharDetailScene(){
+  if(cdRenderer) return;
+  var stage=$('cdStage');
+  cdRenderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  cdRenderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+  cdRenderer.toneMapping=THREE.ACESFilmicToneMapping;
+  cdRenderer.toneMappingExposure=1.12;
+  cdRenderer.outputColorSpace=THREE.SRGBColorSpace;
+  stage.insertBefore(cdRenderer.domElement,stage.firstChild);
+  cdScene=new THREE.Scene();
+  if(scene.environment) cdScene.environment=scene.environment;
+  if('environmentIntensity' in cdScene) cdScene.environmentIntensity=0.6;
+  cdCamera=new THREE.PerspectiveCamera(36,1.2,0.05,60);
+  cdCamera.position.set(0,0.08,4);
+  cdCamera.lookAt(0,0,0);
+  cdScene.add(new THREE.HemisphereLight(0xbfe4ff,0x141c28,0.95));
+  var key=new THREE.DirectionalLight(0xfff1d6,3.1);
+  key.position.set(2.5,3.5,3); cdScene.add(key);
+  var rim=new THREE.DirectionalLight(0x35c8ff,2.2);
+  rim.position.set(-3,1.8,-2.6); cdScene.add(rim);
+  var warm=new THREE.DirectionalLight(0xff9a3c,0.8);
+  warm.position.set(3,0.6,-2.2); cdScene.add(warm);
+  /* character ke peeche neela gola, pairon ke neeche chamakti ring */
+  var glowTex=canvasTex(256,256,function(g){
+    var gr=g.createRadialGradient(128,128,4,128,128,128);
+    gr.addColorStop(0,'rgba(90,170,255,0.55)');
+    gr.addColorStop(0.55,'rgba(40,110,230,0.22)');
+    gr.addColorStop(1,'rgba(0,60,160,0)');
+    g.fillStyle=gr; g.fillRect(0,0,256,256);
+  });
+  var glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,
+    transparent:true,depthWrite:false}));
+  glow.scale.set(3.8,3.8,1); glow.position.set(0,0.05,-1.3);
+  cdScene.add(glow);
+  var ring=new THREE.Mesh(new THREE.TorusGeometry(0.66,0.016,8,64),
+    std(0x06303d,0.3,0.2,0x00c8ff,1.6));
+  ring.rotation.x=Math.PI/2; ring.position.y=-1.09;
+  cdScene.add(ring);
+  cdHolder=new THREE.Group();
+  cdScene.add(cdHolder);
+}
+function sizeCharDetail(){
+  if(!cdRenderer) return;
+  var stage=$('cdStage');
+  var w=Math.max(50,stage.clientWidth), h=Math.max(50,stage.clientHeight);
+  cdRenderer.setSize(w,h,false);
+  cdCamera.aspect=w/h;
+  /* poora character (2.2 metre) frame mein fit ho — portrait mein
+     camera peeche, landscape mein paas, taaki bada dikhe par kate nahi */
+  var tanF=Math.tan(cdCamera.fov*Math.PI/360);
+  var distH=1.28/tanF;
+  var distW=0.85/(tanF*Math.max(0.35,cdCamera.aspect));
+  cdCamera.position.z=Math.max(2.8,Math.min(7,Math.max(distH,distW)));
+  cdCamera.updateProjectionMatrix();
+}
+/* detail wala rig: wahi asli model + Idle animation, gun chhupi hui
+   (photo ki tarah khada character), jetpack peeche dikhta hai.
+   Har character ka rig ek baar banta hai, phir wahi reuse hota hai. */
+function cdRigFor(i){
+  if(cdCache[i]) return cdCache[i];
+  var built=buildCharacterRig(i,{team:'none',gunDef:selectedGun(),
+    keep:true});
+  built.blob.visible=false;
+  built.gunGroup.visible=false;
+  built.flames.forEach(function(f){ f.visible=false; });
+  built.entry.poseFn=function(){
+    return {speed:0,aimWeight:0,aimPitch:0,headYaw:0};
+  };
+  built.group.position.y=-1.09;
+  cdCache[i]=built;
+  return built;
+}
+function setCharDetail(i){
+  charDetailIdx=i;
+  var def=CLASSES[i];
+  ensureCharDetailScene();
+  sizeCharDetail();
+  $('cdName').textContent=def.hero;
+  $('cdRole').textContent=def.name.toUpperCase();
+  var moveTxt=(def.movePct>0?'+':'')+def.movePct+'%';
+  var rows=[
+    ['Armor',def.armorPts],
+    ['Movement',moveTxt],
+    ['Jetpack recharge',def.jetRecharge.toFixed(1)+' s'],
+    ['Damage Absorption',def.absorbPct+'%']
+  ];
+  $('cdStats').innerHTML=rows.map(function(r){
+    return '<div class="cdStatRow"><span>'+r[0]+'</span><b>'+r[1]+
+      '</b></div>';
+  }).join('');
+  $('cdPerks').innerHTML=(def.perks||[]).map(function(p){
+    return '<div class="cdPerk"><i>★</i><span>'+p+'</span></div>';
+  }).join('');
+  var use=$('cdUse');
+  use.textContent=(i===selClass)?'Equipped ✓':'Use';
+  use.classList.toggle('equipped',i===selClass);
+  Array.prototype.forEach.call($('cdStrip').children,function(el,j){
+    el.classList.toggle('sel',j===i);
+    el.classList.toggle('equipped',j===selClass);
+    if(j===i&&el.scrollIntoView)
+      el.scrollIntoView({block:'nearest',inline:'nearest'});
+  });
+  /* 3D model: chuna character beech mein, baaki rig scene se bahar
+     (taaki band screen par animation ka bojh na pade) */
+  while(cdHolder.children.length) cdHolder.remove(cdHolder.children[0]);
+  var built=cdRigFor(i);
+  cdEntry=built.entry;
+  cdHolder.add(built.group);
+  loadCharModel(i);
+  var loadEl=$('cdLoad'), li=$('cdLoadImg');
+  if(HERO_IMGS[i]&&HERO_IMGS[i].indexOf('blob:')===0) li.src=HERO_IMGS[i];
+  else loadHeroImg(i).then(function(url){
+    if(url&&charDetailIdx===i) li.src=url;
+  });
+  loadEl.style.display=(cdEntry.modelIdx===i)?'none':'';
+  cdYaw=0.15; cdPitch=0; cdLastDragT=0;
+}
+function charDetailLoop(token){
+  if(!charDetailOpen||token!==cdLoopToken) return;
+  requestAnimationFrame(function(){ charDetailLoop(token); });
+  var nowMs=performance.now();
+  var dt=Math.min(0.05,(nowMs-cdLastT)/1000||0.016);
+  cdLastT=nowMs;
+  /* apne aap dheere ghumta hai; ungli se ghumane ke baad thodi der rukta hai */
+  if(!cdDrag&&!reduced&&nowMs-cdLastDragT>2600) cdYaw+=dt*0.5;
+  if(cdHolder){
+    cdHolder.rotation.y=cdYaw;
+    cdHolder.rotation.x=cdPitch;
+  }
+  if(cdEntry&&cdEntry.modelIdx===charDetailIdx){
+    var loadEl=$('cdLoad');
+    if(loadEl.style.display!=='none') loadEl.style.display='none';
+  }
+  if(cdRenderer&&cdScene&&cdCamera)
+    cdRenderer.render(cdScene,cdCamera);
+}
+function openCharDetail(i){
+  initAudio();
+  buildCharDetail();
+  $('charPicker').classList.add('hidden');
+  charDetailOpen=true;
+  charDetailEl.classList.add('open');
+  setCharDetail(i);
+  cdLastT=performance.now();
+  charDetailLoop(++cdLoopToken);
+  sfx.ui();
+}
+function closeCharDetail(){
+  charDetailOpen=false;
+  cdLoopToken++;
+  if(charDetailEl) charDetailEl.classList.remove('open');
+  /* rig scene se bahar — band screen par animation nahi chalegi */
+  if(cdHolder) while(cdHolder.children.length)
+    cdHolder.remove(cdHolder.children[0]);
+  cdEntry=null;
+}
+
 /* home ke peeche gehra premium shade (canvas ke upar, UI ke neeche) */
 injectGunDetailStyle();
 (function(){
@@ -7083,8 +7441,8 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 4.0</h2>'+
-    '<p>New guns and improvements</p>'+
+    '<h2>UPDATE 4.1</h2>'+
+    '<p>Improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
