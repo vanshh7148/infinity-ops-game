@@ -2562,9 +2562,17 @@ var cullSprites=[];  // door par chhupne wali glow sprite {obj,x,z}
 var mapDefs={};
 var mapBuilders={};
 var curMap=null, buildCtx=null;
-function addBlocker(x,z,w,d,top,bottom){
+function addBlocker(x,z,w,d,top,bottom,navSkip){
   (buildCtx?buildCtx.blockers:blockers).push(
-    {minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,top:top,bottom:bottom||0});
+    {minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2,top:top,bottom:bottom||0,
+     navSkip:!!navSkip});
+}
+/* tedhi (rotated) cheez ka solid dabba: uske ghume hue aakar ko
+   poori tarah dhakne wala AABB — tedha crate/container/deewaar
+   bhi aar-paar nahi hoga */
+function addBlockerRot(x,z,w,d,ry,top,bottom,navSkip){
+  var c=Math.abs(Math.cos(ry||0)),s=Math.abs(Math.sin(ry||0));
+  addBlocker(x,z,w*c+d*s,w*s+d*c,top,bottom,navSkip);
 }
 
 /* ---------- procedural textures ---------- */
@@ -2856,7 +2864,12 @@ function mBox(w,h,d,mat,x,y,z,o){
   m.castShadow=o.shadow!==false; m.receiveShadow=true;
   (o.parent||buildCtx.group).add(m);
   if(o.shoot) buildCtx.shootables.push(m);
-  if(o.block) addBlocker(x,z,o.bw||w,o.bd||d,o.top!=null?o.top:y+h/2,o.bottom||0);
+  if(o.block){
+    var bTop=o.top!=null?o.top:y+h/2;
+    if(o.bw||o.bd) addBlocker(x,z,o.bw||w,o.bd||d,bTop,o.bottom||0,o.navSkip);
+    else if(o.ry) addBlockerRot(x,z,w,d,o.ry,bTop,o.bottom||0,o.navSkip);
+    else addBlocker(x,z,w,d,bTop,o.bottom||0,o.navSkip);
+  }
   return m;
 }
 function mCyl(rt,rb,h,mat,x,y,z,o){
@@ -2869,7 +2882,7 @@ function mCyl(rt,rb,h,mat,x,y,z,o){
   (o.parent||buildCtx.group).add(m);
   if(o.shoot) buildCtx.shootables.push(m);
   if(o.block) addBlocker(x,z,(o.bw||Math.max(rt,rb)*2),(o.bd||Math.max(rt,rb)*2),
-    o.top!=null?o.top:y+h/2,o.bottom||0);
+    o.top!=null?o.top:y+h/2,o.bottom||0,o.navSkip);
   return m;
 }
 function mSph(r,mat,x,y,z,o){
@@ -2892,7 +2905,7 @@ function mGround(radius,mat,y){
 function mCrate(x,z,s,y,mat,ry){
   y=y||0;
   var m=mBox(s,s,s,mat||WMAT.wood,x,y+s/2,z,{ry:ry||0,shoot:true,
-    block:!ry,top:y+s,bottom:y});
+    block:true,top:y+s,bottom:y});
   mBox(s*1.03,s*0.14,s*1.03,WMAT.rust,x,y+s*0.5,z,{ry:ry||0});
   mBox(s*1.05,s*0.1,s*1.05,WMAT.rust,x,y+s*0.96,z,{ry:ry||0,shadow:false});
   var cs=Math.cos(ry||0),sn=Math.sin(ry||0),pw=Math.max(0.09,s*0.1);
@@ -2929,10 +2942,8 @@ function mContainer(x,z,ry,color,y){
     grime(g,w,h,70,0.24);
   },3,1,0.6,0.55,null,256);
   containerMatCache[ck]=mat; }
-  var axisAligned=Math.abs(Math.sin(ry||0))<0.1||Math.abs(Math.cos(ry||0))<0.1;
-  var swap=Math.abs(Math.sin(ry||0))>0.9;
-  var cm=mBox(7.2,2.7,2.5,mat,x,y+1.35,z,{ry:ry||0,shoot:true,block:axisAligned,
-    bw:swap?2.5:7.2,bd:swap?7.2:2.5,top:y+2.7,bottom:y});
+  var cm=mBox(7.2,2.7,2.5,mat,x,y+1.35,z,{ry:ry||0,shoot:true,block:true,
+    top:y+2.7,bottom:y});
   var ccs=Math.cos(ry||0),csn=Math.sin(ry||0);
   [[-3.55,-1.2],[3.55,-1.2],[-3.55,1.2],[3.55,1.2]].forEach(function(c){
     mBox(0.2,2.78,0.2,MAT.darkMetal,
@@ -2949,7 +2960,8 @@ function mContainer(x,z,ry,color,y){
 }
 function mTerrace(x,z,w,d,top,mat){
   var m=mBox(w,top,d,mat||WMAT.concreteDark,x,top/2,z,{shoot:true,block:true,top:top,bottom:0});
-  mBox(w+0.24,0.22,d+0.24,WMAT.concrete,x,top-0.05,z,{shoot:true});
+  mBox(w+0.24,0.22,d+0.24,WMAT.concrete,x,top-0.05,z,
+    {shoot:true,block:true,top:top+0.06,bottom:top-0.16,navSkip:true});
   return m;
 }
 function mPlatform(x,z,w,d,h,mat,trimMat){
@@ -2957,11 +2969,14 @@ function mPlatform(x,z,w,d,h,mat,trimMat){
   if(trimMat) mBox(w*0.97,0.16,d*0.97,trimMat,x,h-0.42,z,{shadow:false});
   var px=w/2-1.1,pz=d/2-1.1;
   [[-px,-pz],[px,-pz],[-px,pz],[px,pz]].forEach(function(p){
-    mCyl(0.42,0.62,h,MAT.darkMetal,x+p[0],h/2,z+p[1],{seg:10});
+    mCyl(0.42,0.62,h,MAT.darkMetal,x+p[0],h/2,z+p[1],
+      {seg:10,block:true,bw:1.35,bd:1.35,top:h-0.33,bottom:0});
   });
   if(trimMat){
-    mBox(w,0.08,0.08,trimMat,x,h+1.02,z-d/2+0.14,{shadow:false});
-    mBox(w,0.08,0.08,trimMat,x,h+1.02,z+d/2-0.14,{shadow:false});
+    mBox(w,0.08,0.08,trimMat,x,h+1.02,z-d/2+0.14,
+      {shadow:false,block:true,bw:w,bd:0.16,top:h+1.06,bottom:h+0.33,navSkip:true});
+    mBox(w,0.08,0.08,trimMat,x,h+1.02,z+d/2-0.14,
+      {shadow:false,block:true,bw:w,bd:0.16,top:h+1.06,bottom:h+0.33,navSkip:true});
     for(var i=-2;i<=2;i+=2){
       mBox(0.08,1.0,0.08,MAT.hullLight,x+i*w/5,h+0.55,z-d/2+0.14,{shadow:false});
       mBox(0.08,1.0,0.08,MAT.hullLight,x+i*w/5,h+0.55,z+d/2-0.14,{shadow:false});
@@ -2977,25 +2992,30 @@ function mStairs(x,z,y0,totalRise,steps,dir,width,mat){
     var top=y0+rise*(i+1);
     var cx=x+dv[0]*(i+0.5)*depth, cz=z+dv[1]*(i+0.5)*depth;
     var horiz=dv[0]!==0;
+    /* solid dabba dikhne wale kadam se halka sa bada: kinare ke
+       paas chadhte hue pair fisal ke neeche nahi girta, har kadam
+       poori chaudaai mein pakka hai */
     mBox(horiz?depth:width,top-y0,horiz?width:depth,mat||WMAT.concrete,
-      cx,y0+(top-y0)/2,cz,{shoot:true,block:true,top:top,bottom:y0,shadow:false});
+      cx,y0+(top-y0)/2,cz,{shoot:true,block:true,top:top,bottom:y0,shadow:false,
+        bw:horiz?depth+0.14:width+0.34,bd:horiz?width+0.34:depth+0.14});
   }
   return {x:x+dv[0]*steps*depth,z:z+dv[1]*steps*depth,y:y0+totalRise};
 }
 function mWall(x,z,len,h,ry,mat,thick){
   thick=thick||0.9;
-  var swap=Math.abs(Math.sin(ry||0))>0.9;
   var m=mBox(len,h,thick,mat||WMAT.concrete,x,h/2,z,{ry:ry||0,shoot:true,block:true,
-    bw:swap?thick:len,bd:swap?len:thick,top:h});
-  mBox(len,0.24,thick+0.24,WMAT.concreteDark,x,h+0.1,z,{ry:ry||0});
-  mBox(len,0.52,thick+0.18,WMAT.concreteDark,x,0.26,z,{ry:ry||0,shadow:false});
+    top:h});
+  mBox(len,0.24,thick+0.24,WMAT.concreteDark,x,h+0.1,z,
+    {ry:ry||0,block:true,top:h+0.22,bottom:h-0.02});
+  mBox(len,0.52,thick+0.18,WMAT.concreteDark,x,0.26,z,
+    {ry:ry||0,shadow:false,block:true,top:0.52,bottom:0,navSkip:true});
   if(len>=9){
     var n=Math.max(2,Math.round(len/6));
     var dx=Math.cos(ry||0),dz=-Math.sin(ry||0);
     for(var i=0;i<=n;i++){
       var off=-len/2+len*i/n;
       mBox(0.36,h,thick+0.26,WMAT.concreteDark,x+dx*off,h/2,z+dz*off,
-        {ry:ry||0,shadow:false});
+        {ry:ry||0,shadow:false,block:true,top:h,bottom:0,navSkip:true});
     }
   }
   mContact(x,z,len+0.7,thick+1.5,0,ry||0);
@@ -3003,7 +3023,8 @@ function mWall(x,z,len,h,ry,mat,thick){
 }
 function mLamp(x,z,h,color,y0){
   y0=y0||0; h=h||5.2;
-  mCyl(0.07,0.1,h,MAT.darkMetal,x,y0+h/2,z,{seg:10});
+  mCyl(0.07,0.1,h,MAT.darkMetal,x,y0+h/2,z,
+    {seg:10,block:true,bw:0.36,bd:0.36,top:y0+h+0.27,bottom:y0});
   /* v3.0: lamp sirf sajawat hai — glow sprite nahi, din mein
      bematlab ki roshni vision kharab karti thi */
   var head=mSph(0.15,std(0x2a2f36,0.35,0.3,color,0.55),x,y0+h+0.12,z,{shadow:false,seg:10});
@@ -3024,6 +3045,7 @@ function mTree(x,z,s,y0){
   mSph(0.72*s,WMAT.leaf,x+0.14*s,y0+4.05*s,z-0.1*s,{scale:[1,0.82,1]});
   mContact(x,z,3.6*s,3.6*s,y0,0);
   addBlocker(x,z,0.6,0.6,y0+2.2*s,y0);
+  addBlocker(x,z,2.7*s,2.7*s,y0+4.45*s,y0+2.2*s,true);
 }
 function mRock(x,z,s,y0){
   y0=y0||0;
@@ -3045,7 +3067,8 @@ function flagMat(color){
 }
 function mFlag(x,y,z,color,scale){
   scale=scale||1;
-  mCyl(0.045,0.06,4.6*scale,MAT.darkMetal,x,y+2.3*scale,z,{seg:8});
+  mCyl(0.045,0.06,4.6*scale,MAT.darkMetal,x,y+2.3*scale,z,
+    {seg:8,block:true,bw:0.32,bd:0.32,top:y+4.6*scale,bottom:y});
   /* jhanda lehrata hai isliye geometry har jhande ki apni (clone),
      par material rang ke hisaab se shared */
   var geo=cachedGeo('flag'+scale,function(){
@@ -3054,6 +3077,8 @@ function mFlag(x,y,z,color,scale){
   flag.position.set(x+1.08*scale,y+3.95*scale,z);
   flag.castShadow=true;
   buildCtx.group.add(flag);
+  addBlocker(x+1.08*scale,z,2.1*scale,0.16,
+    y+4.52*scale,y+3.37*scale,true);
   var base=geo.attributes.position.array.slice();
   var phase=rand(0,6);
   buildCtx.animated.push({objs:[flag],x:x,z:z,dist:65,fn:function(t){
@@ -3115,7 +3140,8 @@ function mBarrel(x,z,y,color){
 function mCone(x,z,y){
   y=y||0;
   mBox(0.46,0.06,0.46,std(0xc24e1e,0.8,0.05),x,y+0.03,z,{shadow:false});
-  mCyl(0.045,0.21,0.62,std(0xe8641e,0.72,0.05),x,y+0.37,z,{seg:16,shoot:true});
+  mCyl(0.045,0.21,0.62,std(0xe8641e,0.72,0.05),x,y+0.37,z,
+    {seg:16,shoot:true,block:true,bw:0.46,bd:0.46,top:y+0.68,bottom:y});
   mCyl(0.115,0.15,0.15,WMAT.whitePaint,x,y+0.4,z,{seg:16,shadow:false});
   mContact(x,z,0.72,0.72,y,0);
 }
@@ -3328,7 +3354,8 @@ function mBoundary(color){
 function mLiftPad(x,z,y,color){
   /* uchhalne wala pad — main raaston par unchai ka shortcut */
   y=y||0; color=color||0x00c8ff;
-  var base=mCyl(1.7,1.95,0.32,MAT.darkMetal,x,y+0.16,z,{seg:24,shoot:true});
+  var base=mCyl(1.7,1.95,0.32,MAT.darkMetal,x,y+0.16,z,
+    {seg:24,shoot:true,block:true,bw:3.4,bd:3.4,top:y+0.32,bottom:y});
   var disc=new THREE.Mesh(cachedGeo('circ1.45,28',function(){
       return new THREE.CircleGeometry(1.45,28); }),
     std(0x0a1420,0.3,0.3,color,2.4));
@@ -3465,10 +3492,12 @@ function addCapturePoint(name,x,y,z,radius){
     return new THREE.CylinderGeometry(radius,radius,11,40,1,true); }),beamMat);
   beam.position.y=5.5; g.add(beam);
   var pole=cyl(0.06,0.08,4.4,MAT.darkMetal,0,2.2,0,g,10);
+  addBlocker(x,z,0.34,0.34,y+4.4,y);
   var flagMat=new THREE.MeshStandardMaterial({color:0xd8dee6,side:THREE.DoubleSide,roughness:0.85});
   var flag=new THREE.Mesh(cachedGeo('capFlag',function(){
     return new THREE.PlaneGeometry(1.7,0.95,10,4); }).clone(),flagMat);
   flag.position.set(0.88,3.85,0); flag.castShadow=true; g.add(flag);
+  addBlocker(x+0.88,z,1.7,0.16,y+4.32,y+3.37,true);
   var base=flag.geometry.attributes.position.array.slice();
   var letterTex=canvasTex(128,128,function(gr){
     gr.clearRect(0,0,128,128);
@@ -3646,11 +3675,13 @@ mapBuilders.neon=function(){
   }
   /* central spire */
   mCyl(4.6,5.6,2.2,MAT.darkMetal,0,1.1,0,{seg:10,shoot:true,block:true,bw:9.5,bd:9.5,top:2.2});
-  mCyl(1.5,2.6,15,MAT.hull,0,9.5,0,{seg:10,shoot:true});
+  mCyl(1.5,2.6,15,MAT.hull,0,9.5,0,
+    {seg:10,shoot:true,block:true,bw:4.8,bd:4.8,top:17,bottom:2.2});
   var deck=mCyl(5.2,5.2,0.7,MAT.hullLight,0,12.4,0,{seg:24,shoot:true,block:true,bw:10.4,bd:10.4,top:12.75,bottom:12.05});
   glowEdges(deck,0xff9100,0.9);
   var core=new THREE.Mesh(new THREE.OctahedronGeometry(1.7),MAT.cyanGlow);
   core.position.y=19.5; buildCtx.group.add(core);
+  addBlocker(0,0,3.0,3.0,21.2,17.8,true);
   var ring1=new THREE.Mesh(new THREE.TorusGeometry(4.4,0.13,10,64),MAT.cyanGlow);
   ring1.position.y=19.5; buildCtx.group.add(ring1);
   var ring2=new THREE.Mesh(new THREE.TorusGeometry(3.2,0.1,10,56),MAT.orangeGlow);
@@ -3669,10 +3700,12 @@ mapBuilders.neon=function(){
   mPlatform(0,38,17,10,7.6,MAT.hull,MAT.orangeGlow);
   function neonTower(x,z,h,glowMat){
     mCyl(2.1,2.6,h,MAT.hull,x,h/2,z,{seg:10,shoot:true,block:true,bw:5.4,bd:5.4,top:h+0.8});
-    mCyl(3.2,3.6,1.1,MAT.darkMetal,x,0.55,z,{seg:10});
+    mCyl(3.2,3.6,1.1,MAT.darkMetal,x,0.55,z,
+      {seg:10,block:true,bw:7.0,bd:7.0,top:1.1,bottom:0});
     mCyl(3.0,2.3,0.8,MAT.hullLight,x,h+0.4,z,{seg:10,shoot:true});
     mBox(0.34,h*0.86,0.18,glowMat,x,h/2,z+2.45,{shadow:false});
     var beacon=mSph(0.42,MAT.redGlow,x,h+1.25,z,{shadow:false,seg:12});
+    addBlocker(x,z,0.85,0.85,h+1.67,h+0.8,true);
     buildCtx.animated.push({objs:[beacon],x:x,z:z,dist:90,fn:function(t){
       beacon.scale.setScalar(1+0.35*Math.max(0,Math.sin(t*2.4+x))); }});
   }
@@ -3705,6 +3738,7 @@ mapBuilders.neon=function(){
       new THREE.MeshBasicMaterial({map:tex,transparent:true,opacity:0.92,side:THREE.DoubleSide}));
     board.position.set(p[0],13.5,p[1]); board.rotation.y=p[2];
     buildCtx.group.add(board);
+    addBlockerRot(p[0],p[1],15,0.4,p[2],15.85,11.15,true);
     buildCtx.animated.push({objs:[board],x:p[0],z:p[1],dist:90,fn:function(t){ board.position.y=13.5+Math.sin(t*0.8+p[0])*0.5; }});
   });
 
@@ -3714,7 +3748,8 @@ mapBuilders.neon=function(){
     mPuddle(p[0],p[1],p[2],p[3],0,0x14263e);
   });
   [[-38,4,0x00e5ff],[38,4,0xff9100],[-36,-30,0xff9100],[36,38,0x00e5ff]].forEach(function(sg){
-    var sign=mBox(0.32,6.4,1.5,std(0x101820,0.3,0.3,sg[2],2.4),sg[0],5.6,sg[1],{shadow:false});
+    var sign=mBox(0.32,6.4,1.5,std(0x101820,0.3,0.3,sg[2],2.4),sg[0],5.6,sg[1],
+      {shadow:false,block:true,top:8.8,bottom:2.4,navSkip:true});
     var streak=new THREE.Mesh(new THREE.PlaneGeometry(1.7,9),
       new THREE.MeshBasicMaterial({color:sg[2],transparent:true,opacity:0.16,
         blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -3724,7 +3759,8 @@ mapBuilders.neon=function(){
     buildCtx.group.add(streak);
   });
   [[-20,8],[20,-12],[-14,-34],[24,34]].forEach(function(v){
-    mCyl(0.85,1.0,0.32,MAT.darkMetal,v[0],0.16,v[1],{seg:16,shoot:true});
+    mCyl(0.85,1.0,0.32,MAT.darkMetal,v[0],0.16,v[1],
+      {seg:16,shoot:true,block:true,bw:1.9,bd:1.9,top:0.32,bottom:0});
     mSteam(v[0],0.5,v[1],1);
   });
   [[-44,-18],[44,18],[-44,34],[44,-34]].forEach(function(p){
@@ -3799,6 +3835,7 @@ mapBuilders.dam=function(){
   water.rotation.x=-Math.PI/2;
   water.position.set(0,15.6,-102);
   buildCtx.group.add(water);
+  addBlocker(0,-102,340,130,15.6,15.35,true); /* paani ki satah bhi solid */
   buildCtx.animated.push({objs:[water],fn:function(t,dt){
     waterTex.offset.x+=dt*0.012; waterTex.offset.y+=dt*0.004;
     water.position.y=15.6+Math.sin(t*0.7)*0.07;
@@ -3820,6 +3857,8 @@ mapBuilders.dam=function(){
     /* railing */
     mBox(8.6,0.09,0.09,WMAT.metalPanel,sx,25.55,zc+3.9,{ry:-ry,shadow:false});
     mBox(8.6,0.09,0.09,WMAT.metalPanel,sx,25.55,zc-3.9,{ry:-ry,shadow:false});
+    addBlockerRot(sx,zc+3.9,8.6,0.16,-ry,25.6,24.5,true);
+    addBlockerRot(sx,zc-3.9,8.6,0.16,-ry,25.6,24.5,true);
     for(var rp=-3;rp<=3;rp+=6){
       mBox(0.09,1.05,0.09,MAT.darkMetal,sx+rp,25.0,zc+3.9,{shadow:false});
       mBox(0.09,1.05,0.09,MAT.darkMetal,sx+rp,25.0,zc-3.9,{shadow:false});
@@ -3873,7 +3912,8 @@ mapBuilders.dam=function(){
   });
   /* crest par control house + jhanda */
   mBox(11,4.4,6.4,WMAT.whitePaint,0,26.7,damZ(0),{shoot:true,block:true,bw:11,bd:6.4,top:28.9,bottom:24.5});
-  mBox(11.6,0.5,7,WMAT.roofTile,0,29.1,damZ(0),{shoot:true});
+  mBox(11.6,0.5,7,WMAT.roofTile,0,29.1,damZ(0),
+    {shoot:true,block:true,top:29.35,bottom:28.9});
   mBox(10.2,1.7,0.24,WMAT.glass,0,27.3,damZ(0)+3.28,{shadow:false});
   mFlag(-8,24.5,damZ(-8)+2.6,0xff8c1a,1.15);
   mFlag(8,24.5,damZ(8)+2.6,0x1597ff,1.15);
@@ -3894,6 +3934,7 @@ mapBuilders.dam=function(){
   /* terrace railing + ped + lamp */
   [-38,38].forEach(function(tx){
     mBox(28,0.09,0.09,WMAT.metalPanel,tx,7.05,4.8,{shadow:false});
+    addBlocker(tx,4.8,28,0.16,7.1,6,true);
     for(var i=-12;i<=12;i+=4) mBox(0.09,1.05,0.09,MAT.darkMetal,tx+i,6.55,4.8,{shadow:false});
     mTree(tx-10,-16,1.15,6); mTree(tx+11,-14,0.95,6);
     mLamp(tx-12,2,4.8,0xffe6b0,6); mLamp(tx+12,2,4.8,0xffe6b0,6);
@@ -3903,19 +3944,25 @@ mapBuilders.dam=function(){
   /* ---- powerhouse (beech mein) ---- */
   mBox(26,9,12,WMAT.metalPanel,0,4.5,-14,{shoot:true,block:true,bw:26,bd:12,top:9});
   mBox(27,0.6,13,WMAT.concreteDark,0,9.3,-14,{shoot:true,block:true,bw:27,bd:13,top:9.6,bottom:9});
-  mBox(24,2.6,0.3,WMAT.glass,0,6.4,-7.85,{shadow:false});
+  mBox(24,2.6,0.3,WMAT.glass,0,6.4,-7.85,
+    {shadow:false,block:true,top:7.7,bottom:5.1,navSkip:true});
   for(var wx=-10;wx<=10;wx+=5) mBox(0.35,2.6,0.36,MAT.darkMetal,wx,6.4,-7.85,{});
-  mBox(6,4.6,0.4,WMAT.rust,-7,2.3,-7.8,{shoot:true});
-  mBox(6,4.6,0.4,WMAT.rust,7,2.3,-7.8,{shoot:true});
+  mBox(6,4.6,0.4,WMAT.rust,-7,2.3,-7.8,{shoot:true,block:true,top:4.6,bottom:0});
+  mBox(6,4.6,0.4,WMAT.rust,7,2.3,-7.8,{shoot:true,block:true,top:4.6,bottom:0});
   /* turbine pipes bandh se powerhouse tak */
   [-9,0,9].forEach(function(px){
     var pipe=mCyl(1.5,1.5,15,WMAT.rust,px,7.5,-24,{seg:20,shoot:true});
     pipe.rotation.x=Math.PI/2.6;
     mCyl(1.9,1.9,1.2,WMAT.metalPanel,px,10.6,-29.5,{seg:20,rx:Math.PI/2.6});
+    /* tedha pipe bhi solid: dhalaan ke saath 3 hisse */
+    [-4.7,0,4.7].forEach(function(off){
+      addBlocker(px,-24+off*0.935,3,5.2,
+        7.5+off*0.355+1.5,7.5+off*0.355-1.5,true);
+    });
   });
   /* chimneys + dhuaan */
   [-10,10].forEach(function(cx){
-    mCyl(1.1,1.5,9,WMAT.concreteDark,cx,13.5,-17,{seg:16,shoot:true,block:true,bw:3,bd:3,top:18,bottom:9.6});
+    mCyl(1.1,1.5,9,WMAT.concreteDark,cx,13.5,-17,{seg:16,shoot:true,block:true,bw:3,bd:3,top:18.15,bottom:9.6});
     mCyl(1.25,1.25,1.1,WMAT.rust,cx,17.6,-17,{seg:16});
     for(var sm=0;sm<4;sm++){
       var puff=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,color:0xf2f5f7,
@@ -3943,15 +3990,20 @@ mapBuilders.dam=function(){
   (function crane(cx,cz){
     mBox(3.4,1.2,3.4,WMAT.concreteDark,cx,0.6,cz,{shoot:true,block:true,top:1.2});
     for(var ly=0;ly<5;ly++){
-      mBox(1.5,3.4,1.5,WMAT.yellowPaint,cx,2.9+ly*3.4,cz,{shoot:true,block:ly===0,bw:1.8,bd:1.8,top:4.6});
+      mBox(1.5,3.4,1.5,WMAT.yellowPaint,cx,2.9+ly*3.4,cz,{shoot:true,block:ly===0,bw:1.9,bd:1.9,top:19.4,bottom:0});
       mBox(1.9,0.3,1.9,WMAT.rust,cx,4.6+ly*3.4,cz,{});
     }
     var jibY=20.6;
-    mBox(1.8,1.8,2.2,WMAT.yellowPaint,cx,jibY-0.6,cz,{shoot:true});
-    mBox(0.35,0.35,26,WMAT.yellowPaint,cx,jibY,cz-9,{});
-    mBox(0.35,0.35,9,WMAT.yellowPaint,cx,jibY,cz+6.5,{});
-    mBox(2.4,2.6,2.4,WMAT.concreteDark,cx,jibY-1.6,cz+10.4,{shoot:true});
+    mBox(1.8,1.8,2.2,WMAT.yellowPaint,cx,jibY-0.6,cz,
+      {shoot:true,block:true,top:jibY+0.3,bottom:jibY-1.5,navSkip:true});
+    mBox(0.35,0.35,26,WMAT.yellowPaint,cx,jibY,cz-9,
+      {block:true,bw:0.55,bd:26,top:jibY+0.2,bottom:jibY-0.2,navSkip:true});
+    mBox(0.35,0.35,9,WMAT.yellowPaint,cx,jibY,cz+6.5,
+      {block:true,bw:0.55,bd:9,top:jibY+0.2,bottom:jibY-0.2,navSkip:true});
+    mBox(2.4,2.6,2.4,WMAT.concreteDark,cx,jibY-1.6,cz+10.4,
+      {shoot:true,block:true,top:jibY-0.3,bottom:jibY-2.9,navSkip:true});
     mCyl(0.05,0.05,10,MAT.darkMetal,cx,jibY-5,cz-19,{seg:6,shadow:false});
+    addBlocker(cx,cz-19,0.25,0.25,jibY,jibY-10,true);
     var hook=mContainer(cx,cz-19,0,'#b8542e',jibY-12.8);
     buildCtx.animated.push({objs:[hook],x:cx,z:cz-19,dist:85,fn:function(t){
       hook.position.y=jibY-12.8+1.35+Math.sin(t*0.55)*0.5;
@@ -3990,8 +4042,7 @@ mapBuilders.dam=function(){
       wheel.rotation.z=Math.PI/2;
     });
     buildCtx.shootables.push(cab);
-    var swap=Math.abs(Math.sin(ry))>0.9;
-    addBlocker(tx,tz,swap?8.4:2.8,swap?2.8:8.4,2.8);
+    addBlockerRot(tx,tz,2.8,8.4,ry,2.8,0);
   })(-28,40,Math.PI/2);
   mCrate(8,20,2.3,0); mCrate(10.5,20,1.7,0); mCrate(-12,36,2.2,0);
   mCrate(30,40,2.2,0); mCrate(-40,16,2.0,0); mCrate(42,28,2.0,0);
@@ -4002,13 +4053,14 @@ mapBuilders.dam=function(){
   mLamp(-18,2,5.4,0xffe6b0); mLamp(18,2,5.4,0xffe6b0);
   /* watch towers */
   [[-44,22],[44,22]].forEach(function(p){
-    mCyl(0.32,0.45,7,MAT.darkMetal,p[0]-1.4,3.5,p[1]-1.4,{seg:10});
-    mCyl(0.32,0.45,7,MAT.darkMetal,p[0]+1.4,3.5,p[1]-1.4,{seg:10});
-    mCyl(0.32,0.45,7,MAT.darkMetal,p[0]-1.4,3.5,p[1]+1.4,{seg:10});
-    mCyl(0.32,0.45,7,MAT.darkMetal,p[0]+1.4,3.5,p[1]+1.4,{seg:10});
+    [[-1.4,-1.4],[1.4,-1.4],[-1.4,1.4],[1.4,1.4]].forEach(function(o){
+      mCyl(0.32,0.45,7,MAT.darkMetal,p[0]+o[0],3.5,p[1]+o[1],
+        {seg:10,block:true,bw:0.75,bd:0.75,top:6.95,bottom:0});
+    });
     mBox(4.4,0.5,4.4,WMAT.wood,p[0],7.2,p[1],{shoot:true,block:true,top:7.45,bottom:6.95});
     mBox(3.6,2.2,3.6,WMAT.wood,p[0],8.55,p[1],{shoot:true,block:true,top:9.65,bottom:7.45});
-    var roof=mCyl(0.2,3.4,1.5,WMAT.roofTile,p[0],10.4,p[1],{seg:4});
+    var roof=mCyl(0.2,3.4,1.5,WMAT.roofTile,p[0],10.4,p[1],
+      {seg:4,block:true,bw:4.4,bd:4.4,top:11.15,bottom:9.65});
     roof.rotation.y=Math.PI/4;
     mLamp(p[0],p[1],1.2,0xffd98a,9.65);
   });
@@ -4042,7 +4094,10 @@ mapBuilders.dam=function(){
   buildCtx.group.add(galInst);
   /* reservoir mein tairte buoy */
   var buoyBase=[];
-  for(var bi=0;bi<14;bi++) buoyBase.push([rand(-70,70),rand(-86,-50)]);
+  for(var bi=0;bi<14;bi++){
+    buoyBase.push([rand(-70,70),rand(-86,-50)]);
+    addBlocker(buoyBase[bi][0],buoyBase[bi][1],1.1,1.1,16.3,15.6,true);
+  }
   var buoyInst=new THREE.InstancedMesh(sphGeo(0.55,14,10),
     std(0xe8641e,0.55,0.2),buoyBase.length);
   buildCtx.group.add(buoyInst);
@@ -4131,6 +4186,7 @@ mapBuilders.favela=function(){
       envMapIntensity:1.4,clearcoat:0.5,clearcoatRoughness:0.2}));
   sea.rotation.x=-Math.PI/2; sea.position.set(0,-3.5,150);
   buildCtx.group.add(sea);
+  addBlocker(0,150,420,170,-3.5,-3.75,true);
   buildCtx.animated.push({fn:function(t,dt){ seaTex.offset.x+=dt*0.008; }});
   mGround(320,WMAT.dirt,-0.35);
   mGround(ARENA_R+4,texMat(function(g,w,h){
@@ -4184,30 +4240,42 @@ mapBuilders.favela=function(){
     mBox(w,h,d,mat,x,baseY+h/2,z,{shoot:true,block:true,top:baseY+h,bottom:baseY});
     /* chhat: slab + parapet */
     var roofMat=Math.random()<0.45?WMAT.roofTile:WMAT.concreteDark;
-    mBox(w+0.35,0.28,d+0.35,roofMat,x,baseY+h+0.14,z,{shoot:true});
-    mBox(w+0.35,0.5,0.18,mat,x,baseY+h+0.4,z+d/2+0.08,{shadow:false});
+    mBox(w+0.35,0.28,d+0.35,roofMat,x,baseY+h+0.14,z,
+      {shoot:true,block:true,top:baseY+h+0.28,bottom:baseY+h});
+    mBox(w+0.35,0.5,0.18,mat,x,baseY+h+0.4,z+d/2+0.08,
+      {shadow:false,block:true,top:baseY+h+0.65,bottom:baseY+h+0.15});
     if(Math.random()<0.55){ /* paani ki tanki */
-      mCyl(0.62,0.62,0.95,tankMat,x+rand(-w/4,w/4),baseY+h+0.75,z+rand(-d/4,d/4),{seg:12,shoot:true,shadow:false});
+      mCyl(0.62,0.62,0.95,tankMat,x+rand(-w/4,w/4),baseY+h+0.75,z+rand(-d/4,d/4),
+        {seg:12,shoot:true,shadow:false,block:true,bw:1.3,bd:1.3,
+         top:baseY+h+1.23,bottom:baseY+h+0.28});
     }
     if(Math.random()<0.4){ /* antenna */
       var ax=x+rand(-w/3,w/3),az=z+rand(-d/3,d/3);
-      mCyl(0.025,0.025,2.6,MAT.darkMetal,ax,baseY+h+1.5,az,{seg:6,shadow:false});
-      mBox(1.1,0.05,0.05,MAT.darkMetal,ax,baseY+h+2.5,az,{shadow:false});
+      mCyl(0.025,0.025,2.6,MAT.darkMetal,ax,baseY+h+1.5,az,
+        {seg:6,shadow:false,block:true,bw:0.16,bd:0.16,
+         top:baseY+h+2.8,bottom:baseY+h+0.28,navSkip:true});
+      mBox(1.1,0.05,0.05,MAT.darkMetal,ax,baseY+h+2.5,az,
+        {shadow:false,block:true,bw:1.1,bd:0.12,
+         top:baseY+h+2.53,bottom:baseY+h+2.47,navSkip:true});
     }
     if(Math.random()<0.2){ /* AC unit */
-      mBox(0.85,0.65,0.4,WMAT.whitePaint,x+rand(-w/3,w/3),baseY+h-0.7,z+d/2+0.22,{shadow:false});
+      mBox(0.85,0.65,0.4,WMAT.whitePaint,x+rand(-w/3,w/3),baseY+h-0.7,z+d/2+0.22,
+        {shadow:false,block:true,top:baseY+h-0.37,bottom:baseY+h-1.03,navSkip:true});
     }
     mContact(x,z,w+1.1,d+1.1,baseY,0);
     if(Math.random()<0.3){ /* khidki ke upar rang-biranga chhajja */
       var awn=mBox(2.3,0.09,1.15,
         std(palette[Math.floor(Math.random()*palette.length)],0.92,0),
-        x+rand(-w/4,w/4),baseY+h-0.55,z+d/2+0.52,{shadow:false});
+        x+rand(-w/4,w/4),baseY+h-0.55,z+d/2+0.52,
+        {shadow:false,block:true,top:baseY+h-0.27,bottom:baseY+h-0.83,navSkip:true});
       awn.rotation.x=0.42;
     }
     if(Math.random()<0.2){ /* chhoti balcony + railing */
       var bx2=x+rand(-w/5,w/5),by2=baseY+h*0.52;
-      mBox(2.5,0.16,1.05,WMAT.concrete,bx2,by2,z+d/2+0.5,{shadow:false});
-      mBox(2.5,0.07,0.07,MAT.darkMetal,bx2,by2+0.82,z+d/2+0.98,{shadow:false});
+      mBox(2.5,0.16,1.05,WMAT.concrete,bx2,by2,z+d/2+0.5,
+        {shadow:false,block:true,top:by2+0.08,bottom:by2-0.08,navSkip:true});
+      mBox(2.5,0.07,0.07,MAT.darkMetal,bx2,by2+0.82,z+d/2+0.98,
+        {shadow:false,block:true,bw:2.5,bd:0.14,top:by2+0.86,bottom:by2+0.08,navSkip:true});
       [-1.15,0,1.15].forEach(function(off){
         mBox(0.06,0.82,0.06,MAT.darkMetal,bx2+off,by2+0.42,z+d/2+0.98,{shadow:false});
       });
@@ -4215,8 +4283,10 @@ mapBuilders.favela=function(){
       mSph(0.34,WMAT.leaf,bx2+0.85,by2+0.72,z+d/2+0.62,{scale:[1,0.8,1],shadow:false});
     }
     if(Math.random()<0.18){ /* chhat par dish */
-      var dish=mSph(0.52,WMAT.whitePaint,x+rand(-w/4,w/4),baseY+h+0.85,z+rand(-d/4,d/4),
+      var dishX=x+rand(-w/4,w/4),dishZ=z+rand(-d/4,d/4);
+      var dish=mSph(0.52,WMAT.whitePaint,dishX,baseY+h+0.85,dishZ,
         {scale:[1,1,0.3],shadow:false});
+      addBlocker(dishX,dishZ,1.05,1.05,baseY+h+1.37,baseY+h+0.28,true);
       dish.rotation.x=-0.75; dish.rotation.y=rand(0,3);
       mCyl(0.035,0.035,0.85,MAT.darkMetal,dish.position.x,baseY+h+0.42,dish.position.z,
         {seg:8,shadow:false});
@@ -4226,7 +4296,8 @@ mapBuilders.favela=function(){
       var ox=x+rand(-1,1),oz=z+rand(-0.8,0.8);
       mBox(w2,h2,d2,houseMats[Math.floor(Math.random()*houseMats.length)],
         ox,baseY+h+h2/2,oz,{shoot:true,block:true,top:baseY+h+h2,bottom:baseY+h});
-      mBox(w2+0.3,0.24,d2+0.3,roofMat,ox,baseY+h+h2+0.12,oz,{shoot:true});
+      mBox(w2+0.3,0.24,d2+0.3,roofMat,ox,baseY+h+h2+0.12,oz,
+        {shoot:true,block:true,top:baseY+h+h2+0.24,bottom:baseY+h+h2});
     }
   }
   function houseBand(baseY,zRows,clearZones){
@@ -4265,8 +4336,10 @@ mapBuilders.favela=function(){
     }
   }
   [[-32,20,0],[0,20,0],[32,20,0],[-32,-2,4],[32,-2,4],[-16,-22,8],[16,-22,8]].forEach(function(p){
-    mCyl(0.09,0.12,7.4,WMAT.trunk,p[0]+3.4,p[2]+3.7,p[1],{seg:8});
-    mBox(1.7,0.1,0.1,WMAT.trunk,p[0]+3.4,p[2]+6.9,p[1],{});
+    mCyl(0.09,0.12,7.4,WMAT.trunk,p[0]+3.4,p[2]+3.7,p[1],
+      {seg:8,block:true,bw:0.38,bd:0.38,top:p[2]+7.4,bottom:p[2]});
+    mBox(1.7,0.1,0.1,WMAT.trunk,p[0]+3.4,p[2]+6.9,p[1],
+      {block:true,bw:1.7,bd:0.14,top:p[2]+6.95,bottom:p[2]+6.85,navSkip:true});
     mLamp(p[0]+2.7,p[1],6.6,0xffc98a,p[2]);
     wire(p[0]+3.4,p[2]+7.1,p[1],p[0]-4.5,p[2]+8.6,p[1]-6);
     wire(p[0]+3.4,p[2]+6.8,p[1],p[0]+11,p[2]+8.2,p[1]+5);
@@ -4278,7 +4351,9 @@ mapBuilders.favela=function(){
     for(var i=0;i<4;i++){
       var cloth=mBox(0.95,1.25,0.04,
         std(palette[Math.floor(Math.random()*palette.length)],0.95,0),
-        p[0]-2.7+i*1.8,p[2]-0.72,p[1],{shadow:false});
+        p[0]-2.7+i*1.8,p[2]-0.72,p[1],
+        {shadow:false,block:true,bw:0.95,bd:0.14,
+         top:p[2]-0.1,bottom:p[2]-1.35,navSkip:true});
       cloth.rotation.y=rand(-0.2,0.2);
     }
   });
@@ -4292,18 +4367,23 @@ mapBuilders.favela=function(){
       }
       grime(g,w,h,26,0.12);
     },1,1,0.95,0);
-    var canopy=mBox(4.1,0.12,2.7,canopyMat,p[0],2.75,p[1],{shadow:true});
+    var canopy=mBox(4.1,0.12,2.7,canopyMat,p[0],2.75,p[1],
+      {shadow:true,block:true,top:2.95,bottom:2.85,navSkip:true});
     canopy.rotation.x=0.14;
     [[-1.8,-1.1],[1.8,-1.1],[-1.8,1.1],[1.8,1.1]].forEach(function(o){
-      mCyl(0.05,0.05,2.7,WMAT.trunk,p[0]+o[0],1.35,p[1]+o[1],{seg:8});
+      mCyl(0.05,0.05,2.7,WMAT.trunk,p[0]+o[0],1.35,p[1]+o[1],
+        {seg:8,block:true,bw:0.28,bd:0.28,top:2.7,bottom:0});
     });
     mCrate(p[0]+rand(-1,1),p[1]+1.9,1.1,0);
   });
   /* goal post + ball */
-  mCyl(0.07,0.07,2.4,WMAT.whitePaint,-3,1.2,44.5,{seg:10});
-  mCyl(0.07,0.07,2.4,WMAT.whitePaint,3,1.2,44.5,{seg:10});
+  mCyl(0.07,0.07,2.4,WMAT.whitePaint,-3,1.2,44.5,
+    {seg:10,block:true,bw:0.3,bd:0.3,top:2.4,bottom:0});
+  mCyl(0.07,0.07,2.4,WMAT.whitePaint,3,1.2,44.5,
+    {seg:10,block:true,bw:0.3,bd:0.3,top:2.4,bottom:0});
   var cross=mCyl(0.07,0.07,6.1,WMAT.whitePaint,0,2.4,44.5,{seg:10});
   cross.rotation.z=Math.PI/2;
+  addBlocker(0,44.5,6.1,0.3,2.47,2.33,true);
   var ball=mSph(0.34,texMat(function(g,w,h){
     g.fillStyle='#f4f4f4'; g.fillRect(0,0,w,h);
     g.fillStyle='#22262c';
@@ -8787,7 +8867,7 @@ function groundHeightAt(x,z,feetY){
   var h=0;
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
-    if(x>b.minX-0.35&&x<b.maxX+0.35&&z>b.minZ-0.35&&z<b.maxZ+0.35){
+    if(x>b.minX-0.55&&x<b.maxX+0.55&&z>b.minZ-0.55&&z<b.maxZ+0.55){
       if(b.top<=feetY+0.55&&b.top>h) h=b.top;
     }
   }
@@ -8822,38 +8902,76 @@ function wallDistAhead(){
   return best;
 }
 var gunWallMix=0;
-function collideWalls(prevY){
+/* ===== SOLID TAKKAR (deewaar/ghar sab pakke) =====
+   Harkat aksh-dar-aksh hoti hai: pehle X, takkar suljhao, phir Z,
+   phir Y. Isse kone par fisalna bhi sahi rehta hai aur tez raftaar
+   par bhi koi deewaar/ghar ke aar-paar nahi nikal sakta. Aakhir
+   mein depenetration ki jaanch: agar kisi wajah se shareer kisi
+   solid ke andar reh gaya (spawn, kone ka dabav), to sabse paas
+   wali satah se bahar nikalo — paar wali taraf kabhi nahi.
+   step = itni unchai kadam rakh ke chadh sakte ho (seedhi/curb);
+   usse unchi har cheez pakki deewaar hai. Sar ke upar latki cheez
+   (platform, balcony, board) ke neeche se guzar sakte ho, par
+   koodo to sar takrayega, aar-paar nahi jaoge. */
+function solidFor(b,feetY,step){
+  return feetY<b.top-step&&feetY+1.8>b.bottom+0.02;
+}
+function resolveAxis(pos,axis,dir,r,step,prev){
+  if(!dir) return false;
+  var hit=false;
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
-    if(player.pos.y>=b.top-0.4) continue;
-    /* chhat par utar rahe ho (pair pehle top ke upar tha, ab neeche ja
-       raha hai) to deewaar wala dhakka mat maro — warna player kinare
-       se fisal ke chhat ke aar-paar neeche chala jata tha. Landing
-       wala hisaab neeche swept check se pakka hota hai. */
-    if(prevY!=null&&prevY>=b.top-0.12&&player.vel.y<=0&&
-       player.pos.x>b.minX-0.35&&player.pos.x<b.maxX+0.35&&
-       player.pos.z>b.minZ-0.35&&player.pos.z<b.maxZ+0.35) continue;
-    if(b.bottom>0&&player.pos.y+1.8<=b.bottom+0.05) continue;
-    if(b.bottom>0&&player.vel.y>0&&player.pos.y<b.bottom&&player.pos.y+1.8>b.bottom&&
-       player.pos.x>b.minX&&player.pos.x<b.maxX&&player.pos.z>b.minZ&&player.pos.z<b.maxZ){
-      player.pos.y=b.bottom-1.8; player.vel.y=0; continue;
-    }
-    var r=0.55;
-    if(player.pos.x>b.minX-r&&player.pos.x<b.maxX+r&&player.pos.z>b.minZ-r&&player.pos.z<b.maxZ+r){
-      var pushL=player.pos.x-(b.minX-r), pushR=(b.maxX+r)-player.pos.x;
-      var pushB=player.pos.z-(b.minZ-r), pushF=(b.maxZ+r)-player.pos.z;
-      var m=Math.min(pushL,pushR,pushB,pushF);
-      if(m===pushL) player.pos.x=b.minX-r;
-      else if(m===pushR) player.pos.x=b.maxX+r;
-      else if(m===pushB) player.pos.z=b.minZ-r;
-      else player.pos.z=b.maxZ+r;
+    if(!solidFor(b,pos.y,step)) continue;
+    /* kadam se pehle hi andar the (spawn/kona) to is aksh se
+       dhakka nahi — depenetration paas wali satah se nikalega,
+       paar wali deewaar se kabhi nahi */
+    var wasIn=axis===0
+      ?(prev>b.minX-r&&prev<b.maxX+r&&pos.z>b.minZ-r&&pos.z<b.maxZ+r)
+      :(pos.x>b.minX-r&&pos.x<b.maxX+r&&prev>b.minZ-r&&prev<b.maxZ+r);
+    if(wasIn) continue;
+    if(pos.x>b.minX-r&&pos.x<b.maxX+r&&pos.z>b.minZ-r&&pos.z<b.maxZ+r){
+      if(axis===0) pos.x=dir>0?b.minX-r:b.maxX+r;
+      else pos.z=dir>0?b.minZ-r:b.maxZ+r;
+      hit=true;
     }
   }
-  var d=Math.hypot(player.pos.x,player.pos.z);
-  if(d>ARENA_R-1.2){
-    player.pos.x*=(ARENA_R-1.2)/d;
-    player.pos.z*=(ARENA_R-1.2)/d;
+  return hit;
+}
+function depenetrate(pos,r,step){
+  for(var pass=0;pass<3;pass++){
+    var any=false;
+    for(var i=0;i<blockers.length;i++){
+      var b=blockers[i];
+      if(!solidFor(b,pos.y,step)) continue;
+      if(pos.x>b.minX-r&&pos.x<b.maxX+r&&pos.z>b.minZ-r&&pos.z<b.maxZ+r){
+        var pushL=pos.x-(b.minX-r),pushR=(b.maxX+r)-pos.x;
+        var pushB=pos.z-(b.minZ-r),pushF=(b.maxZ+r)-pos.z;
+        var m=Math.min(pushL,pushR,pushB,pushF);
+        if(m===pushL) pos.x=b.minX-r;
+        else if(m===pushR) pos.x=b.maxX+r;
+        else if(m===pushB) pos.z=b.minZ-r;
+        else pos.z=b.maxZ+r;
+        any=true;
+      }
+    }
+    if(!any) break;
   }
+}
+/* upar koodte hue sar latki satah se takraye to wahin ruko.
+   prevY = is kadam se pehle ke pair; sar pehle neeche tha aur
+   ab satah paar kar raha hai tabhi takkar hai. */
+function headHit(pos,prevY){
+  var clamped=false;
+  for(var i=0;i<blockers.length;i++){
+    var b=blockers[i];
+    if(b.bottom<=0) continue;
+    if(prevY+1.8<=b.bottom+0.02&&pos.y+1.8>b.bottom&&
+       pos.x>b.minX-0.25&&pos.x<b.maxX+0.25&&
+       pos.z>b.minZ-0.25&&pos.z<b.maxZ+0.25){
+      pos.y=b.bottom-1.8; clamped=true;
+    }
+  }
+  return clamped;
 }
 function updatePlayer(dt){
   if(player.dead){
@@ -8936,20 +9054,29 @@ function updatePlayer(dt){
     player.vel.y-=23*sdt;
     if(player.vel.y<-26) player.vel.y=-26;
     var prevY=player.pos.y;
-    player.pos.addScaledVector(player.vel,sdt);
+    /* aksh-dar-aksh harkat: deewaar/ghar har disha mein pakke.
+       Zameen par kadam-chadhai 0.55m (seedhi), hawa mein sirf
+       0.22m kinara pakad — deewaar ke upar se fisal ke paar nahi. */
+    var stepUp=player.onGround?0.55:0.22;
+    var prevX=player.pos.x,prevZ=player.pos.z;
+    player.pos.x+=player.vel.x*sdt;
+    if(resolveAxis(player.pos,0,player.vel.x,0.55,stepUp,prevX)) player.vel.x=0;
+    player.pos.z+=player.vel.z*sdt;
+    if(resolveAxis(player.pos,1,player.vel.z,0.55,stepUp,prevZ)) player.vel.z=0;
+    player.pos.y+=player.vel.y*sdt;
     if(player.pos.y>27){ player.pos.y=27; player.vel.y=Math.min(player.vel.y,0); }
-    collideWalls(prevY);
+    if(player.vel.y>0&&headHit(player.pos,prevY)) player.vel.y=0;
     var landY=-1;
     if(player.vel.y<=0){
       for(var bi=0;bi<blockers.length;bi++){
         var bb=blockers[bi];
         if(bb.top>landY&&prevY>=bb.top-0.12&&player.pos.y<=bb.top&&
-           player.pos.x>bb.minX-0.35&&player.pos.x<bb.maxX+0.35&&
-           player.pos.z>bb.minZ-0.35&&player.pos.z<bb.maxZ+0.35)
+           player.pos.x>bb.minX-0.55&&player.pos.x<bb.maxX+0.55&&
+           player.pos.z>bb.minZ-0.55&&player.pos.z<bb.maxZ+0.55)
           landY=bb.top;
       }
     }
-    var gh=groundHeightAt(player.pos.x,player.pos.z,player.pos.y+0.4);
+    var gh=groundHeightAt(player.pos.x,player.pos.z,player.pos.y);
     if(landY>gh) gh=landY;
     if(player.pos.y<=gh){
       if(!player.onGround&&player.vel.y<-4.5){
@@ -8964,6 +9091,13 @@ function updatePlayer(dt){
       jetSmallUsed=false; /* land = agli chhoti jump taiyaar, bina recharge */
     }else if(player.pos.y>gh+0.05){
       player.onGround=false;
+    }
+    /* aakhri jaanch: kisi solid ke andar to nahi reh gaye */
+    depenetrate(player.pos,0.55,player.onGround?0.55:0.22);
+    var ad=Math.hypot(player.pos.x,player.pos.z);
+    if(ad>ARENA_R-1.2){
+      player.pos.x*=(ARENA_R-1.2)/ad;
+      player.pos.z*=(ARENA_R-1.2)/ad;
     }
   }
   /* shield regen (HARDCORE mein nahi; STARSHIP ki shield dugni tez) */
@@ -9440,23 +9574,10 @@ function botGoal(bot){
   }
 }
 function botCollide(bot){
-  for(var i=0;i<blockers.length;i++){
-    var b=blockers[i];
-    /* chhoti unchai (seedhi ka kinara, curb) deewaar nahi hai:
-       bot kadam rakh ke chadh jayega, side se chipak ke atke nahi */
-    if(bot.pos.y>=b.top-0.85) continue;
-    if(b.bottom>0&&bot.pos.y+1.8<=b.bottom+0.05) continue;
-    var r=0.5;
-    if(bot.pos.x>b.minX-r&&bot.pos.x<b.maxX+r&&bot.pos.z>b.minZ-r&&bot.pos.z<b.maxZ+r){
-      var pushL=bot.pos.x-(b.minX-r),pushR=(b.maxX+r)-bot.pos.x;
-      var pushB=bot.pos.z-(b.minZ-r),pushF=(b.maxZ+r)-bot.pos.z;
-      var m=Math.min(pushL,pushR,pushB,pushF);
-      if(m===pushL) bot.pos.x=b.minX-r;
-      else if(m===pushR) bot.pos.x=b.maxX+r;
-      else if(m===pushB) bot.pos.z=b.minZ-r;
-      else bot.pos.z=b.maxZ+r;
-    }
-  }
+  /* bot bhi wahi solid niyam maanta hai jo player: deewaar/ghar
+     ke aar-paar nahi, andar reh gaya to paas wali satah se bahar.
+     Kadam-chadhai bot ki thodi zyada (seedhi par atke nahi). */
+  depenetrate(bot.pos,0.5,bot.onGround?0.85:0.35);
   var d=Math.hypot(bot.pos.x,bot.pos.z);
   if(d>ARENA_R-1.6){
     bot.pos.x*=(ARENA_R-1.6)/d;
@@ -9527,6 +9648,7 @@ function buildNav(def){
   var bl=def.blockers;
   for(var bi=0;bi<bl.length;bi++){
     var b=bl[bi];
+    if(b.navSkip) continue; /* latki cheez (board, jib) ke neeche raasta khula */
     /* bot ki chaudaai jitna faila ke likho: patli deewaar (0.9m)
        bhi jaali mein dikhe, warna bot usi mein ghusta rahega */
     var x0=navIndex(b.minX-0.55), x1=navIndex(b.maxX+0.55);
@@ -9544,6 +9666,7 @@ function buildNav(def){
      ho sake, warna bot chhat ke kinare se gir-gir ke loop karega. */
   for(var bj=0;bj<bl.length;bj++){
     var bb=bl[bj];
+    if(bb.navSkip) continue;
     var bx0=navIndex(bb.minX), bx1=navIndex(bb.maxX);
     var bz0=navIndex(bb.minZ), bz1=navIndex(bb.maxZ);
     for(var cz2=bz0;cz2<=bz1;cz2++)for(var cx2=bx0;cx2<=bx1;cx2++){
@@ -10065,8 +10188,12 @@ function updateEnemies(dt){
     var velRate=e.dodgeT>0?13:(!e.onGround?3.4:(mLen>0.01?7.5:9.5));
     e.velX=damp(e.velX,wantVX,velRate,dt);
     e.velZ=damp(e.velZ,wantVZ,velRate,dt);
+    var botStep=e.onGround?0.85:0.35;
+    var botPrevX=e.pos.x,botPrevZ=e.pos.z;
     e.pos.x+=e.velX*dt;
+    if(resolveAxis(e.pos,0,e.velX,0.5,botStep,botPrevX)) e.velX=0;
     e.pos.z+=e.velZ*dt;
+    if(resolveAxis(e.pos,1,e.velZ,0.5,botStep,botPrevZ)) e.velZ=0;
     /* alag-alag raho, ek doosre mein na ghuso */
     for(var j=0;j<enemies.length;j++){
       if(j===i) continue;
@@ -10177,14 +10304,15 @@ function updateEnemies(dt){
     if(e.vy<-26) e.vy=-26;
     e.pos.y+=e.vy*dt;
     if(e.pos.y>27){ e.pos.y=27; e.vy=Math.min(e.vy,0); }
+    if(e.vy>0&&headHit(e.pos,prevY)) e.vy=0;
     /* swept landing: tez girte hue bhi chhat ke aar-paar nahi */
     var landY=-1;
     if(e.vy<=0){
       for(var bi2=0;bi2<blockers.length;bi2++){
         var bb2=blockers[bi2];
         if(bb2.top>landY&&prevY>=bb2.top-0.12&&e.pos.y<=bb2.top&&
-           e.pos.x>bb2.minX-0.35&&e.pos.x<bb2.maxX+0.35&&
-           e.pos.z>bb2.minZ-0.35&&e.pos.z<bb2.maxZ+0.35)
+           e.pos.x>bb2.minX-0.55&&e.pos.x<bb2.maxX+0.55&&
+           e.pos.z>bb2.minZ-0.55&&e.pos.z<bb2.maxZ+0.55)
           landY=bb2.top;
       }
     }
@@ -10203,6 +10331,7 @@ function updateEnemies(dt){
     }else if(e.pos.y>groundY+0.05){
       e.onGround=false;
     }
+    botCollide(e); /* unchai badli, takkar phir jaancho */
     var jetting=e.jetFlameT>0;
     if(jetting&&Math.random()<0.75){
       tmpV.set(e.pos.x+rand(-0.3,0.3),e.pos.y+0.2,e.pos.z+rand(-0.3,0.3));
