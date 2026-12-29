@@ -1463,7 +1463,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.4.1</div>
+  <div class="verTag">v3.5</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -4343,7 +4343,7 @@ function applyMap(mapId,modeId){
    NIYAM: is cheez ko theek karna ho to sirf isi room mein haath lagao,
    dusre room ko mat chhedo — tabhi dusri cheez nahi bigdegi.
    ══════════════════════════════════════════════════════════════════════════ */
-/* ================= MAP: DAM (v3.3.1 — video wala bandh) =================
+/* ================= MAP: DAM (v3.5 — duniya 2x badi) =================
    Bandh ke upar industrial deck: ek taraf samundar (uttar, -z),
    dusri taraf pahad (dakshin, +z). Peela-kaala-grey rang, peeli
    railing, bade pipe, container/crate jinpar chadh sakte ho,
@@ -4351,14 +4351,33 @@ function applyMap(mapId,modeId){
    Har dikhne wali cheez solid hai — blocker bilkul usi aakar ka. */
 mapBuilders.dam=function(){
   beginMap('dam');
+  /* Update 3.5: duniya 2x badi. Deck, powerhouse, A/C platform aur
+     control tower dugne aakar ke, unki jagah bhi dugni doori par,
+     solid blocker bilkul saath dugna — aar-paar wala bug nahi.
+     Container, dabbe, barrier, bade pipe, jumping mat aur lamp
+     bilkul purane aakar ke (sirf nayi jagah par rakhe hain).
+     Faltu box/obstacle hata diye, sirf zaruri cover bacha hai.
+     Khel ki seema aur bot ke raaste ki jaali bhi dugne dayre ki,
+     warna naya hissa pahunch se bahar reh jata. Graphics waisi
+     hi hain jaisi set thi — rang, roshni, texture sab purana,
+     sirf texture ki dohraai dugni taaki bareeki wahi rahe. */
+  ARENA_R=136;
+  NAV_HALF=140; NAV_N=140;
+  if(navG.length!==NAV_N*NAV_N){
+    navG=new Float32Array(NAV_N*NAV_N);
+    navFrom=new Int32Array(NAV_N*NAV_N);
+    navStamp=new Int32Array(NAV_N*NAV_N);
+    navHeap=new Int32Array(NAV_N*NAV_N);
+    navHeapF=new Float32Array(NAV_N*NAV_N);
+  }
 /* ── SUB-ROOM 12.1 — Mahaul (aasmaan, samundar, pahad) ── */
   /* ---- mahaul: saaf daylight ---- */
   mSky([[0,'#1c6fc4'],[0.45,'#4aa8e8'],[0.72,'#a8dcf5'],[0.9,'#e6f3e4'],[1,'#d8e8cc']],
     {clouds:14,cloudColor:0xffffff,cloudSpeed:0.004,
      sunSprite:{pos:new THREE.Vector3(190,150,-120),color:0xfff2c0,size:110}});
   /* dakshin mein door ki ridge: chaudi, neechi, halki neeli-hari —
-     paas ke nok-daar barf wale pahad video mein nahi the, woh
-     ajeeb lagte the. Purab-paschim-uttar khula samundar/aasmaan. */
+     deck dugna hua to pahad bhi dugni doori par, aakar bhi dugna,
+     taaki dikhai waisa hi de jaisa pehle deta tha. */
   var ridgeMat=texMat(function(g,w,h){
     g.fillStyle='#5d7268'; g.fillRect(0,0,w,h);
     for(var i=0;i<90;i++){
@@ -4369,29 +4388,29 @@ mapBuilders.dam=function(){
       g.closePath(); g.fill();
     }
     speckle(g,w,h,1200,0.12);
-  },4,2,0.98,0,{flatShading:true});
+  },8,4,0.98,0,{flatShading:true});
   var ridgeFarMat=std(0x7d99a8,0.98,0);
   for(var mi=0;mi<11;mi++){
-    var mx=-330+mi*66+rand(-14,14), mz=rand(238,300), mh=rand(58,96), mw=rand(78,118);
+    var mx=-500+mi*100+rand(-20,20), mz=rand(380,470), mh=rand(92,150), mw=rand(120,180);
     var mtn=new THREE.Mesh(new THREE.ConeGeometry(mw,mh,9),ridgeMat);
-    mtn.position.set(mx,mh/2-22,mz); mtn.rotation.y=rand(0,3);
+    mtn.position.set(mx,mh/2-34,mz); mtn.rotation.y=rand(0,3);
     mtn.scale.set(1.55,1,0.72); /* chaudi ridge, nok-daar shanku nahi */
     buildCtx.group.add(mtn);
   }
   for(var fi2=0;fi2<8;fi2++){
-    var fx2=-360+fi2*102+rand(-18,18), fh=rand(84,128), fw=rand(110,160);
+    var fx2=-540+fi2*154+rand(-26,26), fh=rand(130,196), fw=rand(168,244);
     var far=new THREE.Mesh(new THREE.ConeGeometry(fw,fh,9),ridgeFarMat);
-    far.position.set(fx2,fh/2-26,rand(330,390)); far.rotation.y=rand(0,3);
+    far.position.set(fx2,fh/2-40,rand(510,600)); far.rotation.y=rand(0,3);
     far.scale.set(1.7,1,0.7);
     buildCtx.group.add(far);
   }
   /* dakshin ghaati (hari zameen, bahut neeche) */
-  var valley=new THREE.Mesh(new THREE.PlaneGeometry(620,340),
+  var valley=new THREE.Mesh(new THREE.PlaneGeometry(980,520),
     texMat(function(g,w,h){
       g.fillStyle='#66755c'; g.fillRect(0,0,w,h);
       grime(g,w,h,80,0.2); speckle(g,w,h,2400,0.14);
-    },14,14,1,0));
-  valley.rotation.x=-Math.PI/2; valley.position.set(0,-15.8,225);
+    },28,28,1,0));
+  valley.rotation.x=-Math.PI/2; valley.position.set(0,-31.6,350);
   buildCtx.group.add(valley);
   /* uttar mein samundar */
   var waterTex=canvasTex(256,256,function(g,w,h){
@@ -4409,42 +4428,42 @@ mapBuilders.dam=function(){
     }
   });
   waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
-  waterTex.repeat.set(20,9);
+  waterTex.repeat.set(40,18);
   waterTex.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  var sea=new THREE.Mesh(new THREE.PlaneGeometry(640,340),
+  var sea=new THREE.Mesh(new THREE.PlaneGeometry(1020,540),
     new THREE.MeshPhysicalMaterial({map:waterTex,roughness:0.1,metalness:0.15,
       transparent:true,opacity:0.95,envMapIntensity:1.5,clearcoat:0.6,clearcoatRoughness:0.15}));
-  sea.rotation.x=-Math.PI/2; sea.position.set(0,-15.5,-222);
+  sea.rotation.x=-Math.PI/2; sea.position.set(0,-31,-350);
   buildCtx.group.add(sea);
   buildCtx.animated.push({objs:[sea],fn:function(t,dt){
     waterTex.offset.x+=dt*0.01; waterTex.offset.y+=dt*0.0035;
   }});
 
 /* ── SUB-ROOM 12.2 — Deck + railing ── */
-  /* ---- bandh ka deck (gol, uncha) + uski deewaar ---- */
+  /* ---- bandh ka deck (gol, uncha) + uski deewaar: sab 2x ---- */
   var deckSide=new THREE.Mesh(
-    new THREE.CylinderGeometry(63,57,17,56,1,true),WMAT.concreteDark);
-  deckSide.position.y=-8.5; deckSide.receiveShadow=true;
+    new THREE.CylinderGeometry(126,114,34,88,1,true),WMAT.concreteDark);
+  deckSide.position.y=-17; deckSide.receiveShadow=true;
   buildCtx.group.add(deckSide); buildCtx.shootables.push(deckSide);
   /* uttar ki taraf buttress fins (bandh ki pehchan) */
-  for(var fi=-3;fi<=3;fi++){
-    var fa=fi*0.21, fx=Math.sin(fa)*60.5, fz=-Math.cos(fa)*60.5;
-    mBox(2.2,16,5,WMAT.concrete,fx,-8,fz,{ry:-fa,shoot:true,navSkip:true});
+  for(var fi=-6;fi<=6;fi++){
+    var fa=fi*0.105, fx=Math.sin(fa)*121, fz=-Math.cos(fa)*121;
+    mBox(4.4,32,10,WMAT.concrete,fx,-16,fz,{ry:-fa,shoot:true,navSkip:true});
   }
-  mGround(63,texMat(function(g,w,h){
+  mGround(126,texMat(function(g,w,h){
     g.fillStyle='#525b64'; g.fillRect(0,0,w,h);
     grime(g,w,h,44,0.09); speckle(g,w,h,1100,0.08);
     g.strokeStyle='rgba(66,72,78,0.6)'; g.lineWidth=2;
     g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2);
     g.moveTo(w/2,0); g.lineTo(w/2,h); g.stroke();
     crackLines(g,w,h,3,0.13);
-  },20,20,0.92,0.02),0);
-  /* crest road: purab-paschim main raasta + beech wala */
-  mRoad(0,2,112,9,Math.PI/2,0);
-  mRoad(0,6,104,8,0,0);
-  for(var lx=-48;lx<=48;lx+=8){
-    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,-3.4,{shadow:false});
-    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,7.4,{shadow:false});
+  },40,40,0.92,0.02),0);
+  /* crest road: purab-paschim main raasta + beech wala, 2x */
+  mRoad(0,4,224,18,Math.PI/2,0);
+  mRoad(0,12,208,16,0,0);
+  for(var lx=-96;lx<=96;lx+=8){
+    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,-6.8,{shadow:false});
+    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,14.8,{shadow:false});
   }
 
   /* ---- shared rang / texture: peela-kaala hazard, crate ---- */
@@ -4476,7 +4495,7 @@ mapBuilders.dam=function(){
     g.beginPath(); g.moveTo(0,2); g.lineTo(w,2); g.moveTo(0,h-2); g.lineTo(w,h-2);
     g.moveTo(2,0); g.lineTo(2,h); g.stroke();
     crackLines(g,w,h,5,0.3);
-  },6,1.5,0.92,0.02);
+  },12,3,0.92,0.02);
   var panelMat=texMat(function(g,w,h){
     g.fillStyle='#3f5468'; g.fillRect(0,0,w,h);
     for(var x=0;x<w;x+=32){
@@ -4484,12 +4503,13 @@ mapBuilders.dam=function(){
       g.fillStyle='rgba(0,0,0,0.28)'; g.fillRect(x+26,0,5,h);
     }
     grime(g,w,h,50,0.18); speckle(g,w,h,600,0.1);
-  },8,2,0.55,0.6,null,256);
+  },16,4,0.55,0.6,null,256);
   var crateY=crateMat('#e8a812','#8a5c00');
   var crateB=crateMat('#26292e','#0e1013');
   var crateG=crateMat('#828b93','#4a5158');
 
-  /* peeli railing: do salakhein + khambhe, blocker bilkul wahi */
+  /* peeli railing: do salakhein + khambhe, blocker bilkul wahi.
+     Unchai wahi purani (khiladi ke naap ki), sirf ghaira dugna. */
   function railRun(x1,z1,x2,z2,y){
     var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
     var ry=Math.atan2(-dz,dx),cx=(x1+x2)/2,cz=(z1+z2)/2;
@@ -4503,13 +4523,13 @@ mapBuilders.dam=function(){
     addBlockerRot(cx,cz,len,0.16,ry,y+1.14,y,true);
   }
   /* deck kinare ki poori railing */
-  var railPts=48;
+  var railPts=96;
   for(var ri=0;ri<railPts;ri++){
     var a1=ri/railPts*Math.PI*2,a2=(ri+1)/railPts*Math.PI*2;
-    railRun(Math.cos(a1)*57.5,Math.sin(a1)*57.5,
-            Math.cos(a2)*57.5,Math.sin(a2)*57.5,0);
+    railRun(Math.cos(a1)*115,Math.sin(a1)*115,
+            Math.cos(a2)*115,Math.sin(a2)*115,0);
   }
-  /* hazard barrier (cover) */
+  /* hazard barrier (cover) — aakar purana wala hi */
   function barrier(x,z,ry,y){
     y=y||0;
     mBox(3.2,1.05,0.55,hazardMat,x,y+0.58,z,
@@ -4522,9 +4542,10 @@ mapBuilders.dam=function(){
     mContact(x,z,3.7,1.3,y,ry||0);
   }
   /* chauda ramp (kadam-dar-kadam solid, side cheek rail ke saath):
-     x0 par zameen, x1 par unchai — pair har jagah satah par */
+     x0 par zameen, x1 par unchai — pair har jagah satah par.
+     Kadam dugne, taaki har kadam ki unchai purani jitni hi rahe. */
   function rampX(x0,x1,z,width,rise){
-    var steps=15,depth=(x1-x0)/steps,r=rise/steps;
+    var steps=30,depth=(x1-x0)/steps,r=rise/steps;
     for(var i=0;i<steps;i++){
       var top=r*(i+1),cx=x0+depth*(i+0.5);
       mBox(Math.abs(depth)+0.04,top,width,WMAT.concrete,cx,top/2,z,
@@ -4556,42 +4577,42 @@ mapBuilders.dam=function(){
       }
     });
   }
-  /* floodlight tower */
+  /* floodlight tower — ye bhi 2x (lamp alag hai, woh purana) */
   function floodTower(x,z){
-    mBox(1.7,0.8,1.7,WMAT.concreteDark,x,0.4,z,
-      {shoot:true,block:true,top:0.8,bottom:0});
-    mCyl(0.16,0.24,8.6,MAT.darkMetal,x,5.1,z,
-      {seg:10,block:true,bw:0.5,bd:0.5,top:9.4,bottom:0.8});
-    mBox(2.2,0.18,0.18,MAT.darkMetal,x,9.3,z,
-      {block:true,top:9.4,bottom:9.2,navSkip:true});
-    [-0.75,0,0.75].forEach(function(off){
-      var head=mBox(0.55,0.4,0.3,MAT.whiteGlow,x+off,9.05,z,
-        {shadow:false,block:true,top:9.25,bottom:8.85,navSkip:true});
+    mBox(3.4,1.6,3.4,WMAT.concreteDark,x,0.8,z,
+      {shoot:true,block:true,top:1.6,bottom:0});
+    mCyl(0.32,0.48,17.2,MAT.darkMetal,x,10.2,z,
+      {seg:10,block:true,bw:1,bd:1,top:18.8,bottom:1.6});
+    mBox(4.4,0.36,0.36,MAT.darkMetal,x,18.6,z,
+      {block:true,top:18.8,bottom:18.4,navSkip:true});
+    [-1.5,0,1.5].forEach(function(off){
+      var head=mBox(1.1,0.8,0.6,MAT.whiteGlow,x+off,18.1,z,
+        {shadow:false,block:true,top:18.5,bottom:17.7,navSkip:true});
       head.rotation.x=0.5;
     });
-    mContact(x,z,2.4,2.4,0,0);
+    mContact(x,z,4.8,4.8,0,0);
   }
 
 /* ── SUB-ROOM 12.3 — Powerhouse building ── */
-  /* ---- beech mein powerhouse / control building ---- */
-  mBox(24,6.8,10,panelMat,0,3.4,-14,
-    {shoot:true,block:true,bw:24,bd:10,top:6.8});
-  mBox(24.12,0.7,10.12,hazardMat,0,0.35,-14,
-    {shadow:false,block:true,top:0.7,bottom:0,navSkip:true});
-  mBox(25,0.5,11,WMAT.concreteDark,0,6.85,-14,
-    {shoot:true,block:true,bw:25,bd:11,top:7.1,bottom:6.6});
-  mBox(20,1.6,0.24,WMAT.glass,0,4.7,-8.95,
-    {shadow:false,block:true,top:5.5,bottom:3.9,navSkip:true});
-  mBox(20,1.6,0.24,WMAT.glass,0,4.7,-19.05,
-    {shadow:false,block:true,top:5.5,bottom:3.9,navSkip:true});
-  for(var wx=-9;wx<=9;wx+=3){
-    mBox(0.3,1.6,0.3,MAT.darkMetal,wx,4.7,-8.95,{shadow:false});
-    mBox(0.3,1.6,0.3,MAT.darkMetal,wx,4.7,-19.05,{shadow:false});
+  /* ---- beech mein powerhouse / control building: 2x bada ---- */
+  mBox(48,13.6,20,panelMat,0,6.8,-28,
+    {shoot:true,block:true,bw:48,bd:20,top:13.6});
+  mBox(48.24,1.4,20.24,hazardMat,0,0.7,-28,
+    {shadow:false,block:true,top:1.4,bottom:0,navSkip:true});
+  mBox(50,1,22,WMAT.concreteDark,0,13.7,-28,
+    {shoot:true,block:true,bw:50,bd:22,top:14.2,bottom:13.2});
+  mBox(40,3.2,0.48,WMAT.glass,0,9.4,-17.9,
+    {shadow:false,block:true,top:11,bottom:7.8,navSkip:true});
+  mBox(40,3.2,0.48,WMAT.glass,0,9.4,-38.1,
+    {shadow:false,block:true,top:11,bottom:7.8,navSkip:true});
+  for(var wx=-18;wx<=18;wx+=6){
+    mBox(0.6,3.2,0.6,MAT.darkMetal,wx,9.4,-17.9,{shadow:false});
+    mBox(0.6,3.2,0.6,MAT.darkMetal,wx,9.4,-38.1,{shadow:false});
   }
-  [-6,6].forEach(function(dx){
-    mBox(2.6,3.4,0.3,MAT.darkMetal,dx,1.7,-8.92,
-      {shoot:true,block:true,top:3.4,bottom:0,navSkip:true});
-    mBox(2.6,0.35,0.34,hazardMat,dx,3.55,-8.92,{shadow:false});
+  [-12,12].forEach(function(dx){
+    mBox(5.2,6.8,0.6,MAT.darkMetal,dx,3.4,-17.84,
+      {shoot:true,block:true,top:6.8,bottom:0,navSkip:true});
+    mBox(5.2,0.7,0.68,hazardMat,dx,7.1,-17.84,{shadow:false});
   });
   /* bada DAM board */
   var signTex=canvasTex(512,128,function(g,w,h){
@@ -4606,100 +4627,99 @@ mapBuilders.dam=function(){
     g.textAlign='center'; g.textBaseline='middle';
     g.fillText('DAM',w/2,h/2-12);
   });
-  var sign=new THREE.Mesh(new THREE.PlaneGeometry(10,2.5),
+  var sign=new THREE.Mesh(new THREE.PlaneGeometry(20,5),
     new THREE.MeshStandardMaterial({map:signTex,roughness:0.6,metalness:0.2}));
-  sign.position.set(0,6.0,-8.42); buildCtx.group.add(sign);
-  addBlocker(0,-8.42,10,0.16,7.25,4.75,true);
-  /* chhat: crate, vent, chimney, lamp, jhande */
-  mCrate(-6,-14,2,7.1,crateY); mCrate(6,-16,1.8,7.1,crateB);
-  mCrate(6,-13.8,1.4,7.1,crateG);
-  [-9,9].forEach(function(cx){
-    mCyl(0.85,1.05,3.4,WMAT.concreteDark,cx,8.8,-17,
-      {seg:14,shoot:true,block:true,bw:2.1,bd:2.1,top:10.5,bottom:7.1});
-    mCyl(0.95,0.95,0.7,hazardMat,cx,10.2,-17,{seg:14,shadow:false});
-    mSteam(cx,10.7,-17,0.8);
+  sign.position.set(0,12,-16.84); buildCtx.group.add(sign);
+  addBlocker(0,-16.84,20,0.32,14.5,9.5,true);
+  /* chhat: dabbe purane aakar ke, chimney dugni, lamp purana */
+  mCrate(-12,-28,2,14.2,crateY); mCrate(12,-32,1.8,14.2,crateB);
+  [-18,18].forEach(function(cx){
+    mCyl(1.7,2.1,6.8,WMAT.concreteDark,cx,17.6,-34,
+      {seg:14,shoot:true,block:true,bw:4.2,bd:4.2,top:21,bottom:14.2});
+    mCyl(1.9,1.9,1.4,hazardMat,cx,20.4,-34,{seg:14,shadow:false});
+    mSteam(cx,21.4,-34,1.6);
   });
-  mLamp(0,-11,4.4,0xffe6b0,7.1);
-  mFlag(-11,7.1,-18,0x1597ff,1.1);
-  mFlag(11,7.1,-18,0xff8c1a,1.1);
-  railRun(-12.2,-9.2,12.2,-9.2,7.1);
-  /* dono taraf seedhiyan chhat tak + landing */
+  mLamp(0,-22,4.4,0xffe6b0,14.2);
+  mFlag(-22,14.2,-36,0x1597ff,1.1);
+  mFlag(22,14.2,-36,0xff8c1a,1.1);
+  railRun(-24.4,-18.4,24.4,-18.4,14.2);
+  /* dono taraf seedhiyan chhat tak + landing (kadam dugne,
+     har kadam ki unchai purani jitni) */
   [-1,1].forEach(function(side){
-    mStairs(side*15.2,6,0,7.1,19,'n',3.2,WMAT.concrete);
-    mBox(4.6,0.5,2.8,WMAT.concreteDark,side*13.8,6.85,-13.5,
-      {shoot:true,block:true,top:7.1,bottom:6.6});
-    mCyl(0.3,0.38,6.6,MAT.darkMetal,side*15.6,3.3,-13.6,
-      {seg:10,block:true,bw:0.8,bd:0.8,top:6.6,bottom:0});
-    railRun(side*16.0,-14.8,side*16.0,-12.3,7.1);
+    mStairs(side*30.4,12,0,14.2,38,'n',6.4,WMAT.concrete);
+    mBox(9.2,1,5.6,WMAT.concreteDark,side*27.6,13.7,-27,
+      {shoot:true,block:true,top:14.2,bottom:13.2});
+    mCyl(0.6,0.76,13.2,MAT.darkMetal,side*31.2,6.6,-27.2,
+      {seg:10,block:true,bw:1.6,bd:1.6,top:13.2,bottom:0});
+    railRun(side*32,-29.6,side*32,-24.6,14.2);
   });
 
 /* ── SUB-ROOM 12.4 — A / C platform ── */
-  /* ---- A / C unche platform (dono taraf) ---- */
+  /* ---- A / C unche platform (dono taraf): 2x bade ---- */
   [-1,1].forEach(function(side){
-    var px=side*38;
-    mTerrace(px,-2,18,16,4.5,terraceMat);
-    mBox(18.2,0.55,16.2,hazardMat,px,0.28,-2,
-      {shadow:false,block:true,top:0.55,bottom:0,navSkip:true});
+    var px=side*76;
+    mTerrace(px,-4,36,32,9,terraceMat);
+    mBox(36.4,1.1,32.4,hazardMat,px,0.56,-4,
+      {shadow:false,block:true,top:1.1,bottom:0,navSkip:true});
     /* beech se ramp, dakshin se seedhi */
-    rampX(side*20,side*29,-2,7,4.5);
-    mStairs(px,18.4,0,4.5,13,'n',4.2,WMAT.concrete);
+    rampX(side*40,side*58,-4,14,9);
+    mStairs(px,36.8,0,9,26,'n',8.4,WMAT.concrete);
     /* kinare ki peeli railing (raaston par khula) */
-    railRun(px-8.7,-9.7,px+8.7,-9.7,4.5);
-    railRun(px+side*8.7,-9.7,px+side*8.7,5.7,4.5);
-    railRun(px-8.7,5.7,px-2.6,5.7,4.5);
-    railRun(px+2.6,5.7,px+8.7,5.7,4.5);
-    railRun(px-side*8.7,-9.7,px-side*8.7,-5.8,4.5);
-    railRun(px-side*8.7,1.8,px-side*8.7,5.7,4.5);
-    /* platform par cover */
-    mContainer(px+side*3,-6,0,side<0?'#e8a812':'#26292e',4.5);
-    mCrate(px-side*5,2.4,2,4.5,side<0?crateB:crateY);
-    mCrate(px-side*3.2,3.6,1.5,4.5,crateG);
-    mCrate(px+side*6.5,3.4,1.7,4.5,crateY);
-    barrier(px-side*1.5,-8.2,0,4.5);
-    mFlag(px+side*7.6,4.5,4.6,side<0?0x1597ff:0xff8c1a,1);
-    mLamp(px-side*7.8,-8.6,4.6,0xffe6b0,4.5);
+    railRun(px-17.4,-19.4,px+17.4,-19.4,9);
+    railRun(px+side*17.4,-19.4,px+side*17.4,11.4,9);
+    railRun(px-17.4,11.4,px-5.2,11.4,9);
+    railRun(px+5.2,11.4,px+17.4,11.4,9);
+    railRun(px-side*17.4,-19.4,px-side*17.4,-11.6,9);
+    railRun(px-side*17.4,3.6,px-side*17.4,11.4,9);
+    /* platform par cover: container/dabba/barrier purane aakar ke */
+    mContainer(px+side*6,-12,0,side<0?'#e8a812':'#26292e',9);
+    mCrate(px-side*10,4.8,2,9,side<0?crateB:crateY);
+    barrier(px-side*3,-16.4,0,9);
+    mFlag(px+side*15.2,9,9.2,side<0?0x1597ff:0xff8c1a,1);
+    mLamp(px-side*15.6,-17.2,4.6,0xffe6b0,9);
   });
 
 /* ── SUB-ROOM 12.5 — Uttar lane (pipe + container) ── */
-  /* ---- uttar lane: bade pipe + container ---- */
-  [-34.5,-38].forEach(function(pz,pi){
-    var pipe=mCyl(1.15,1.15,90,pi?WMAT.rust:WMAT.metalPanel,0,2.3,pz,
+  /* ---- uttar lane: bade pipe purane aakar ke, sirf lambai
+     deck ke hisaab se, jagah dugni doori par ---- */
+  [-69,-76].forEach(function(pz,pi){
+    var pipe=mCyl(1.15,1.15,180,pi?WMAT.rust:WMAT.metalPanel,0,2.3,pz,
       {seg:20,shoot:true});
     pipe.rotation.z=Math.PI/2;
-    for(var bx=-40.5;bx<=40.5;bx+=9){
+    for(var bx=-81;bx<=81;bx+=9){
       var band=mCyl(1.24,1.24,0.55,hazardMat,bx,2.3,pz,{seg:20,shadow:false});
       band.rotation.z=Math.PI/2;
       mBox(0.55,1.5,0.55,MAT.darkMetal,bx,0.75,pz,
         {block:true,top:1.5,bottom:0,navSkip:true});
     }
-    for(var sx2=-38.5;sx2<=38.5;sx2+=11)
+    for(var sx2=-77;sx2<=77;sx2+=11)
       addBlocker(sx2,pz,11,2.4,3.45,1.15);
-    [-45,45].forEach(function(ex){
+    [-90,90].forEach(function(ex){
       var cap=mSph(1.15,WMAT.rust,ex,2.3,pz,{seg:16});
       addBlockerCirc(ex,pz,1.2,3.45,1.15);
     });
   });
   /* powerhouse se pipe tak upar wale pipe (sar ke upar) */
-  [-8,8].forEach(function(px2){
-    var bp=mCyl(0.7,0.7,16,WMAT.rust,px2,5.6,-26.5,{seg:16,shoot:true});
+  [-16,16].forEach(function(px2){
+    var bp=mCyl(0.7,0.7,32,WMAT.rust,px2,5.6,-53,{seg:16,shoot:true});
     bp.rotation.x=Math.PI/2;
-    addBlocker(px2,-26.5,1.5,16,6.3,4.9,true);
-    mCyl(0.28,0.36,4.9,MAT.darkMetal,px2,2.45,-27,
+    addBlocker(px2,-53,1.5,32,6.3,4.9,true);
+    mCyl(0.28,0.36,4.9,MAT.darkMetal,px2,2.45,-53.5,
       {seg:10,block:true,bw:0.75,bd:0.75,top:4.9,bottom:0});
     var valve=new THREE.Mesh(cachedGeo('tor0.55,0.09,8,24',function(){
       return new THREE.TorusGeometry(0.55,0.09,8,24); }),WMAT.yellowPaint);
-    valve.position.set(px2,2.2,-26.2); valve.castShadow=true;
+    valve.position.set(px2,2.2,-52.7); valve.castShadow=true;
     buildCtx.group.add(valve);
-    addBlocker(px2,-26.45,1.2,0.9,2.8,1.85,true);
+    addBlocker(px2,-52.95,1.2,0.9,2.8,1.85,true);
   });
-  /* spillway gate + girta paani (uttar beech) */
-  mBox(12,3,1.6,WMAT.metalPanel,0,1.5,-55,
-    {shoot:true,block:true,top:3,bottom:0});
-  mBox(12.2,0.5,1.8,hazardMat,0,3.2,-55,
-    {block:true,top:3.45,bottom:2.95,navSkip:true});
-  [-4,0,4].forEach(function(gx){
-    mBox(2.6,2.2,0.3,MAT.darkMetal,gx,1.4,-54.1,
-      {shadow:false,block:true,top:2.5,bottom:0.3,navSkip:true});
+  /* spillway gate + girta paani (uttar beech): gate 2x bada */
+  mBox(24,6,3.2,WMAT.metalPanel,0,3,-110,
+    {shoot:true,block:true,top:6,bottom:0});
+  mBox(24.4,1,3.6,hazardMat,0,6.4,-110,
+    {block:true,top:6.9,bottom:5.9,navSkip:true});
+  [-8,0,8].forEach(function(gx){
+    mBox(5.2,4.4,0.6,MAT.darkMetal,gx,2.8,-108.2,
+      {shadow:false,block:true,top:5,bottom:0.6,navSkip:true});
   });
   var fallTex=canvasTex(128,256,function(g,w,h){
     g.clearRect(0,0,w,h);
@@ -4712,139 +4732,110 @@ mapBuilders.dam=function(){
     }
   });
   fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping;
-  fallTex.repeat.set(3,2);
+  fallTex.repeat.set(6,4);
   var fallMat=new THREE.MeshBasicMaterial({map:fallTex,color:0xd8f4ff,
     transparent:true,opacity:0.6,depthWrite:false,side:THREE.DoubleSide});
-  var fall=new THREE.Mesh(new THREE.PlaneGeometry(11,16),fallMat);
-  fall.position.set(0,-7.6,-61.5); fall.rotation.x=0.06;
+  var fall=new THREE.Mesh(new THREE.PlaneGeometry(22,32),fallMat);
+  fall.position.set(0,-15.2,-123); fall.rotation.x=0.06;
   buildCtx.group.add(fall);
-  var foam=mSph(4.2,std(0xeaf7ff,0.7,0),0,-15.1,-64,
+  var foam=mSph(8.4,std(0xeaf7ff,0.7,0),0,-30.2,-128,
     {scale:[1.5,0.2,1],shadow:false});
-  buildCtx.animated.push({objs:[fall,foam],x:0,z:-60,dist:110,fn:function(t,dt){
+  buildCtx.animated.push({objs:[fall,foam],x:0,z:-120,dist:220,fn:function(t,dt){
     fallTex.offset.y-=dt*1.4;
     fallMat.opacity=0.52+0.12*Math.sin(t*7);
     foam.scale.set(1.5+Math.sin(t*3.1)*0.1,0.2,1+Math.cos(t*2.7)*0.1);
   }});
 
 /* ── SUB-ROOM 12.6 — Container / crate cover ── */
-  /* ---- container / crate cover (peela-kaala-grey) ---- */
+  /* ---- container / dabba / barrier cover: aakar purana,
+     jagah dugni doori par, faltu wale hata diye — sirf zaruri ---- */
   [-1,1].forEach(function(side){
-    /* uttar lane ke stacked container + chadhne ke crate */
-    mContainer(side*24,-25,0,side<0?'#e8a812':'#26292e');
-    mContainer(side*24,-25,0,side<0?'#26292e':'#e8a812',2.7);
-    mCrate(side*18.6,-25,2.4,0,crateG);
-    mCrate(side*29.6,-25,2.4,0,crateY);
-    mCrate(side*24,-25,1.6,5.4,crateB);
-    /* dakshin lane ke container */
-    mContainer(side*18,17,Math.PI/2,side<0?'#26292e':'#e8a812');
-    mCrate(side*15.2,12.2,2,0,crateY);
-    mCrate(side*20.8,21.8,1.7,0,crateB);
+    /* uttar lane ke stacked container + chadhne ka ek dabba */
+    mContainer(side*48,-50,0,side<0?'#e8a812':'#26292e');
+    mContainer(side*48,-50,0,side<0?'#26292e':'#e8a812',2.7);
+    mCrate(side*37.2,-50,2.4,0,crateG);
+    /* dakshin lane ka container */
+    mContainer(side*36,34,Math.PI/2,side<0?'#26292e':'#e8a812');
     /* spawn ke paas cover */
-    mContainer(side*49,12,0,'#e8a812');
-    mContainer(side*49,-15,0,'#26292e');
-    mCrate(side*44,20,2.2,0,crateG);
-    mCrate(side*44,-22,2,0,crateY);
-    mCrate(side*26,12,2,0,crateB);
-    /* beech ke crate */
-    mCrate(side*8,11,2,0,side<0?crateY:crateB);
-    mCrate(side*10.1,11,1.5,0,crateG);
-    mCrate(side*6,-27,1.8,0,crateY);
-    /* barrier kataar */
-    barrier(side*11,3,0); barrier(side*11,-4.5,0);
-    barrier(side*22,8.5,Math.PI/2); barrier(side*22,-12,Math.PI/2);
-    barrier(side*33,12,0); barrier(side*14,25,Math.PI/2);
-    barrier(side*14,-30.5,0); barrier(side*41,-28,0);
-    /* floodlight + lamp */
-    floodTower(side*27,-18);
-    floodTower(side*27,23);
-    mLamp(side*21,10,5.2,0xffe6b0);
-    mLamp(side*34,-14,5.2,0xffe6b0);
-    mLamp(side*8,19,5.2,0xffe6b0);
-    /* barrel + cone */
-    mBarrel(side*13,-8,0,0xe8a812); mBarrel(side*13.9,-7.6,0,0x26292e);
-    mBarrel(side*30,18,0,0x828b93); mBarrel(side*50,22,0,0xe8a812);
-    mBarrel(side*10,30,0,0x26292e);
-    mCone(side*16,5.8,0); mCone(side*16,-1.8,0); mCone(side*36,8.6,0);
-    /* dakshin kinara: ped/chattan nahi, industrial cover —
-       crate ke dher aur barrel, video wale deck jaisa */
-    mCrate(side*24,34,2.3,0,side<0?crateY:crateB);
-    mCrate(side*24,34,1.6,2.3,crateG);
-    mCrate(side*26.6,33.2,1.5,0,crateB);
-    mBarrel(side*21.6,35.4,0,0xe8a812); mBarrel(side*22.4,34.5,0,0x26292e);
-    mCrate(side*38,31,2.1,0,side<0?crateB:crateY);
-    mCrate(side*38,31,1.4,2.1,crateG);
-    barrier(side*41.5,28.5,Math.PI/2);
-    mCrate(side*48,34,2.2,0,crateG);
-    mBarrel(side*45.6,35.6,0,0x828b93); mBarrel(side*50.4,32.6,0,0xe8a812);
-    mFlag(side*54.5,0,0,side<0?0x1597ff:0xff8c1a,1.2);
+    mContainer(side*98,24,0,'#e8a812');
+    mContainer(side*98,-30,0,'#26292e');
+    /* zaruri barrier, baaki kataar hata di */
+    barrier(side*22,6,0);
+    barrier(side*44,17,Math.PI/2);
+    barrier(side*28,-61,0);
+    /* floodlight (2x) + lamp (purana aakar) */
+    floodTower(side*54,-36);
+    floodTower(side*54,46);
+    mLamp(side*42,20,5.2,0xffe6b0);
+    mLamp(side*68,-28,5.2,0xffe6b0);
+    mLamp(side*16,38,5.2,0xffe6b0);
+    /* do barrel, bas — cone aur dabbon ke dher hata diye */
+    mBarrel(side*26,-16,0,0xe8a812);
+    mBarrel(side*60,36,0,0x828b93);
+    mFlag(side*109,0,0,side<0?0x1597ff:0xff8c1a,1.2);
   });
-  barrier(0,15.5,0); barrier(0,-23,0);
+  barrier(0,31,0); barrier(0,-46,0);
 
 /* ── SUB-ROOM 12.7 — Tang galiyara + tower ── */
-  /* ---- tang galiyara (beech-dakshin) + control tower ---- */
-  mContainer(-3.6,25,Math.PI/2,'#e8a812');
-  mContainer(3.6,25,Math.PI/2,'#26292e');
-  mCrate(-1.55,22.8,1.6,0,crateB);
-  mCrate(1.7,27.4,1.3,0,crateY);
-  mCrate(3.6,25,1.5,2.7,crateG);
-  /* tower: shareer, cabin, chhat */
-  mBox(7,6.7,7,WMAT.concrete,0,3.35,38,
-    {shoot:true,block:true,bw:7,bd:7,top:6.7});
-  mBox(7.12,0.6,7.12,hazardMat,0,0.3,38,
-    {shadow:false,block:true,top:0.6,bottom:0,navSkip:true});
-  mBox(7.6,0.5,7.6,WMAT.concreteDark,0,6.8,38,
-    {shoot:true,block:true,bw:7.6,bd:7.6,top:7.05,bottom:6.55});
-  mBox(4,2.3,4,WMAT.metalPanel,-1,8.2,38,
-    {shoot:true,block:true,bw:4,bd:4,top:9.35,bottom:7.05});
-  mBox(4.2,1.1,4.2,WMAT.glass,-1,8.7,38,
-    {shadow:false,block:true,top:9.25,bottom:8.15,navSkip:true});
-  mBox(4.5,0.35,4.5,WMAT.concreteDark,-1,9.5,38,
-    {shoot:true,block:true,top:9.68,bottom:9.35});
-  mCyl(0.05,0.08,3.4,MAT.darkMetal,-1,11.4,38,
-    {seg:8,block:true,bw:0.2,bd:0.2,top:13.1,bottom:9.68,navSkip:true});
-  mSph(0.16,MAT.redGlow,-1,13.2,38,{shadow:false,seg:10});
-  mBox(2.2,3.2,0.3,MAT.darkMetal,0,1.6,34.4,
-    {shoot:true,block:true,top:3.2,bottom:0,navSkip:true});
-  mCrate(2.2,40.5,1.6,7.05,crateY);
-  railRun(-3.6,34.4,3.6,34.4,7.05);
-  railRun(-3.6,41.6,3.6,41.6,7.05);
-  railRun(-3.6,34.4,-3.6,41.6,7.05);
+  /* ---- tang galiyara (beech-dakshin) + control tower 2x ---- */
+  mContainer(-3.6,50,Math.PI/2,'#e8a812');
+  mContainer(3.6,50,Math.PI/2,'#26292e');
+  /* tower: shareer, cabin, chhat — sab dugna, blocker saath */
+  mBox(14,13.4,14,WMAT.concrete,0,6.7,76,
+    {shoot:true,block:true,bw:14,bd:14,top:13.4});
+  mBox(14.24,1.2,14.24,hazardMat,0,0.6,76,
+    {shadow:false,block:true,top:1.2,bottom:0,navSkip:true});
+  mBox(15.2,1,15.2,WMAT.concreteDark,0,13.6,76,
+    {shoot:true,block:true,bw:15.2,bd:15.2,top:14.1,bottom:13.1});
+  mBox(8,4.6,8,WMAT.metalPanel,-2,16.4,76,
+    {shoot:true,block:true,bw:8,bd:8,top:18.7,bottom:14.1});
+  mBox(8.4,2.2,8.4,WMAT.glass,-2,17.4,76,
+    {shadow:false,block:true,top:18.5,bottom:16.3,navSkip:true});
+  mBox(9,0.7,9,WMAT.concreteDark,-2,19,76,
+    {shoot:true,block:true,top:19.35,bottom:18.65});
+  mCyl(0.1,0.16,6.8,MAT.darkMetal,-2,22.8,76,
+    {seg:8,block:true,bw:0.4,bd:0.4,top:26.2,bottom:19.35,navSkip:true});
+  mSph(0.32,MAT.redGlow,-2,26.4,76,{shadow:false,seg:10});
+  mBox(4.4,6.4,0.6,MAT.darkMetal,0,3.2,68.8,
+    {shoot:true,block:true,top:6.4,bottom:0,navSkip:true});
+  mCrate(4.4,81,1.6,14.1,crateY);
+  railRun(-7.2,68.8,7.2,68.8,14.1);
+  railRun(-7.2,83.2,7.2,83.2,14.1);
+  railRun(-7.2,68.8,-7.2,83.2,14.1);
   /* tower ki seedhi (purab side) + walkway chhat tak */
-  mStairs(7.4,45,0,7.05,19,'n',3.2,WMAT.concrete);
-  mBox(4.4,0.5,9,WMAT.concreteDark,5.4,6.8,31.5,
-    {shoot:true,block:true,top:7.05,bottom:6.55});
-  [[4.2,28.5],[6.6,34.5]].forEach(function(p){
-    mCyl(0.32,0.42,6.55,MAT.darkMetal,p[0],3.27,p[1],
-      {seg:10,block:true,bw:0.85,bd:0.85,top:6.55,bottom:0});
+  mStairs(14.8,90,0,14.1,38,'n',6.4,WMAT.concrete);
+  mBox(8.8,1,18,WMAT.concreteDark,10.8,13.6,63,
+    {shoot:true,block:true,top:14.1,bottom:13.1});
+  [[8.4,57],[13.2,69]].forEach(function(p){
+    mCyl(0.64,0.84,13.1,MAT.darkMetal,p[0],6.55,p[1],
+      {seg:10,block:true,bw:1.7,bd:1.7,top:13.1,bottom:0});
   });
-  railRun(7.5,27.2,7.5,35.8,7.05);
-  mCrate(-6,40,1.8,0,crateB);
-  mCrate(6,20,1.6,0,crateG);
-  mLamp(-8,33,5.2,0xffe6b0);
-  mLamp(11,38,5.2,0xffe6b0);
+  railRun(15,54.4,15,71.6,14.1);
+  mLamp(-16,66,5.2,0xffe6b0);
+  mLamp(22,76,5.2,0xffe6b0);
 
 /* ── SUB-ROOM 12.8 — Lift pad ── */
-  /* lift pad: beech-uttar + dakshin dono taraf */
-  mLiftPad(0,-27.5,0,0xffb300);
-  mLiftPad(-20,27,0,0x00c8ff);
-  mLiftPad(20,27,0,0x00c8ff);
-  mBirds(6,40,84,0x2c3a44);
+  /* jumping mat purane aakar ka, jagah dugni doori par */
+  mLiftPad(0,-55,0,0xffb300);
+  mLiftPad(-40,54,0,0x00c8ff);
+  mLiftPad(40,54,0,0x00c8ff);
+  mBirds(6,80,168,0x2c3a44);
   mBoundary(0xffc400);
 
-  addCapturePoint('A',-38,4.5,-1,5.2);
-  addCapturePoint('B',0,0,7,5.8);
-  addCapturePoint('C',38,4.5,-1,5.2);
+  addCapturePoint('A',-76,9,-2,6.5);
+  addCapturePoint('B',0,0,14,5.8);
+  addCapturePoint('C',76,9,-2,6.5);
   endMap({
-    spawnsBlue:[{x:-52,z:16,y:0},{x:-52,z:22,y:0},{x:-52,z:-20,y:0},{x:-52,z:-26,y:0}],
-    spawnsRed:[{x:52,z:16,y:0},{x:52,z:22,y:0},{x:52,z:-20,y:0},{x:52,z:-26,y:0}],
-    spawnsFFA:[{x:-52,z:16,y:0},{x:52,z:-20,y:0},{x:-38,z:3,y:4.5},{x:38,z:3,y:4.5},
-      {x:0,z:-14,y:7.1},{x:2.2,z:36,y:7.05},{x:0,z:25,y:0},{x:0,z:-30,y:0}],
-    env:{fog:0xcfe4f2,fogDensity:0.00055,exposure:1.05,
+    spawnsBlue:[{x:-104,z:32,y:0},{x:-104,z:44,y:0},{x:-104,z:-40,y:0},{x:-104,z:-52,y:0}],
+    spawnsRed:[{x:104,z:32,y:0},{x:104,z:44,y:0},{x:104,z:-40,y:0},{x:104,z:-52,y:0}],
+    spawnsFFA:[{x:-104,z:32,y:0},{x:104,z:-40,y:0},{x:-76,z:6,y:9},{x:76,z:6,y:9},
+      {x:0,z:-28,y:14.2},{x:4.4,z:72,y:14.1},{x:0,z:50,y:0},{x:0,z:-60,y:0}],
+    env:{fog:0xcfe4f2,fogDensity:0.00028,exposure:1.05,
       sunColor:0xfff3da,sunInt:3.15,sunPos:new THREE.Vector3(55,82,-34),
       hemiSky:0xd4ecff,hemiGround:0x5d6b52,hemiInt:1.0,
       rimColor:0x9fd4ff,rimInt:0.35,rimPos:new THREE.Vector3(-50,34,40),
-      coreColor:0xbfe8ff,corePos:new THREE.Vector3(0,20,-30),coreInt:0,
-      warmColor:0xffd9a0,warmPos:new THREE.Vector3(0,10,26),warmInt:0}
+      coreColor:0xbfe8ff,corePos:new THREE.Vector3(0,40,-60),coreInt:0,
+      warmColor:0xffd9a0,warmPos:new THREE.Vector3(0,20,52),warmInt:0}
   });
 };
 
@@ -6295,9 +6286,9 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.4.1</h2>'+
+    '<h2>UPDATE 3.5</h2>'+
     '<ul>'+
-    '<li>Graphics improvement</li>'+
+    '<li>Improvements</li>'+
     '</ul>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
