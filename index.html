@@ -1463,7 +1463,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
   </aside>
 
-  <div class="verTag">v3.7</div>
+  <div class="verTag">v3.8</div>
   <div class="loadoutTag" id="homeLoadout">VYOM · <b>GAUSS RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -2378,17 +2378,19 @@ function selectedMap(){ return MAPS[selMap]; }
    NIYAM: is cheez ko theek karna ho to sirf isi room mein haath lagao,
    dusre room ko mat chhedo — tabhi dusri cheez nahi bigdegi.
    ══════════════════════════════════════════════════════════════════════════ */
-/* ================= AUDIO — premium synthesized sound + music =================
-   Asli recording nahi hai, par har awaaz kai paraton se banti hai:
-   crack + body + sub-bass + mechanical click + reverb (goonj), aur
-   master par compressor hai taaki tez awaazein phatein nahi.
-   Music do alag hain — home par halki dreamy sci-fi dhun, match mein
-   dusri, gehri aur dheemi taaki bandook ki awaaz saaf sune. */
+/* ================= AUDIO — v3.8 asli recording wali awaazein =================
+   Har awaaz asli sample hai (assets/audio/*.b64, base64 text file —
+   model ki tarah alag file, zaroorat par load hoti hai, pehli screen
+   rukti nahi). Master par compressor hai taaki tez awaazein phatein
+   nahi, aur halki goonj (reverb) har awaaz ko jagah ka ehsaas deti hai.
+   Jab tak sample load na ho, gun/dhamake ki purani bani hui awaaz
+   chalti hai — khaamoshi kabhi nahi.
+   Music: home par gehri shaant dhun, match mein ladai wali dhun
+   BOHOT halki — goli-dhamaka hamesha upar sunega. */
 var AC=null, masterGain=null, sfxBus=null, musicBus=null, duckGain=null;
-var reverbSend=null, delaySend=null, jetGain=null, jetFilter=null;
+var reverbSend=null, jetGain=null, jetFilter=null, jetSampleGain=null;
 var noiseBuf=null, soundOn=true;
-var musicMode='none', musicTimer=null, musicStep=0, musicNextT=0;
-var musicHoldUntil=0, lastSfxAt={}, musicVoices=[];
+var musicMode='none', musicHoldUntil=0, lastSfxAt={};
 function audioNow(){ return AC?AC.currentTime:0; }
 function sfxThrottle(key,ms){
   var t=performance.now();
@@ -2415,25 +2417,22 @@ function audioDistPan(pos){
 /* ── SUB-ROOM 07.1 — Awaaz engine shuru karna ── */
 function initAudio(){
   if(AC){
-    if(AC.state==='suspended'){
-      AC.resume();
-      if(musicMode!=='none') musicNextT=AC.currentTime+0.1;
-    }
+    if(AC.state==='suspended') AC.resume();
     return;
   }
   try{
     AC=new (window.AudioContext||window.webkitAudioContext)();
     var comp=AC.createDynamicsCompressor();
-    comp.threshold.value=-17; comp.knee.value=18; comp.ratio.value=7;
-    comp.attack.value=0.003; comp.release.value=0.19;
+    comp.threshold.value=-15; comp.knee.value=16; comp.ratio.value=6;
+    comp.attack.value=0.002; comp.release.value=0.18;
     masterGain=AC.createGain();
-    masterGain.gain.value=soundOn?0.92:0;
+    masterGain.gain.value=soundOn?0.95:0;
     masterGain.connect(comp); comp.connect(AC.destination);
     sfxBus=AC.createGain(); sfxBus.gain.value=1; sfxBus.connect(masterGain);
     duckGain=AC.createGain(); duckGain.gain.value=1; duckGain.connect(masterGain);
     musicBus=AC.createGain(); musicBus.gain.value=0; musicBus.connect(duckGain);
     /* goonj: chhoti si bani hui impulse response */
-    var irLen=Math.floor(AC.sampleRate*1.9);
+    var irLen=Math.floor(AC.sampleRate*1.7);
     var ir=AC.createBuffer(2,irLen,AC.sampleRate);
     for(var ch=0;ch<2;ch++){
       var d=ir.getChannelData(ch);
@@ -2441,26 +2440,21 @@ function initAudio(){
         d[i]=(Math.random()*2-1)*Math.pow(1-i/irLen,2.6);
     }
     var verb=AC.createConvolver(); verb.buffer=ir;
-    var verbOut=AC.createGain(); verbOut.gain.value=0.5;
+    var verbOut=AC.createGain(); verbOut.gain.value=0.42;
     reverbSend=AC.createGain(); reverbSend.gain.value=1;
     reverbSend.connect(verb); verb.connect(verbOut); verbOut.connect(sfxBus);
-    /* halki echo, sirf music ke pluck notes ke liye */
-    var delay=AC.createDelay(1); delay.delayTime.value=0.34;
-    var fb=AC.createGain(); fb.gain.value=0.3;
-    var fbF=AC.createBiquadFilter(); fbF.type='lowpass'; fbF.frequency.value=2300;
-    delaySend=AC.createGain(); delaySend.gain.value=1;
-    delaySend.connect(delay); delay.connect(fbF); fbF.connect(fb);
-    fb.connect(delay); delay.connect(musicBus);
-    /* safed shor ka ek hi buffer, sab jagah wahi chalta hai */
+    /* safed shor ka ek hi buffer (beep/whoosh aur jet ki halki hiss) */
     var nLen=AC.sampleRate*2;
     noiseBuf=AC.createBuffer(1,nLen,AC.sampleRate);
     var nd=noiseBuf.getChannelData(0), last=0;
     for(var n=0;n<nLen;n++){
       var w=Math.random()*2-1;
-      last=(last+0.32*w)/1.32;          /* halka pink jhukaav — kaan ko naram */
+      last=(last+0.32*w)/1.32;
       nd[n]=w*0.72+last*0.85;
     }
-    /* jetpack ki lagatar hiss */
+    /* jetpack: asli thruster ki recording loop mein, upar halki hiss */
+    jetSampleGain=AC.createGain(); jetSampleGain.gain.value=0;
+    jetSampleGain.connect(sfxBus);
     var src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
     jetFilter=AC.createBiquadFilter(); jetFilter.type='bandpass';
     jetFilter.frequency.value=950; jetFilter.Q.value=0.65;
@@ -2469,6 +2463,8 @@ function initAudio(){
     jetGain=AC.createGain(); jetGain.gain.value=0;
     src.connect(jetFilter); jetFilter.connect(jetLP);
     jetLP.connect(jetGain); jetGain.connect(sfxBus); src.start();
+    startJetLoop();
+    preloadAudio();
     syncMusic();
   }catch(e){ AC=null; }
 }
@@ -2482,7 +2478,7 @@ window.addEventListener('keydown',function(){ initAudio(); },true);
 document.addEventListener('visibilitychange',function(){
   if(!AC) return;
   if(document.hidden) AC.suspend();
-  else{ AC.resume(); if(musicMode!=='none') musicNextT=AC.currentTime+0.1; }
+  else AC.resume();
 });
 function setSoundOn(on){
   soundOn=!!on;
@@ -2491,7 +2487,7 @@ function setSoundOn(on){
   if(b2) b2.textContent=soundOn?'♪':'✕';
   if(b3) b3.innerHTML=soundOn?'♪&nbsp; SOUND: ON':'✕&nbsp; SOUND: OFF';
   if(AC&&masterGain)
-    masterGain.gain.setTargetAtTime(soundOn?0.92:0,AC.currentTime,0.05);
+    masterGain.gain.setTargetAtTime(soundOn?0.95:0,AC.currentTime,0.05);
   if(!soundOn) setJetSound(false);
   else{ syncMusic(); setTimeout(function(){ sfx.select(); },70); }
 }
@@ -2503,7 +2499,83 @@ function duckMusic(amount,dur){
   duckGain.gain.setTargetAtTime(1,t+(dur||0.7),0.3);
 }
 /* ── SUB-ROOM 07.2 — Awaaz ke madadgaar ── */
-/* ---- chhote madadgaar: har awaaz inhi se banti hai ---- */
+/* ---- sample load karna: har file alag, zaroorat par, ek baar ---- */
+var AUDIO_DIR='assets/audio/';
+var sampleBuf={}, sampleLoading={};
+function loadSample(name,cb){
+  if(sampleBuf[name]){ if(cb)cb(true); return; }
+  if(sampleLoading[name]){ if(cb)sampleLoading[name].push(cb); return; }
+  sampleLoading[name]=cb?[cb]:[];
+  var done=function(ok){
+    var cbs=sampleLoading[name]||[]; delete sampleLoading[name];
+    cbs.forEach(function(f){ try{f(ok);}catch(e){} });
+  };
+  try{
+    fetch(AUDIO_DIR+name+'.b64').then(function(res){
+      if(!res.ok) throw new Error('audio '+res.status);
+      return res.text();
+    }).then(function(txt){
+      var bytes=decodeB64Bytes(txt);
+      var buf=bytes.buffer.slice(bytes.byteOffset,
+        bytes.byteOffset+bytes.byteLength);
+      return new Promise(function(resolve,reject){
+        var p=AC.decodeAudioData(buf,resolve,reject);
+        if(p&&p.then) p.then(resolve,reject);
+      });
+    }).then(function(ab){
+      sampleBuf[name]=ab; done(true);
+      if(name==='jet-loop') startJetLoop();
+      if(name==='music-home'||name==='music-battle') syncMusic();
+    }).catch(function(){ done(false); });
+  }catch(e){ done(false); }
+}
+/* pehle chhoti zaroori awaazein, phir ghoshna, aakhir mein music —
+   ek-ek karke taaki network aur phone par bojh na pade */
+var AUDIO_PRELOAD=['click','gun-gauss','gun-pulse','gun-cannon','gun-rail',
+  'explosion','boom','kill-hit','shield','hurt','step','jet-loop',
+  'drum','voice-double','voice-triple','voice-multi','voice-headshot',
+  'voice-win','voice-lose','music-home','music-battle'];
+var audioPreloadStarted=false;
+function preloadAudio(){
+  if(audioPreloadStarted||!AC) return;
+  audioPreloadStarted=true;
+  var i=0;
+  (function next(){
+    if(i>=AUDIO_PRELOAD.length) return;
+    loadSample(AUDIO_PRELOAD[i++],function(){ setTimeout(next,30); });
+  })();
+}
+/* sample bajao: vol, pan (kaan), muffle (door ki dabbi awaaz),
+   rate (sur), rev (goonj), delay */
+function playSample(name,o){
+  if(!AC||!soundOn) return false;
+  o=o||{};
+  var buf=sampleBuf[name];
+  if(!buf){ loadSample(name); return false; }
+  var t=audioNow()+(o.delay||0);
+  var src=AC.createBufferSource(); src.buffer=buf;
+  src.playbackRate.value=o.rate||1;
+  var g=AC.createGain(); g.gain.value=o.vol==null?1:o.vol;
+  src.connect(g);
+  g.connect(aOut(o.pan,o.rev||0,o.muffle));
+  src.start(t);
+  return true;
+}
+/* ghoshna wali awaaz: ek samay par ek hi, nayi aaye to purani band */
+var announcerSrc=null;
+function playAnnouncer(name){
+  if(!AC||!soundOn) return;
+  if(!sampleBuf[name]){ loadSample(name); return; }
+  if(announcerSrc){ try{ announcerSrc.stop(); }catch(e){} }
+  var src=AC.createBufferSource(); src.buffer=sampleBuf[name];
+  var g=AC.createGain(); g.gain.value=0.95;
+  src.connect(g); g.connect(sfxBus);
+  announcerSrc=src;
+  src.onended=function(){ if(announcerSrc===src) announcerSrc=null; };
+  duckMusic(0.55,1.0);
+  src.start();
+}
+/* ---- chhote madadgaar: beep/whoosh aur load-se-pehle ki awaaz ---- */
 function aOut(pan,rev,muffle){
   var input=AC.createGain();
   var head=input;
@@ -2538,7 +2610,6 @@ function oscAt(type,f0,f1,t,dur,vol,o){
   osc.frequency.setValueAtTime(Math.max(18,f0),t);
   if(f1&&f1!==f0)
     osc.frequency.exponentialRampToValueAtTime(Math.max(18,f1),t+dur);
-  if(o.detune) osc.detune.value=o.detune;
   var head=osc;
   if(o.filter){
     var f=AC.createBiquadFilter(); f.type=o.filter;
@@ -2568,146 +2639,114 @@ function noiseAt(t,dur,vol,o){
   head.connect(g); g.connect(o.dest||aOut(o.pan,o.rev,o.muffle));
   src.start(t,rand(0,1.4)); src.stop(t+dur+0.05);
 }
-function clickAt(t,vol,freq,o){
-  o=o||{};
-  noiseAt(t,0.045,vol,{filter:'bandpass',ff:freq||2200,q:5,
-    pan:o.pan,rev:o.rev||0.12,muffle:o.muffle});
-  oscAt('triangle',(freq||2200)*0.62,(freq||2200)*0.4,t,0.05,vol*0.4,
-    {pan:o.pan,rev:o.rev||0.12,muffle:o.muffle});
-}
 function tone(freq0,freq1,dur,type,vol,delay){
   if(!AC||!soundOn) return;
   oscAt(type||'sine',freq0,freq1,audioNow()+(delay||0),dur,vol||0.12,{rev:0.15});
 }
-function noiseBurst(dur,freq,vol,delay){
-  if(!AC||!soundOn) return;
-  noiseAt(audioNow()+(delay||0),dur,vol,{filter:'lowpass',ff:freq,rev:0.2});
-}
 /* ── SUB-ROOM 07.3 — Gun ki awaaz ── */
-/* ---- bandook ki awaaz: har gun ki apni pehchan ---- */
+/* har gun ki apni asli recording: gauss = asli goli, pulse = chhoti
+   laser, cannon = top, rail = badi laser + badi goli ki goonj */
+var GUN_SAMPLE={gauss:'gun-gauss',pulse:'gun-pulse',
+  cannon:'gun-cannon',rail:'gun-rail'};
+var GUN_VOL={gauss:0.92,pulse:0.72,cannon:1.0,rail:0.95};
+var GUN_REV={gauss:0.16,pulse:0.12,cannon:0.3,rail:0.28};
 function gunSound(id,vol,pan,muffle){
   if(!AC||!soundOn||vol<=0.004) return;
+  var name=GUN_SAMPLE[id]||'gun-gauss';
+  var played=playSample(name,{
+    vol:(GUN_VOL[id]||0.9)*vol, pan:pan, muffle:muffle,
+    rate:rand(0.97,1.035), rev:GUN_REV[id]||0.16});
+  if(!played) gunSoundSynth(id,vol,pan,muffle);
+  if(vol>0.55&&(id==='cannon'||id==='rail')) duckMusic(0.6,0.5);
+}
+/* sample load hone tak ki bani hui awaaz (sirf pehle kuch second) */
+function gunSoundSynth(id,vol,pan,muffle){
   var t=audioNow(), v=rand(0.96,1.045);
-  var o={pan:pan,muffle:muffle};
   if(id==='pulse'){
-    noiseAt(t,0.07,0.40*vol,{filter:'bandpass',ff:3900*v,ff1:1100,q:0.8,pan:pan,muffle:muffle,rev:0.3});
-    noiseAt(t,0.10,0.26*vol,{filter:'lowpass',ff:2300*v,ff1:500,pan:pan,muffle:muffle,rev:0.25});
+    noiseAt(t,0.08,0.4*vol,{filter:'bandpass',ff:3900*v,ff1:1100,q:0.8,pan:pan,muffle:muffle,rev:0.3});
     oscAt('sawtooth',1950*v,340,t,0.085,0.13*vol,{filter:'bandpass',ff:2100,q:1.4,pan:pan,muffle:muffle,rev:0.3});
-    oscAt('sine',125*v,54,t,0.11,0.30*vol,{pan:pan,muffle:muffle});
-    clickAt(t+0.045,0.07*vol,2900,o);
-  }else if(id==='cannon'){
-    noiseAt(t,0.15,0.55*vol,{filter:'bandpass',ff:2600*v,ff1:600,q:0.7,pan:pan,muffle:muffle,rev:0.55});
-    noiseAt(t,0.52,0.78*vol,{filter:'lowpass',ff:950*v,ff1:115,pan:pan,muffle:muffle,rev:0.7});
-    oscAt('sine',108*v,28,t,0.62,0.88*vol,{pan:pan,muffle:muffle,rev:0.35});
-    oscAt('sawtooth',740*v,72,t,0.3,0.17*vol,{filter:'lowpass',ff:1500,ff1:300,pan:pan,muffle:muffle,rev:0.5});
-    noiseAt(t+0.06,0.45,0.24*vol,{filter:'lowpass',ff:520,ff1:140,pan:pan,muffle:muffle,rev:0.65});
-    clickAt(t+0.16,0.10*vol,1300,o);
-    if(vol>0.55) duckMusic(0.55,0.5);
-  }else if(id==='rail'){
-    noiseAt(t,0.11,0.52*vol,{filter:'bandpass',ff:3400*v,ff1:800,q:0.8,pan:pan,muffle:muffle,rev:0.6});
-    oscAt('sawtooth',1180*v,82,t,0.52,0.23*vol,{filter:'bandpass',ff:2700,ff1:480,q:1.6,pan:pan,muffle:muffle,rev:0.85});
-    oscAt('sine',132*v,34,t,0.48,0.62*vol,{pan:pan,muffle:muffle,rev:0.4});
-    oscAt('sine',2450*v,1750,t,0.38,0.05*vol,{pan:pan,muffle:muffle,rev:0.7});
-    noiseAt(t+0.03,0.4,0.3*vol,{filter:'lowpass',ff:1100*v,ff1:220,pan:pan,muffle:muffle,rev:0.7});
-    if(vol>0.55) duckMusic(0.6,0.55);
-  }else{ /* gauss rifle */
-    noiseAt(t,0.095,0.50*vol,{filter:'bandpass',ff:3300*v,ff1:750,q:0.8,pan:pan,muffle:muffle,rev:0.45});
-    noiseAt(t,0.21,0.44*vol,{filter:'lowpass',ff:1700*v,ff1:260,pan:pan,muffle:muffle,rev:0.5});
-    oscAt('sawtooth',1520*v,165,t,0.15,0.16*vol,{filter:'bandpass',ff:1850,q:1.5,pan:pan,muffle:muffle,rev:0.45});
+    oscAt('sine',125*v,54,t,0.11,0.3*vol,{pan:pan,muffle:muffle});
+  }else if(id==='cannon'||id==='rail'){
+    noiseAt(t,0.45,0.75*vol,{filter:'lowpass',ff:950*v,ff1:115,pan:pan,muffle:muffle,rev:0.65});
+    oscAt('sine',108*v,28,t,0.55,0.85*vol,{pan:pan,muffle:muffle,rev:0.35});
+  }else{
+    noiseAt(t,0.16,0.5*vol,{filter:'bandpass',ff:3300*v,ff1:750,q:0.8,pan:pan,muffle:muffle,rev:0.45});
     oscAt('sine',148*v,43,t,0.25,0.52*vol,{pan:pan,muffle:muffle,rev:0.3});
-    clickAt(t+0.075,0.08*vol,2500,o);
   }
 }
-function hornNote(freq,t,dur,vol,pan){
-  [-6,5].forEach(function(det){
-    oscAt('sawtooth',freq,freq,t,dur,vol,
-      {filter:'lowpass',ff:1350,q:0.6,attack:0.07,detune:det,pan:pan||0,rev:0.55});
-  });
-  oscAt('triangle',freq/2,freq/2,t,dur,vol*0.8,{attack:0.05,pan:pan||0,rev:0.4});
+function boomSynth(vol){
+  var t=audioNow();
+  noiseAt(t,0.7,0.85*vol,{filter:'lowpass',ff:780,ff1:85,rev:0.7});
+  oscAt('sine',100,26,t,0.7,0.9*vol,{rev:0.4});
 }
 /* ── SUB-ROOM 07.4 — Baaki saari awaazein (sfx) ── */
 var sfx={
   ui:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    clickAt(t,0.10,2600); oscAt('sine',720,940,t,0.07,0.045,{rev:0.1});
+    if(!playSample('click',{vol:0.32,rate:1.25}))
+      tone(720,940,0.07,'sine',0.045);
   },
   select:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    clickAt(t,0.11,2800);
-    oscAt('sine',660,660,t,0.09,0.06,{rev:0.18});
-    oscAt('sine',990,990,t+0.07,0.13,0.06,{rev:0.22});
+    if(!playSample('click',{vol:0.4,rate:1.1}))
+      tone(660,990,0.12,'sine',0.06);
   },
   back:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    clickAt(t,0.09,2100);
-    oscAt('sine',540,540,t,0.08,0.05,{rev:0.15});
-    oscAt('sine',392,392,t+0.06,0.12,0.05,{rev:0.18});
+    if(!playSample('click',{vol:0.34,rate:0.85}))
+      tone(540,392,0.12,'sine',0.05);
   },
   pauseSfx:function(){ tone(440,330,0.16,'triangle',0.09); },
   resumeSfx:function(){ tone(330,495,0.16,'triangle',0.09); },
   scope:function(on){
-    if(!AC||!soundOn) return; var t=audioNow();
-    clickAt(t,0.12,on?3200:2200);
-    noiseAt(t,0.14,0.07,{filter:'bandpass',ff:on?900:2100,ff1:on?2400:800,q:2.2,rev:0.15});
+    if(!AC||!soundOn) return;
+    playSample('click',{vol:0.42,rate:on?1.5:0.95});
+    noiseAt(audioNow(),0.12,0.05,{filter:'bandpass',
+      ff:on?900:2100,ff1:on?2400:800,q:2.2,rev:0.15});
   },
   shoot:function(gd){ gunSound(gd?gd.id:'gauss',1,0,1); },
   eshoot:function(gunId,dist,pan){
-    if(dist>58||sfxThrottle('eshoot',28)) return;
+    if(dist>62||sfxThrottle('eshoot',28)) return;
     var vol=clamp(15/(15+dist),0,1)*0.92;
-    gunSound(gunId||'gauss',vol,pan,clamp(1-dist/65,0.18,1));
+    gunSound(gunId||'gauss',vol,pan,clamp(1-dist/68,0.15,1));
   },
   hit:function(head){
-    if(!AC||!soundOn||sfxThrottle('hit',45)) return; var t=audioNow();
-    clickAt(t,0.09,head?4200:3300);
-    oscAt('sine',head?2350:1850,head?1900:1500,t,0.05,0.05,{rev:0.1});
+    if(!AC||!soundOn||sfxThrottle('hit',45)) return;
+    if(!playSample('click',{vol:head?0.5:0.38,rate:head?2.1:1.7}))
+      tone(head?2350:1850,head?1900:1500,0.05,'sine',0.05);
   },
   kill:function(head,chain){
-    if(!AC||!soundOn) return; var t=audioNow();
-    /* har agla kill ek sur upar — double/triple par awaaz khud
-       bata deti hai ke silsila chal raha hai */
-    var up=Math.pow(1.122,Math.min(4,(chain||1)-1));
-    clickAt(t,0.16,3800);
-    oscAt('triangle',740*up,740*up,t,0.11,0.11,{rev:0.35});
-    oscAt('triangle',1108*up,1108*up,t+0.07,0.18,0.11,{rev:0.4});
-    oscAt('sine',2217*up,2217*up,t+0.07,0.14,0.035,{rev:0.45});
-    if(head) oscAt('sine',1660*up,1660*up,t+0.14,0.2,0.07,{rev:0.45});
-    if(chain>=2) oscAt('triangle',1479*up,1479*up,t+0.15,0.22,0.09,{rev:0.45});
-    oscAt('sine',150,48,t,0.24,0.3,{rev:0.3});
-    noiseAt(t,0.16,0.12,{filter:'bandpass',ff:2600,ff1:900,q:1.4,rev:0.35});
+    if(!AC||!soundOn) return;
+    /* ek kill: sirf takkar ki awaaz. Double/Triple/Multi aur
+       Headshot par ghoshna wali awaaz — sabse badi jeet-ti hai */
+    playSample('kill-hit',{vol:0.85,rate:1+Math.min(3,(chain||1)-1)*0.06,rev:0.2});
+    if(chain>=4) playAnnouncer('voice-multi');
+    else if(chain===3) playAnnouncer('voice-triple');
+    else if(chain===2) playAnnouncer('voice-double');
+    else if(head) playAnnouncer('voice-headshot');
   },
   hurt:function(shieldHit){
-    if(!AC||!soundOn||sfxThrottle('hurt',90)) return; var t=audioNow();
-    if(shieldHit){
-      oscAt('sine',1320,840,t,0.16,0.11,{rev:0.35});
-      noiseAt(t,0.1,0.09,{filter:'bandpass',ff:2600,ff1:1200,q:2,rev:0.3});
-    }else{
-      oscAt('sine',118,52,t,0.2,0.3,{rev:0.2});
-      noiseAt(t,0.14,0.16,{filter:'lowpass',ff:750,ff1:220,rev:0.25});
-    }
+    if(!AC||!soundOn||sfxThrottle('hurt',90)) return;
+    if(shieldHit) playSample('shield',{vol:0.5,rate:1.15,rev:0.25});
+    else playSample('hurt',{vol:0.8,rev:0.15});
   },
   shieldBreak:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    [1760,1240,830].forEach(function(f,i){
-      oscAt('triangle',f,f*0.82,t+i*0.06,0.2,0.08,{rev:0.45});
-    });
-    noiseAt(t,0.22,0.1,{filter:'highpass',ff:4200,rev:0.4});
+    if(!AC||!soundOn) return;
+    playSample('shield',{vol:0.75,rate:0.62,rev:0.35});
+    noiseAt(audioNow(),0.22,0.1,{filter:'highpass',ff:4200,rev:0.4});
   },
   boom:function(dist){
     if(!AC||!soundOn) return;
     var vol=dist==null?0.8:clamp(16/(16+dist),0,1);
     if(vol<0.05||sfxThrottle('boom',70)) return;
-    var t=audioNow();
-    noiseAt(t,0.5,0.62*vol,{filter:'lowpass',ff:820,ff1:105,rev:0.65});
-    oscAt('sine',102,29,t,0.55,0.72*vol,{rev:0.4});
-    noiseAt(t,0.12,0.3*vol,{filter:'bandpass',ff:2400,ff1:600,q:0.8,rev:0.5});
+    if(!playSample('boom',{vol:0.9*vol,rate:rand(0.94,1.04),rev:0.3,
+        muffle:dist==null?1:clamp(1-dist/70,0.2,1)}))
+      boomSynth(vol*0.8);
   },
   throwG:function(dist,pan){
     if(!AC||!soundOn) return;
     var vol=dist==null?1:clamp(13/(13+dist),0,1);
     if(vol<0.06) return;
+    playSample('click',{vol:0.45*vol,rate:1.6,pan:pan||0}); /* pin nikla */
     var t=audioNow();
-    clickAt(t,0.13*vol,3400,{pan:pan||0});       /* pin nikla */
-    noiseAt(t+0.03,0.16,0.10*vol,{filter:'bandpass',ff:650,ff1:1900,q:1.8,pan:pan||0,rev:0.2});
+    noiseAt(t+0.03,0.16,0.1*vol,{filter:'bandpass',ff:650,ff1:1900,q:1.8,pan:pan||0,rev:0.2});
     noiseAt(t+0.18,0.18,0.07*vol,{filter:'bandpass',ff:1900,ff1:700,q:1.8,pan:pan||0,rev:0.2});
   },
   grenadeBeep:function(dist){
@@ -2718,51 +2757,47 @@ var sfx={
   grenadeBounce:function(dist,pan,force){
     if(!AC||!soundOn||sfxThrottle('gbounce',80)) return;
     var vol=clamp(11/(11+(dist||0)),0,1)*clamp(force||0.5,0.15,1);
-    clickAt(audioNow(),0.16*vol,1500,{pan:pan||0,rev:0.3});
+    playSample('click',{vol:0.55*vol,rate:0.8,pan:pan||0,rev:0.25});
   },
   grenadeBoom:function(dist){
     if(!AC||!soundOn) return;
     var vol=dist==null?1:clamp(20/(20+dist),0.08,1);
-    var t=audioNow();
-    noiseAt(t,0.16,0.6*vol,{filter:'bandpass',ff:2900,ff1:650,q:0.7,rev:0.6});
-    noiseAt(t+0.02,0.95,0.9*vol,{filter:'lowpass',ff:760,ff1:82,rev:0.8});
-    oscAt('sine',98,25,t+0.02,0.9,0.95*vol,{rev:0.45});
-    noiseAt(t+0.1,0.7,0.28*vol,{filter:'lowpass',ff:1500,ff1:300,rev:0.75});
+    if(!playSample('explosion',{vol:1.0*vol,rate:rand(0.95,1.03),rev:0.32,
+        muffle:dist==null?1:clamp(1-dist/75,0.18,1)}))
+      boomSynth(vol);
     if(vol>0.4) duckMusic(0.35,0.8);
   },
   pickup:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    [660,880,1175].forEach(function(f,i){
-      oscAt('triangle',f,f,t+i*0.07,0.16,0.075,{rev:0.4});
-    });
+    if(!AC||!soundOn) return;
+    if(!playSample('shield',{vol:0.45,rate:1.6,rev:0.3}))
+      tone(660,1175,0.18,'triangle',0.075);
   },
   reload:function(dur,dist,pan){
     if(!AC||!soundOn) return;
     var d=dur||1.35;
     var vol=dist==null?1:clamp(12/(12+dist),0,1);
     if(vol<0.07) return;
-    var t=audioNow(), o={pan:pan||0,rev:0.22,
-      muffle:dist==null?1:clamp(1-dist/45,0.3,1)};
-    clickAt(t,0.17*vol,1900,o);                                   /* mag release */
-    noiseAt(t+d*0.1,d*0.14,0.09*vol,{filter:'bandpass',ff:1150,ff1:700,q:1.6,pan:o.pan,rev:0.2,muffle:o.muffle});
-    clickAt(t+d*0.34,0.13*vol,950,o);                             /* purana mag bahar */
-    oscAt('sine',135,70,t+d*0.56,0.11,0.2*vol,{pan:o.pan,rev:0.2,muffle:o.muffle});
-    clickAt(t+d*0.56,0.18*vol,1500,o);                            /* naya mag andar */
-    noiseAt(t+d*0.76,d*0.13,0.1*vol,{filter:'bandpass',ff:800,ff1:2100,q:1.8,pan:o.pan,rev:0.2,muffle:o.muffle});
-    clickAt(t+d*0.9,0.2*vol,2700,o);                              /* charge handle */
+    var muffle=dist==null?1:clamp(1-dist/45,0.3,1);
+    /* asli mechanical click har hisse par: mag bahar, mag andar, charge */
+    playSample('click',{vol:0.55*vol,rate:1.0,pan:pan||0,muffle:muffle,rev:0.15});
+    playSample('click',{vol:0.42*vol,rate:0.72,pan:pan||0,muffle:muffle,
+      rev:0.15,delay:d*0.34});
+    playSample('click',{vol:0.6*vol,rate:0.88,pan:pan||0,muffle:muffle,
+      rev:0.15,delay:d*0.56});
+    playSample('click',{vol:0.65*vol,rate:1.35,pan:pan||0,muffle:muffle,
+      rev:0.15,delay:d*0.9});
   },
   empty:function(){
-    if(!AC||!soundOn||sfxThrottle('empty',120)) return; var t=audioNow();
-    clickAt(t,0.15,2300);
-    oscAt('sine',920,610,t,0.05,0.035,{rev:0.15});
+    if(!AC||!soundOn||sfxThrottle('empty',120)) return;
+    playSample('click',{vol:0.5,rate:1.15});
   },
   jet:function(boost,dist,pan){
     if(!AC||!soundOn) return;
     var vol=dist==null?1:clamp(13/(13+dist),0,1);
     if(vol<0.06||(dist!=null&&sfxThrottle('botjet',110))) return;
+    if(dist==null) return; /* apna jet lagatar loop se chalta hai */
     var t=audioNow(), dur=boost?0.58:0.36;
     noiseAt(t,dur,(boost?0.26:0.17)*vol,{filter:'bandpass',ff:520,ff1:1750,q:0.9,pan:pan||0,rev:0.3,attack:0.03});
-    noiseAt(t+dur*0.45,dur*0.55,0.11*vol,{filter:'bandpass',ff:1600,ff1:620,q:0.9,pan:pan||0,rev:0.3});
     oscAt('sine',boost?112:94,48,t,dur,0.2*vol,{pan:pan||0,rev:0.2});
   },
   jump:function(){ sfx.jet(false); },
@@ -2771,14 +2806,15 @@ var sfx={
     var vol=clamp(intensity||0.5,0.1,1)*
       (dist==null?1:clamp(11/(11+dist),0,1));
     if(vol<0.04) return;
-    var t=audioNow();
-    oscAt('sine',96,44,t,0.16,0.3*vol,{pan:pan||0,rev:0.2});
-    noiseAt(t,0.11,0.14*vol,{filter:'lowpass',ff:620,ff1:180,pan:pan||0,rev:0.2});
+    playSample('step',{vol:0.85*vol,rate:0.62,pan:pan||0,rev:0.18});
+    oscAt('sine',96,44,audioNow(),0.16,0.28*vol,{pan:pan||0,rev:0.2});
   },
   step:function(sprint){
     if(!AC||!soundOn) return;
-    noiseAt(audioNow(),0.075,sprint?0.045:0.032,
-      {filter:'lowpass',ff:rand(520,760),ff1:190,rev:0.08,rate:rand(0.85,1.1)});
+    if(!playSample('step',{vol:sprint?0.34:0.24,
+        rate:rand(0.9,1.12),rev:0.06}))
+      noiseAt(audioNow(),0.075,sprint?0.045:0.032,
+        {filter:'lowpass',ff:rand(520,760),ff1:190,rev:0.08});
   },
   heartbeat:function(){
     if(!AC||!soundOn) return; var t=audioNow();
@@ -2789,8 +2825,8 @@ var sfx={
     if(!AC||!soundOn||sfxThrottle('impact',60)) return;
     var vol=clamp(13/(13+(dist||0)),0,1)*0.5;
     if(vol<0.04) return;
-    clickAt(audioNow(),0.16*vol,1050,{pan:pan||0,rev:0.35});
-    noiseAt(audioNow(),0.09,0.1*vol,{filter:'lowpass',ff:900,ff1:300,pan:pan||0,rev:0.3});
+    playSample('click',{vol:0.5*vol,rate:0.66,pan:pan||0,rev:0.3,
+      muffle:clamp(1-(dist||0)/60,0.25,1)});
   },
   whiz:function(pan){
     if(!AC||!soundOn||sfxThrottle('whiz',140)) return;
@@ -2802,95 +2838,87 @@ var sfx={
     oscAt('sine',820+pct*3.2,820+pct*3.2,audioNow(),0.055,0.045,{rev:0.2});
   },
   capture:function(win){
-    if(!AC||!soundOn) return; var t=audioNow();
-    var notes=win?[523.25,659.25,783.99,1046.5]:[392,329.63,261.63];
-    notes.forEach(function(f,i){
-      oscAt('triangle',f,f,t+i*0.11,0.34,0.1,{rev:0.5,attack:0.012});
-      if(win) hornNote(f/2,t+i*0.11,0.34,0.035,0);
-    });
-    if(win) noiseAt(t+0.34,0.7,0.045,{filter:'highpass',ff:6500,rev:0.6});
+    if(!AC||!soundOn) return;
+    if(win){
+      playSample('drum',{vol:0.7,rev:0.35});
+      playSample('shield',{vol:0.4,rate:1.45,rev:0.3,delay:0.18});
+    }else{
+      playSample('drum',{vol:0.55,rate:0.78,rev:0.35});
+    }
   },
   tick:function(final){
     if(!AC||!soundOn) return;
-    oscAt('sine',final?1560:1180,final?1560:1180,audioNow(),0.07,
-      final?0.09:0.055,{rev:0.2});
+    if(final) playSample('click',{vol:0.5,rate:1.9});
+    else tone(1180,1180,0.07,'sine',0.055);
   },
   matchStart:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    noiseAt(t,0.42,0.07,{filter:'bandpass',ff:420,ff1:2600,q:1.7,rev:0.4,attack:0.08});
-    oscAt('sawtooth',196,392,t,0.42,0.035,{filter:'lowpass',ff:1600,rev:0.4,attack:0.08});
-    [146.83,220,293.66,440].forEach(function(f){ hornNote(f,t+0.42,1.05,0.062,0); });
-    oscAt('sine',128,42,t+0.42,0.5,0.5,{rev:0.4});
-    noiseAt(t+0.42,0.85,0.055,{filter:'highpass',ff:6200,rev:0.65});
+    if(!AC||!soundOn) return;
+    playSample('drum',{vol:0.95,rev:0.4});
+    playSample('shield',{vol:0.35,rate:1.3,rev:0.35,delay:0.25});
     duckMusic(0.45,1.1);
   },
   wave:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    hornNote(196,t,0.34,0.07,0);
-    hornNote(293.66,t+0.17,0.5,0.07,0);
-    oscAt('sine',98,49,t,0.4,0.3,{rev:0.35});
+    if(!AC||!soundOn) return;
+    playSample('drum',{vol:0.85,rate:0.92,rev:0.4});
   },
   waveClear:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    [523.25,659.25,783.99].forEach(function(f,i){
-      oscAt('triangle',f,f,t+i*0.1,0.4,0.09,{rev:0.5,attack:0.012});
-    });
+    if(!AC||!soundOn) return;
+    playSample('shield',{vol:0.45,rate:1.5,rev:0.35});
+    playSample('drum',{vol:0.5,rate:1.12,rev:0.35,delay:0.15});
   },
   victory:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    var melody=[523.25,659.25,783.99,1046.5];
-    melody.forEach(function(f,i){
-      hornNote(f,t+i*0.27,i===3?1.5:0.34,0.075,0);
-      hornNote(f/2,t+i*0.27,i===3?1.5:0.34,0.05,0);
-    });
-    [261.63,329.63,392,523.25].forEach(function(f){
-      hornNote(f,t+0.81,1.55,0.045,0);
-    });
-    [0,0.27,0.54,0.81].forEach(function(dt2){
-      oscAt('sine',122,44,t+dt2,0.34,0.4,{rev:0.4});
-    });
-    noiseAt(t+0.81,1.2,0.06,{filter:'highpass',ff:6000,rev:0.7});
+    if(!AC||!soundOn) return;
+    playSample('drum',{vol:0.9,rev:0.4});
+    playAnnouncer('voice-win');
     duckMusic(0.3,2.2);
   },
   defeat:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    var melody=[293.66,261.63,220,174.61];
-    melody.forEach(function(f,i){
-      oscAt('sawtooth',f,f,t+i*0.42,i===3?1.3:0.5,0.055,
-        {filter:'lowpass',ff:850,attack:0.09,rev:0.6});
-      oscAt('triangle',f/2,f/2,t+i*0.42,i===3?1.3:0.5,0.07,
-        {attack:0.07,rev:0.5});
-    });
-    oscAt('sine',73.42,36,t+1.26,1.2,0.4,{rev:0.45});
+    if(!AC||!soundOn) return;
+    playSample('drum',{vol:0.7,rate:0.72,rev:0.45});
+    playAnnouncer('voice-lose');
     duckMusic(0.35,1.8);
   },
   draw:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    hornNote(392,t,0.5,0.06,0); hornNote(392,t+0.42,0.8,0.06,0);
+    if(!AC||!soundOn) return;
+    playSample('drum',{vol:0.6,rate:0.85,rev:0.4});
   },
   over:function(){ sfx.defeat(); },
   death:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    oscAt('sawtooth',330,82,t,0.75,0.09,{filter:'lowpass',ff:1400,ff1:300,rev:0.55,attack:0.02});
-    oscAt('sine',110,34,t,0.7,0.55,{rev:0.4});
-    noiseAt(t,0.5,0.2,{filter:'lowpass',ff:1100,ff1:160,rev:0.5});
+    if(!AC||!soundOn) return;
+    playSample('hurt',{vol:0.95,rate:0.8,rev:0.4});
+    playSample('boom',{vol:0.55,rate:0.85,rev:0.45,delay:0.08});
     duckMusic(0.4,1.0);
   },
   respawn:function(){
-    if(!AC||!soundOn) return; var t=audioNow();
-    noiseAt(t,0.34,0.08,{filter:'bandpass',ff:600,ff1:2800,q:1.8,rev:0.4,attack:0.05});
-    [523.25,783.99].forEach(function(f,i){
-      oscAt('triangle',f,f,t+0.22+i*0.1,0.3,0.08,{rev:0.45});
-    });
+    if(!AC||!soundOn) return;
+    playSample('shield',{vol:0.5,rate:1.35,rev:0.4});
   }
 };
 /* ── SUB-ROOM 07.5 — Jetpack ki awaaz ── */
+/* asli thruster recording loop mein lagatar chalti hai, awaaz
+   sirf upar-neeche hoti hai — boost par tez aur unchi */
+var jetLoopSrc=null, jetOn=false;
+function startJetLoop(){
+  if(!AC||jetLoopSrc||!sampleBuf['jet-loop']||!jetSampleGain) return;
+  jetLoopSrc=AC.createBufferSource();
+  jetLoopSrc.buffer=sampleBuf['jet-loop'];
+  jetLoopSrc.loop=true;
+  jetLoopSrc.connect(jetSampleGain);
+  jetLoopSrc.start();
+}
 function setJetSound(on,boost){
+  jetOn=!!on;
   if(!AC||!jetGain) return;
-  var target=(on&&soundOn)?(boost?0.23:0.15):0;
-  jetGain.gain.setTargetAtTime(target,AC.currentTime,on?0.045:0.09);
+  var t=AC.currentTime;
+  var sampleTarget=(on&&soundOn)?(boost?0.62:0.42):0;
+  var hissTarget=(on&&soundOn)?(boost?0.10:0.06):0;
+  if(jetSampleGain)
+    jetSampleGain.gain.setTargetAtTime(sampleTarget,t,on?0.05:0.1);
+  jetGain.gain.setTargetAtTime(hissTarget,t,on?0.045:0.09);
   if(jetFilter)
-    jetFilter.frequency.setTargetAtTime(boost?1450:950,AC.currentTime,0.08);
+    jetFilter.frequency.setTargetAtTime(boost?1450:950,t,0.08);
+  if(jetLoopSrc)
+    jetLoopSrc.playbackRate.setTargetAtTime(boost?1.12:1.0,t,0.1);
 }
 /* ══════════════════════════════════════════════════════════════════════════
    ROOM 08 — MUSIC ROOM
@@ -2899,172 +2927,57 @@ function setJetSound(on,boost){
    NIYAM: is cheez ko theek karna ho to sirf isi room mein haath lagao,
    dusre room ko mat chhedo — tabhi dusri cheez nahi bigdegi.
    ══════════════════════════════════════════════════════════════════════════ */
-/* ================= MUSIC — home aur match, dono alag =================
-   Home: F# minor ki dreamy dhun, garam pad + halke pluck.
-   Match: D minor ki gehri bass pulse, bohot halki — gun upar rahegi. */
-/* Lambi dhun: 128 step ka loop (home ~53s, match ~34s), 16 bar,
-   chaar hisse — dohraav jaldi mehsoos nahi hota. */
+/* ================= MUSIC — asli dhun, home aur match alag =================
+   Home: gehri, shaant dhun (Dark Intro) loop mein.
+   Match: ladai wali dhun (Cynic Battle Loop) par BOHOT halki awaaz
+   mein — Vansh ne kaha tha khelte time iski awaaz kam rakhna, taaki
+   goli-dhamaka saaf sune. Dono ek saath kabhi nahi bajti; badalte
+   time purani dheere band, nayi dheere shuru hoti hai. */
 /* ── SUB-ROOM 08.1 — Home ki dhun ── */
-var HOME_CHORDS=[ /* F# minor */
-  {bass:92.5, notes:[185,220,277.18]},    /* F#m */
-  {bass:73.42,notes:[146.83,220,293.66]}, /* D   */
-  {bass:110,  notes:[220,277.18,329.63]}, /* A   */
-  {bass:82.41,notes:[164.81,246.94,329.63]},/* E */
-  {bass:61.74,notes:[123.47,146.83,185]}, /* Bm  */
-  {bass:69.3, notes:[138.59,164.81,207.65]},/* C#m */
-  {bass:87.31,notes:[174.61,220,261.63]}]; /* F   */
-var HOME_PROG=[0,1,2,3, 0,1,4,3, 0,6,2,5, 4,1,3,3];
-var HOME_PLUCK=[369.99,440,493.88,554.37,587.33,659.25,739.99,415.3];
-/* 128 step ki melody — chaar alag vaakya (phrase) */
-var HOME_PATTERN=[
-  0,-1,2,-1,3,-1,2,1, 6,-1,5,-1,3,-1,2,-1,
-  0,-1,2,-1,4,-1,3,2, 1,-1,2,-1,0,-1,-1,-1,
-  3,-1,5,-1,6,-1,5,3, 4,-1,3,-1,2,-1,1,7,
-  0,-1,-1,2,-1,3,-1,-1, 2,-1,1,-1,0,-1,-1,-1,
-  5,-1,3,-1,2,-1,3,1, 0,-1,2,-1,3,-1,-1,-1,
-  4,-1,6,-1,5,-1,4,3, 2,-1,3,-1,1,-1,-1,-1,
-  0,-1,3,-1,2,-1,1,7, 0,-1,-1,-1,3,-1,2,-1,
-  1,-1,2,-1,3,-1,5,-1, 6,-1,5,3,2,-1,-1,-1];
-/* ── SUB-ROOM 08.2 — Match ki dhun ── */
-var MATCH_CHORDS=[ /* D minor */
-  {bass:73.42,notes:[146.83,174.61,220]},   /* Dm */
-  {bass:58.27,notes:[116.54,146.83,174.61]},/* Bb */
-  {bass:49,   notes:[98,116.54,146.83]},    /* Gm */
-  {bass:55,   notes:[110,138.59,164.81]},   /* A  */
-  {bass:43.65,notes:[87.31,110,130.81]},    /* F  */
-  {bass:65.41,notes:[130.81,164.81,196]}];  /* C  */
-var MATCH_PROG=[0,1,4,3, 0,1,2,3, 0,5,1,3, 2,1,3,3];
-/* match ki halki lead line — sirf kuch jagah, gun ke upar nahi */
-var MATCH_LEAD={38:587.33,54:523.25,70:466.16,86:440,102:587.33,110:698.46,118:659.25};
-function musicPad(freq,t,dur,vol,type,cutoff){
-  [-5,4].forEach(function(det){
-    var o=AC.createOscillator(); o.type=type; o.frequency.value=freq;
-    o.detune.value=det;
-    var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cutoff;
-    var g=AC.createGain();
-    g.gain.setValueAtTime(0.0001,t);
-    g.gain.exponentialRampToValueAtTime(vol,t+dur*0.32);
-    g.gain.setValueAtTime(vol,t+dur*0.72);
-    g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
-    o.connect(f); f.connect(g); g.connect(musicBus);
-    musicVoices.push({g:g,end:t+dur});
-    o.start(t); o.stop(t+dur+0.05);
-  });
-}
-function musicTone(type,f0,f1,t,dur,vol,cutoff,echo){
-  var o=AC.createOscillator(); o.type=type;
-  o.frequency.setValueAtTime(f0,t);
-  if(f1&&f1!==f0) o.frequency.exponentialRampToValueAtTime(f1,t+dur);
-  var head=o;
-  if(cutoff){
-    var f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=cutoff;
-    head.connect(f); head=f;
-  }
-  var g=envGain(t,dur,vol,0.012);
-  head.connect(g); g.connect(musicBus);
-  musicVoices.push({g:g,end:t+dur});
-  if(echo){
-    var send=AC.createGain(); send.gain.value=echo;
-    g.connect(send); send.connect(delaySend);
-  }
-  o.start(t); o.stop(t+dur+0.05);
-}
-function musicNoise(t,dur,vol,filter,ff){
-  var src=AC.createBufferSource(); src.buffer=noiseBuf; src.loop=true;
-  var f=AC.createBiquadFilter(); f.type=filter; f.frequency.value=ff;
-  var g=envGain(t,dur,vol,0.003);
-  src.connect(f); f.connect(g); g.connect(musicBus);
-  musicVoices.push({g:g,end:t+dur});
-  src.start(t,rand(0,1.4)); src.stop(t+dur+0.05);
-}
+var MUSIC_HOME_VOL=0.52;
+/* ── SUB-ROOM 08.2 — Match ki dhun (halki!) ── */
+var MUSIC_MATCH_VOL=0.20;
 /* ── SUB-ROOM 08.3 — Dhun bajane wala ── */
-function scheduleMusicStep(step,t){
-  if(!soundOn) return;
-  var bar=Math.floor(step/8)%16, beat=step%8;
-  if(musicMode==='home'){
-    var chord=HOME_CHORDS[HOME_PROG[bar]], barDur=8*0.417;
-    var section=Math.floor(bar/4); /* 0 shaant, 1 khula, 2 gehra, 3 wapas */
-    if(beat===0){
-      chord.notes.forEach(function(f){
-        musicPad(f,t,barDur+0.5,section===2?0.026:0.030,'triangle',1500); });
-      musicTone('sine',chord.bass,chord.bass,t,barDur,0.055,420,0);
-      musicTone('triangle',chord.bass*2,chord.bass*2,t,barDur*0.8,0.02,700,0);
-      if(section>=1) /* upar ki halki chamak wali parat */
-        musicPad(chord.notes[2]*2,t,barDur+0.4,0.008,'sine',2600);
-    }
-    if(beat===4)
-      musicTone('sine',chord.bass*1.5,chord.bass*1.5,t,0.7,0.028,500,0);
-    if(section>=1&&(beat===2||beat===6)) /* halki saans jaisi taal */
-      musicNoise(t,0.04,0.005,'highpass',8200);
-    if(section===2&&beat%2===0){ /* gehre hisse mein dheemi arp */
-      var arp=chord.notes[(step/2)%3]*2;
-      musicTone('sine',arp,arp,t,0.5,0.016,2200,0.35);
-    }
-    var pi=HOME_PATTERN[step%128];
-    if(pi>=0){
-      var f=HOME_PLUCK[pi];
-      musicTone('triangle',f,f,t,0.85,0.042,2600,0.5);
-      musicTone('sine',f*2,f*2,t,0.5,0.012,3200,0.35);
-    }
-  }else if(musicMode==='match'){
-    var mc=MATCH_CHORDS[MATCH_PROG[bar]], mBar=8*0.268;
-    /* hisse: 0-3 shaant shuruaat, 4-11 poora zor, 12-13 saans,
-       14-15 build-up — phir loop, dohraav mehsoos nahi hota */
-    var intensity=bar<4?0.55:(bar<12?1:(bar<14?0.4:0.85));
-    if(beat===0){
-      mc.notes.forEach(function(f){
-        musicPad(f,t,mBar+0.35,0.016*intensity+0.006,'sawtooth',720); });
-    }
-    var pulse=[1,0,1,0,1,0,1,1][beat];
-    if(bar>=12&&bar<14) pulse=(beat===0||beat===4)?1:0;
-    if(pulse)
-      musicTone('sawtooth',mc.bass,mc.bass,t,0.21,0.052*intensity,330,0);
-    if((beat===0||beat===4)&&bar>=2)
-      musicTone('sine',118,43,t,0.24,0.055*intensity,300,0);
-    if((beat===2||beat===6)&&bar>=4&&bar<14)
-      musicNoise(t,0.05,0.008*intensity,'highpass',6800);
-    if(bar>=14&&beat>=4) /* build-up ki badhti taal */
-      musicNoise(t,0.035,0.004+(beat-3)*0.0022,'bandpass',2400);
-    var lead=MATCH_LEAD[step];
-    if(lead)
-      musicTone('triangle',lead,lead,t,0.8,0.017,1800,0.45);
-  }
+var musicSrc=null, musicSrcMode='none', musicVolScale=1;
+function stopMusicSrc(fade){
+  if(!musicSrc) return;
+  var src=musicSrc, g=musicSrc._g;
+  musicSrc=null; musicSrcMode='none';
+  try{
+    var t=AC.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setTargetAtTime(0.0001,t,fade||0.35);
+    src.stop(t+1.6);
+  }catch(e){ try{ src.stop(); }catch(e2){} }
 }
-function scheduleMusic(){
-  if(!AC||musicMode==='none') return;
-  if(musicVoices.length>150)
-    musicVoices=musicVoices.filter(function(v){
-      return v.end>AC.currentTime-0.2; });
-  var stepDur=musicMode==='home'?0.417:0.268;
-  while(musicNextT<AC.currentTime+0.38){
-    if(musicNextT>=AC.currentTime-0.05)
-      scheduleMusicStep(musicStep,musicNextT);
-    musicStep=(musicStep+1)%128;
-    musicNextT+=stepDur;
-  }
+function startMusicSrc(mode){
+  var name=mode==='home'?'music-home':'music-battle';
+  if(!sampleBuf[name]){ loadSample(name); return; }
+  if(musicSrcMode===mode&&musicSrc) return;
+  stopMusicSrc(0.3);
+  var src=AC.createBufferSource();
+  src.buffer=sampleBuf[name]; src.loop=true;
+  var g=AC.createGain(); g.gain.value=0.0001;
+  src.connect(g); g.connect(musicBus);
+  src._g=g;
+  musicSrc=src; musicSrcMode=mode;
+  src.start();
+  var vol=(mode==='home'?MUSIC_HOME_VOL:MUSIC_MATCH_VOL)*musicVolScale;
+  g.gain.setTargetAtTime(vol,AC.currentTime,0.7);
 }
 /* ── SUB-ROOM 08.4 — Dhun badalna / band karna ── */
 function setMusicMode(mode,volScale){
-  if(!AC) { musicMode=mode; return; }
-  var vol=mode==='home'?0.9:(mode==='match'?0.66:0);
-  if(volScale!=null) vol*=volScale;
-  musicBus.gain.setTargetAtTime(vol,AC.currentTime,0.55);
-  if(mode===musicMode&&(mode==='none'||musicTimer)) return;
-  var nowT=AC.currentTime;
-  musicVoices.forEach(function(v){
-    try{
-      v.g.gain.cancelScheduledValues(nowT);
-      v.g.gain.setTargetAtTime(0.0001,nowT,0.14);
-    }catch(e){}
-  });
-  musicVoices.length=0;
-  musicMode=mode; musicStep=0;
-  musicNextT=AC.currentTime+0.12;
-  if(musicTimer){ clearInterval(musicTimer); musicTimer=null; }
-  if(mode!=='none'){
-    scheduleMusic();
-    musicTimer=setInterval(scheduleMusic,90);
+  musicMode=mode;
+  if(volScale!=null) musicVolScale=volScale;
+  if(!AC) return;
+  musicBus.gain.setTargetAtTime(mode==='none'?0:1,AC.currentTime,0.4);
+  if(mode==='none'){ stopMusicSrc(0.35); return; }
+  if(musicSrcMode===mode&&musicSrc){
+    var vol=(mode==='home'?MUSIC_HOME_VOL:MUSIC_MATCH_VOL)*musicVolScale;
+    musicSrc._g.gain.setTargetAtTime(vol,AC.currentTime,0.5);
+    return;
   }
+  startMusicSrc(mode);
 }
 function desiredMusicMode(){
   var st=(typeof state!=='undefined')?state:'menu';
@@ -3083,6 +2996,7 @@ function holdMusicForFanfare(ms){
   setMusicMode('none');
   setTimeout(function(){ syncMusic(); },(ms||3000)+60);
 }
+
 
 /* ══════════════════════════════════════════════════════════════════════════
    ROOM 09 — GRAPHICS SETUP ROOM
@@ -5687,7 +5601,7 @@ setProfAvatar();
 var charCreditEl=null;
 (function(){
   charCreditEl=document.createElement('div');
-  charCreditEl.textContent='Character models by vinish.dev (CC BY 4.0)';
+  charCreditEl.textContent='Character models by vinish.dev (CC BY 4.0) · Announcer by Salatiel (CC BY-SA 4.0)';
   charCreditEl.style.cssText='position:fixed;left:10px;'+
     'bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));'+
     'padding-bottom:6px;font:600 10px Rajdhani,Arial,sans-serif;'+
@@ -6504,7 +6418,7 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 3.7</h2>'+
+    '<h2>UPDATE 3.8</h2>'+
     '<p>Improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
