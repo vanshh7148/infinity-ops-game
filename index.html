@@ -657,6 +657,47 @@
     clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px); }
   #homeToast.show { opacity:1; transform:translate(-50%,0); }
 
+
+  /* ---------- Update 4.3: home photo jaisa (bright city, Reward+Chests) ---------- */
+  .homeCardRow { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .homeCardRow .chestCard,.rewardCard { min-height:104px; padding:11px 6px 9px; }
+  .rewardCard { position:relative; width:100%; color:#fff; overflow:hidden; text-align:center;
+    border:1px solid rgba(120,220,255,.4); box-shadow:0 10px 28px rgba(0,25,55,.28);
+    background:radial-gradient(circle at 50% 36%,rgba(0,190,255,.5),transparent 62%),
+      linear-gradient(150deg,rgba(6,60,110,.88),rgba(3,24,52,.82)); }
+  .rewardCard svg { width:54px; height:50px; filter:drop-shadow(0 0 12px rgba(0,200,255,.8)); }
+  .rewardCard span { display:block; margin-top:2px; font-size:17px; font-weight:700; }
+  .homeCardRow .chestCard svg { width:54px; height:46px; }
+  .homeCardRow .chestCard span { font-size:15.5px; white-space:nowrap; }
+  .railBtn,.homeRail.right .questRow {
+    background:linear-gradient(90deg,rgba(6,22,42,.78),rgba(6,22,42,.52)); }
+  .homeRail.right .questRow {
+    background:linear-gradient(270deg,rgba(6,22,42,.78),rgba(6,22,42,.52)); }
+  .equipmentBtn { background:linear-gradient(180deg,rgba(8,34,66,.82),rgba(4,20,44,.88));
+    border:2px solid rgba(70,190,255,.9); box-shadow:0 0 22px rgba(0,150,255,.35),inset 0 1px 0 rgba(255,255,255,.25); }
+  .offerCard { background:radial-gradient(circle at 50% 42%,rgba(190,60,255,.45),transparent 58%),
+      linear-gradient(145deg,rgba(4,70,74,.88),rgba(3,36,52,.9)); }
+  .offerCard svg { filter:drop-shadow(0 0 16px rgba(200,80,255,.85)); }
+  #menuScreen .loadoutTag { display:none; }
+  @media (orientation:landscape) and (max-height:560px) {
+    .homeCardRow .chestCard,.rewardCard { min-height:62px; padding:5px 4px 4px; }
+    .rewardCard svg { width:36px; height:32px; }
+    .rewardCard span { font-size:13px; }
+    .homeCardRow .chestCard svg { width:36px; height:30px; }
+    .homeCardRow .chestCard span { font-size:12px; }
+  }
+  @media (orientation:portrait) {
+    .homeCardRow .chestCard,.rewardCard { min-height:78px; padding:8px 3px 6px; }
+    .rewardCard svg { width:40px; height:38px; }
+    .homeCardRow .chestCard svg { width:40px; height:34px; }
+    .rewardCard span { font-size:12.5px; }
+    .homeCardRow .chestCard span { font-size:11.5px; white-space:normal; line-height:1.15; }
+    #charCredit { bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))) !important; }
+    #menuScreen .playerName { font-size:15px; }
+    #menuScreen .levelBadge { font-size:21px; }
+    #menuScreen .playerMeta { min-width:52px; }
+  }
+
   /* ── SUB-ROOM 01.8 — Profile / quest design ── */
   /* ---------- v3.0: Profile / Quests / Contracts / Rating / Notifications ---------- */
   .profileBtn { background:none; border:0; padding:2px 4px; margin:-2px -4px; text-align:left;
@@ -770,6 +811,100 @@
     .profAvatar { width:96px; height:96px; }
   }
 
+
+
+  /* ---------- Update 4.3: Daily Quests / Contracts photo wala interface ---------- */
+  #panelScreen { background:radial-gradient(120% 90% at 50% -10%,#2c3a4e,#0a0f18 55%,#04070c); }
+  #panelScreen .backBtn { background:none; border:none; clip-path:none; width:52px; height:52px; }
+  #panelScreen .backBtn svg { width:34px; height:34px; }
+  .panelWho { display:flex; align-items:center; gap:12px; }
+  .questTabs { flex:none; display:flex; margin-top:8px; }
+  .questTabs button { flex:1; padding:11px 10px 13px; font:inherit; font-size:clamp(17px,3.4vh,23px);
+    font-weight:600; color:#e8f1f8; background:transparent; border:none;
+    border-bottom:2px solid rgba(255,255,255,.4); cursor:pointer; }
+  .questTabs button.sel { color:#fff; border-bottom-color:transparent;
+    background:linear-gradient(180deg,#1598c4,#0b6e96 70%,#0a5d82);
+    clip-path:polygon(0 0,100% 0,100% 100%,16px 100%,0 calc(100% - 9px));
+    box-shadow:0 6px 22px rgba(0,170,230,.35); }
+  #panelBody.questBody { overflow:hidden; margin-top:16px; }
+  .qmWrap { flex:1; min-height:0; display:grid; grid-template-columns:1.6fr 1fr; gap:clamp(16px,3vw,44px); }
+  .qmGrid { display:grid; grid-template-columns:repeat(3,1fr); gap:clamp(9px,1.6vw,18px);
+    align-content:start; overflow-y:auto; padding-right:2px; }
+  .qmCard { padding:0; overflow:hidden; text-align:center; color:#fff; cursor:pointer;
+    background:linear-gradient(180deg,rgba(58,72,88,.92),rgba(34,44,58,.95));
+    border:1px solid rgba(255,255,255,.1); font:inherit; }
+  .qmCard.sel { border-color:#19d3c5; box-shadow:0 0 0 1px #19d3c5,0 10px 26px rgba(0,0,0,.5); }
+  .qmCard .qmHead { padding:9px 6px; font-size:clamp(14px,2.7vh,19px); font-weight:600;
+    background:var(--qh,#3d4c5e); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .qmCard .qmIcon { padding:14px 0 4px; color:rgba(220,235,248,.55); }
+  .qmCard .qmIcon svg { width:clamp(40px,9vh,62px); height:clamp(40px,9vh,62px); }
+  .qmCard .qmLine { margin:8px 14px 0; border-top:1px solid rgba(255,255,255,.35); }
+  .qmCard .qmStatus { padding:9px 6px 12px; font-size:clamp(13px,2.6vh,17px); font-weight:600; color:#19d3c5; }
+  .qmCard .qmStatus.dim { color:rgba(210,226,240,.65); }
+  .qmCard .qmStatus.gold { color:#ffb300; }
+  .qmDetail { text-align:center; color:#eaf3fa; padding:4px 6px; overflow-y:auto; }
+  .qmDetail h3 { margin:0; font-size:clamp(19px,3.8vh,26px); font-weight:600; }
+  .qmDetail .qdLine { margin:12px 0; border-top:1px solid rgba(255,255,255,.4); }
+  .qmDetail .qdTask { font-size:clamp(15px,3vh,20px); font-weight:600; }
+  .qmDetail .qdLab { margin-top:clamp(14px,4vh,30px); color:rgba(205,224,240,.75);
+    font-size:clamp(14px,2.8vh,18px); font-weight:600; }
+  .qmDetail .qdTime { color:#ffb300; font-size:clamp(17px,3.4vh,23px); font-weight:700; margin-top:3px; }
+  .qmDetail .qdRewardIcon { margin-top:10px; }
+  .qmDetail .qdRewardIcon svg,.qaCard .qaRewardIcon svg { width:52px; height:44px;
+    filter:drop-shadow(0 4px 10px rgba(0,0,0,.5)); }
+  .qmDetail .qdAmt { font-size:clamp(15px,3vh,19px); font-weight:700; margin-top:2px; }
+  .qmDetail .qdNote { margin-top:14px; color:#19d3c5; font-weight:700; font-size:16px; }
+  .qdTrack { height:8px; margin:14px 8px 0; background:rgba(255,255,255,.15); }
+  .qdTrack i { display:block; height:100%; background:linear-gradient(90deg,#00c8ff,#19d3c5); }
+  .getRewardBtn { width:100%; padding:13px 10px; font:inherit; font-size:clamp(16px,3.2vh,21px);
+    font-weight:700; letter-spacing:.06em; color:#1c2733; background:#fff; border:none; cursor:pointer; }
+  .getRewardBtn:active { transform:scale(.98); }
+  .getRewardBtn:disabled { background:rgba(150,168,188,.4); color:#d7e6f2; cursor:default; }
+  .qmDetail .getRewardBtn { margin-top:20px; }
+  .qaWrap { flex:1; min-height:0; display:grid; grid-template-columns:repeat(3,1fr);
+    gap:clamp(12px,2vw,26px); align-content:stretch; }
+  .qaCard { display:flex; flex-direction:column; text-align:center; color:#fff; overflow:hidden;
+    background:linear-gradient(180deg,rgba(44,58,74,.94),rgba(24,34,48,.96));
+    border:1px solid rgba(255,255,255,.1); }
+  .qaCard .qaHead { padding:12px 8px; font-size:clamp(17px,3.4vh,23px); font-weight:600; background:var(--qh,#3d4c5e); }
+  .qaCard .qaTask { padding:16px 14px 0; font-size:clamp(15px,3vh,20px); font-weight:600; }
+  .qaCard .qaDone { color:#19d3c5; font-size:clamp(15px,3vh,20px); font-weight:600; margin-top:5px; }
+  .qaCard .qaTaskComplete { color:#ffb300; font-size:clamp(15px,3vh,20px); font-weight:600; margin-top:5px; }
+  .qaCard .qaProg { color:rgba(210,226,240,.8); font-weight:700; margin-top:6px; font-size:16px; }
+  .qaCard .qaRewardsLab { margin-top:auto; padding-top:14px; color:rgba(205,224,240,.7);
+    font-size:clamp(14px,2.8vh,18px); font-weight:600; }
+  .qaCard .qaRewardIcon { margin-top:8px; }
+  .qaCard .qaAmt { font-weight:700; font-size:17px; margin:3px 0 14px; }
+  .qaCard.empty { background:linear-gradient(180deg,rgba(38,52,68,.9),rgba(26,38,52,.94));
+    align-items:center; justify-content:center; cursor:pointer; font:inherit; }
+  .qaCard.empty .qaBuy { color:#19d3c5; font-size:clamp(18px,3.6vh,25px); font-weight:600; margin:auto 0; }
+  .qaCard.empty .qaNone { color:rgba(205,224,240,.65); font-weight:600; padding:0 8px 18px; font-size:16px; }
+  /* GET REWARD dabane par badhai wala dabba */
+  #rewardPopup { position:fixed; inset:0; z-index:65; display:grid; place-items:center;
+    background:rgba(2,6,12,.62); padding:18px; }
+  #rewardPopup.hidden { display:none; }
+  .rewardPopCard { text-align:center; color:#fff; animation:notifyIn .28s cubic-bezier(.2,.9,.3,1.15); }
+  @media (prefers-reduced-motion:reduce) { .rewardPopCard { animation:none; } }
+  .rewardPopCard h2 { margin:0; font-size:clamp(24px,5vh,34px); font-weight:600; text-shadow:0 2px 12px rgba(0,0,0,.8); }
+  .rewardPopCard p { margin:12px 0 0; font-size:clamp(16px,3.2vh,21px); font-weight:600; }
+  .rewardGlow { position:relative; width:104px; height:104px; margin:20px auto 0; display:grid; place-items:center;
+    background:radial-gradient(circle at 50% 42%,rgba(255,205,60,.95),rgba(255,160,0,.55) 55%,rgba(120,70,0,.25) 78%,transparent);
+    box-shadow:0 0 44px rgba(255,180,0,.55); }
+  .rewardGlow svg { width:64px; height:54px; filter:drop-shadow(0 5px 10px rgba(90,45,0,.6)); }
+  .rewardGlow .rxN { position:absolute; left:0; right:0; bottom:7px; font-weight:800; font-size:17px;
+    color:#fff; text-shadow:0 1px 6px rgba(90,45,0,.9); }
+  .rewardOkBtn { width:min(440px,82vw); margin-top:26px; padding:15px 10px; font:inherit;
+    font-size:clamp(20px,4vh,27px); font-weight:600; color:#1c2733; background:#fff; border:none; cursor:pointer; }
+  .rewardOkBtn:active { transform:scale(.98); }
+  @media (orientation:portrait) {
+    .qmWrap { grid-template-columns:1fr; overflow-y:auto; }
+    .qmGrid { grid-template-columns:repeat(2,1fr); overflow:visible; }
+    .qaWrap { grid-template-columns:1fr; overflow-y:auto; }
+    .qaCard { min-height:335px; }
+    #panelScreen .plusBtn { display:none; }
+    #panelScreen .phName { font-size:19px; }
+    #panelScreen .currency { padding:0 10px; }
+  }
 
   /* ── SUB-ROOM 01.9 — Equipment design ── */
   /* ---------- Equipment (photo wala layout: beech character, left guns, right gear) ---------- */
@@ -1487,10 +1622,16 @@
   </div>
 
   <nav class="homeRail left" aria-label="Home menu">
-    <button class="chestCard" data-home-info="chests" aria-label="Chests, 2 of 4">
-      <svg viewBox="0 0 80 64" aria-hidden="true"><path d="M10 25h60v31H10z" fill="#dcecf5"/><path d="M7 25c2-12 12-19 33-19s31 7 33 19H7z" fill="#8fb7c9"/><path d="M10 25h60v8H10z" fill="#00b8d9"/><path d="M35 20h10v20H35z" fill="#17344d"/><path d="M40 24l6 7-6 7-6-7z" fill="#54f2ff"/><path d="M14 56h52" stroke="#54f2ff" stroke-width="4" stroke-linecap="round"/></svg>
-      <span>Chests: <b>2 / 4</b></span>
-    </button>
+    <div class="homeCardRow">
+      <button class="rewardCard" data-home-info="reward" aria-label="Reward">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="24" fill="none" stroke="#54e0ff" stroke-width="4"/><path d="M26 20l20 12-20 12z" fill="#bdf3ff"/></svg>
+        <span>Reward</span>
+      </button>
+      <button class="chestCard" data-home-info="chests" aria-label="Chests, 2 of 4">
+        <svg viewBox="0 0 80 64" aria-hidden="true"><path d="M10 25h60v31H10z" fill="#dcecf5"/><path d="M7 25c2-12 12-19 33-19s31 7 33 19H7z" fill="#8fb7c9"/><path d="M10 25h60v8H10z" fill="#00b8d9"/><path d="M35 20h10v20H35z" fill="#17344d"/><path d="M40 24l6 7-6 7-6-7z" fill="#54f2ff"/><path d="M14 56h52" stroke="#54f2ff" stroke-width="4" stroke-linecap="round"/></svg>
+        <span>Chests: <b>2 / 4</b></span>
+      </button>
+    </div>
     <button class="railBtn" data-home-info="clans"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M5 4h13l-3 4 3 4H5z" fill="#fff"/></svg>Clans</button>
     <button class="railBtn" data-home-info="social"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><circle cx="8.5" cy="10.5" r="1.3" fill="#fff"/><circle cx="12" cy="10.5" r="1.3" fill="#fff"/><circle cx="15.5" cy="10.5" r="1.3" fill="#fff"/></svg>Social</button>
     <button class="railBtn" data-home-info="rating"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6L3.2 9.4l6.1-.8z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>Rating</button>
@@ -1501,14 +1642,14 @@
     <button class="offerCard" data-home-info="offer" aria-label="Special offer, 70 percent, 23 hours 58 minutes left">
       <span class="offerTag">70%</span>
       <span class="offerDots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <svg viewBox="0 0 80 64" aria-hidden="true"><path d="M12 27h56v29H12z" fill="#d7e6ee"/><path d="M9 27c2-11 13-18 31-18s29 7 31 18H9z" fill="#7899ad"/><path d="M12 27h56v8H12z" fill="#00c2a8"/><path d="M35 22h10v18H35z" fill="#12344d"/><circle cx="40" cy="31" r="4" fill="#5ff5d2"/></svg>
+      <svg viewBox="0 0 80 64" aria-hidden="true"><path d="M40 6l24 13v26L40 58 16 45V19z" fill="#3b1454"/><path d="M40 6l24 13-24 13L16 19z" fill="#7b2fbf"/><path d="M40 32v26L16 45V19z" fill="#55207f"/><path d="M40 32v26l24-13V19z" fill="#471a6e"/><circle cx="40" cy="32" r="7" fill="#e9b8ff"/><circle cx="40" cy="32" r="3.4" fill="#a64dff"/></svg>
       <span class="offerTimer">◷ 23h 58m</span>
     </button>
     <button class="questRow" data-home-info="quests"><span>Daily Quests</span><b id="questCount">0 / 2</b></button>
-    <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 1</b></button>
+    <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 3</b></button>
   </aside>
 
-  <div class="verTag">v4.2</div>
+  <div class="verTag">v4.3</div>
   <div class="loadoutTag" id="homeLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -1666,16 +1807,32 @@
       <button class="backBtn" id="btnPanelBack" aria-label="Back">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </button>
-      <div>
-        <div class="panelTitle" id="panelTitle">DAILY QUESTS</div>
+      <div class="panelWho" id="panelWho">
+        <div class="phLevel" id="panelLevel">1</div>
+        <div class="phName" id="panelHeadName">Vansh</div>
+      </div>
+      <div id="panelTitleWrap" class="hidden">
+        <div class="panelTitle" id="panelTitle">RATING</div>
         <div class="panelSub" id="panelSub"></div>
       </div>
       <div class="phCur">
-        <div class="currency"><b class="curCrystals">1 250</b><span class="gem" aria-hidden="true">◆</span></div>
-        <div class="currency"><b class="curCoins">2 480</b><span class="gem coin" aria-hidden="true">●</span></div>
+        <div class="currency"><b class="curCrystals">1 250</b><span class="gem" aria-hidden="true">◆</span><button class="plusBtn" data-home-info="crystals" aria-label="About crystals">+</button></div>
+        <div class="currency"><b class="curCoins">2 480</b><span class="gem coin" aria-hidden="true">●</span><button class="plusBtn" data-home-info="coins" aria-label="About coins">+</button></div>
       </div>
     </div>
+    <div class="questTabs" id="panelTabs" role="tablist">
+      <button id="tabMarket" role="tab">Quest Market</button>
+      <button id="tabActive" role="tab">Active Quests</button>
+    </div>
     <div class="panelBody" id="panelBody"></div>
+  </div>
+  <div id="rewardPopup" class="hidden" role="dialog" aria-label="Reward received">
+    <div class="rewardPopCard">
+      <h2>Congratulations!</h2>
+      <p>You received</p>
+      <div class="rewardGlow"><span id="rewardPopIcon"></span><span class="rxN" id="rewardPopAmt">x10</span></div>
+      <button class="rewardOkBtn" id="btnRewardOk">Ok</button>
+    </div>
   </div>
 </div>
 
@@ -5852,6 +6009,7 @@ var homeDrone=new THREE.Group();
 var homeClouds=[];
 var homeTargetX=0, homeCharX=0, homeZoom=0;
 var homePad=new THREE.Group();
+var homeDust=null, homeDustBaseY=null, homeDustSeed=null;
 /* har character ki chhoti tasveer (profile avatar ke liye) — list
    CLASSES ke order mein hai. Tasveerein bhi base64 text file
    (.b64) mein hain; load hote hi HERO_IMGS ki jagah asli tasveer
@@ -5895,6 +6053,7 @@ setProfAvatar();
 var charCreditEl=null;
 (function(){
   charCreditEl=document.createElement('div');
+  charCreditEl.id='charCredit';
   charCreditEl.textContent='Character & weapon models by vinish.dev (CC BY 4.0) · Announcer by Salatiel (CC BY-SA 4.0)';
   charCreditEl.style.cssText='position:fixed;left:10px;'+
     'bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));'+
@@ -5940,8 +6099,8 @@ function fitHomeBackground(){
      andhera (backgroundIntensity), character/gun par tez key light,
      peeche se cyan rim aur saamne halki garam bharai. Photo wale
      dark look ki tarah beech ka character ubhar kar dikhta hai. */
-  homeScene.backgroundIntensity=0.5;
-  if('backgroundBlurriness' in homeScene) homeScene.backgroundBlurriness=0.25;
+  homeScene.backgroundIntensity=1.0;
+  if('backgroundBlurriness' in homeScene) homeScene.backgroundBlurriness=0.05;
   homeScene.add(new THREE.HemisphereLight(0x9fc8e8,0x141c28,0.8));
   var homeSun=new THREE.DirectionalLight(0xfff1d6,3.2);
   homeSun.position.set(6,12,7);
@@ -5984,6 +6143,30 @@ function fitHomeBackground(){
   homeScene.add(homePad);
   homeScene.add(homeChar);
   homeScene.add(homeDrone);
+  /* Update 4.3: peeche halki si dhool — na malum padne wali, dheere
+     dheere aati-jaati hui. Sirf 150 chhote kan, FPS par bojh nahi. */
+  var dustN=150, dustPos=new Float32Array(dustN*3);
+  homeDustBaseY=new Float32Array(dustN); homeDustSeed=new Float32Array(dustN);
+  for(var di=0;di<dustN;di++){
+    dustPos[di*3]=-7.5+Math.random()*15;
+    homeDustBaseY[di]=0.15+Math.random()*4.4;
+    dustPos[di*3+1]=homeDustBaseY[di];
+    dustPos[di*3+2]=-3.6+Math.random()*5;
+    homeDustSeed[di]=Math.random()*10;
+  }
+  var dustGeo=new THREE.BufferGeometry();
+  dustGeo.setAttribute('position',new THREE.BufferAttribute(dustPos,3));
+  var dustTex=canvasTex(64,64,function(g,w,h){
+    var gr=g.createRadialGradient(w/2,h/2,1,w/2,h/2,w/2);
+    gr.addColorStop(0,'rgba(255,250,235,1)');
+    gr.addColorStop(0.45,'rgba(255,244,214,.55)');
+    gr.addColorStop(1,'rgba(255,244,214,0)');
+    g.fillStyle=gr; g.fillRect(0,0,w,h);
+  });
+  homeDust=new THREE.Points(dustGeo,new THREE.PointsMaterial({
+    size:0.07,map:dustTex,transparent:true,opacity:0.34,
+    depthWrite:false,color:0xfff3d8,sizeAttenuation:true}));
+  homeScene.add(homeDust);
 })();
 
 function limbBetween(a,b,r1,r2,mat,parent){
@@ -6062,12 +6245,13 @@ function refreshHomeCharacter(){
 refreshHomeCharacter();
 buildHomeDrone();
 function updateHomeScene(dt,t){
-  renderer.toneMappingExposure=1.14; /* home: gehra, saaf premium rang */
+  renderer.toneMappingExposure=1.16; /* home: bright city, saaf premium rang */
   var aspect=window.innerWidth/window.innerHeight;
   var inEquipment=(state==='equipment');
   var inMenu=(state==='menu');
   homeChar.visible=inEquipment||inMenu;
-  homeDrone.visible=inEquipment;
+  homeDrone.visible=inEquipment||inMenu;
+  if(homeDust) homeDust.visible=inEquipment||inMenu;
   homePad.visible=inEquipment||inMenu;
   if(charCreditEl)
     charCreditEl.style.display=(inEquipment||inMenu)?'':'none';
@@ -6080,19 +6264,35 @@ function updateHomeScene(dt,t){
   }
   homeCharX=damp(homeCharX,homeTargetX,6.5,dt);
   homeZoom=damp(homeZoom,state==='equipment'?1:0,5.5,dt);
-  var bob=reduced?0:Math.sin(t*1.7)*0.02;
-  homeChar.position.set(homeCharX,bob,0);
+  /* Update 4.3: character live — halka halka aage-peeche, saans
+     jaisi harkat. Bahut halki, taaki asal lage, cartoon nahi. */
+  var breathe=reduced?0:Math.sin(t*1.8)*0.016;
+  var fwd=reduced?0:Math.sin(t*0.85)*0.075;
+  homeChar.position.set(homeCharX,breathe,inMenu?fwd:fwd*0.4);
   homePad.position.x=homeCharX;
-  homeChar.rotation.y=reduced?0:Math.sin(t*0.4)*0.30;
+  homeChar.rotation.x=reduced?0:Math.sin(t*0.85-0.5)*0.02;
+  homeChar.rotation.y=reduced?0:Math.sin(t*0.35)*(inMenu?0.09:0.2);
+  /* dhool ke kan dheere behte hue, kinare par wapas aa jate hain */
+  if(homeDust&&homeDust.visible){
+    var dp=homeDust.geometry.attributes.position.array;
+    var dSpeed=reduced?0.15:1;
+    for(var ddi=0;ddi<homeDustSeed.length;ddi++){
+      dp[ddi*3]+=dt*(0.10+homeDustSeed[ddi]*0.014)*dSpeed;
+      if(dp[ddi*3]>7.5) dp[ddi*3]=-7.5;
+      dp[ddi*3+1]=homeDustBaseY[ddi]+
+        Math.sin(t*0.5+homeDustSeed[ddi])*(reduced?0.02:0.09);
+    }
+    homeDust.geometry.attributes.position.needsUpdate=true;
+  }
   homeDrone.scale.setScalar(0.58);
-  homeDrone.position.set(homeCharX-1.18,2.98+(reduced?0:Math.sin(t*2.3)*0.09),-0.45);
+  homeDrone.position.set(homeCharX+(inMenu?-1.08:-1.18),(inMenu?3.3:2.98)+(reduced?0:Math.sin(t*2.3)*0.09),inMenu?0.15:-0.45);
   homeDrone.rotation.y=reduced?0:Math.sin(t*0.9)*0.22;
   homeDrone.rotation.z=reduced?0:Math.sin(t*1.8)*0.08;
   homeClouds.forEach(function(c,i){
     c.position.x+=dt*(0.16+i*0.025)*(reduced?0.25:1);
     if(c.position.x>48) c.position.x=-48;
   });
-  var baseZ=aspect<1?9.6:(aspect<1.55?6.4:5.5);
+  var baseZ=aspect<1?9.6:(aspect<1.55?6.1:5.2);
   var z=baseZ+homeZoom*(aspect<1?1.7:1.05);
   var sway=reduced?0:Math.sin(t*0.42)*0.12;
   homeCamera.position.set(homeCharX*0.38+sway,1.74+homeZoom*(aspect<1?-0.28:0.1),z);
@@ -6340,6 +6540,7 @@ var HOME_INFO={
   social:'Social features arrive in a future update.',
   mail:'No new mail right now.',
   offer:'Special offers arrive in a future update.',
+  reward:'Daily rewards arrive in a future update. Complete Daily Quests for coins today.',
 };
 Array.prototype.forEach.call(document.querySelectorAll('[data-home-info]'),function(el){
   el.addEventListener('click',function(){
@@ -6409,9 +6610,9 @@ function injectGunDetailStyle(){
   'body.ads[data-gun="shotgun"] #adsVignette{opacity:.38!important}',
   'body.ads[data-gun="freeze"] #adsVignette{opacity:.3!important}',
   '#homeShade{position:fixed;inset:0;z-index:1;pointer-events:none;',
-  'background:radial-gradient(ellipse 64% 60% at 50% 46%,transparent 52%,',
-  'rgba(2,6,14,.52) 100%),linear-gradient(180deg,rgba(2,6,14,.42),',
-  'transparent 24%,transparent 72%,rgba(2,6,14,.55))}',
+  'background:radial-gradient(ellipse 68% 64% at 50% 46%,transparent 60%,',
+  'rgba(2,10,22,.26) 100%),linear-gradient(180deg,rgba(2,10,22,.20),',
+  'transparent 24%,transparent 76%,rgba(2,10,22,.30))}',
   '#gunDetail{position:fixed;inset:0;z-index:26;display:none;',
   'flex-direction:column;color:#eaf4ff;overflow:hidden;',
   'background:radial-gradient(ellipse 72% 62% at 46% 44%,',
@@ -7166,9 +7367,17 @@ function dailyQuests(){
   }
   return out;
 }
-function dailyContract(){
-  return CONTRACT_POOL[daySeed()%CONTRACT_POOL.length];
+function dailyContracts(){
+  /* Update 4.3: photo ki tarah 3 active contract slots — roz pool
+     se 3 ghum kar aate hain, progress wahi purana metric wala. */
+  var seed=daySeed(), out=[], used={};
+  for(var i=0;out.length<3;i++){
+    var c=CONTRACT_POOL[(seed+i)%CONTRACT_POOL.length];
+    if(!used[c.id]){ used[c.id]=true; out.push(c); }
+  }
+  return out;
 }
+function dailyContract(){ return dailyContracts()[0]; }
 function questProgress(q){
   return Math.min(q.target,PROFILE.daily[q.metric]||0);
 }
@@ -7217,7 +7426,7 @@ function syncProfileUI(){
   });
   var qc=$('questCount'), cc=$('contractCount');
   if(qc) qc.textContent=questDoneCount(dailyQuests())+' / 2';
-  if(cc) cc.textContent=questDoneCount([dailyContract()])+' / 1';
+  if(cc) cc.textContent=questDoneCount(dailyContracts())+' / 3';
 }
 function escHtml(s){
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
@@ -7315,44 +7524,171 @@ var RATING_BOTS=[
   {name:'MEERA',rating:1245},{name:'KABIR',rating:1160},{name:'VEER',rating:1085},
   {name:'TARA',rating:990},{name:'DEV',rating:905},{name:'RIYA',rating:820}
 ];
-function questCard(q){
-  var prog=questProgress(q), done=prog>=q.target, claimed=!!PROFILE.claimed[q.id];
-  var card=document.createElement('div');
-  card.className='questCard';
-  card.innerHTML='<div class="qMain"><div class="qLabel">'+q.label+'</div>'+
-    '<div class="qReward">Reward: '+q.reward+' '+(q.cur==='coins'?'Coins ●':'Crystals ◆')+'</div>'+
-    '<div class="qTrack"><i style="width:'+Math.round(prog/q.target*100)+'%"></i></div></div>'+
-    '<div class="qProg">'+prog+' / '+q.target+'</div>';
-  var btn=document.createElement('button');
-  btn.className='claimBtn'+(claimed?' done':'');
-  btn.textContent=claimed?'CLAIMED ✓':(done?'CLAIM':'IN PROGRESS');
-  btn.disabled=!done||claimed;
-  btn.addEventListener('click',function(){
-    initAudio();
-    if(PROFILE.claimed[q.id]||questProgress(q)<q.target) return;
-    PROFILE.claimed[q.id]=true;
-    if(q.cur==='coins') PROFILE.coins+=q.reward; else PROFILE.crystals+=q.reward;
-    sfx.select();
-    homeToast('+'+q.reward+' '+(q.cur==='coins'?'Coins':'Crystals')+' claimed.');
-    renderPanel(currentPanel);
-    syncProfileUI();
-  });
-  card.appendChild(btn);
-  return card;
+/* Update 4.3: Daily Quests / Contracts ka photo wala interface —
+   upar do tab (Market / Active), market mein card ki jaali + daayein
+   jaankari, active mein bade card aur safed GET REWARD button.
+   Data aur progress wahi purana (16.2), sirf interface naya hai. */
+var QUEST_META={
+  q_kills15:{name:'Mercenary',color:'#7b3fa0'},
+  q_head5:{name:'Deadeye',color:'#3d4c5e'},
+  q_win1:{name:'Winner I',color:'#b8862b'},
+  q_cap3:{name:'Point Runner',color:'#1f7a72'},
+  q_boom3:{name:'Demolitions',color:'#a85a28'},
+  q_long3:{name:'Longshot',color:'#2f5f8f'},
+  q_double2:{name:'Multi Kill',color:'#8a6d1f'},
+  q_play2:{name:'Simple Training',color:'#4a5a6a'},
+  c_win3:{name:'Winner III',color:'#7b3fa0'},
+  c_kills40:{name:'Mercenary II',color:'#7b3fa0'},
+  c_head12:{name:'Deadeye II',color:'#3d4c5e'},
+  c_cap8:{name:'Point Master',color:'#1f7a72'}
+};
+function questMeta(q){ return QUEST_META[q.id]||{name:q.label,color:'#3d4c5e'}; }
+function questIcon(q){
+  var m=q.metric, inner='';
+  if(m==='wins') inner='<path d="M18 8h28v10c0 9-6 15-14 15S18 27 18 18z"/><path d="M18 12H9c0 9 4 13 10 14M46 12h9c0 9-4 13-10 14"/><path d="M32 33v8M22 52h20M27 41h10l2 11H25z"/>';
+  else if(m==='headshots'||m==='longshots') inner='<circle cx="32" cy="32" r="19"/><circle cx="32" cy="32" r="10"/><circle cx="32" cy="32" r="2.6" fill="currentColor"/><path d="M32 4v12M32 48v12M4 32h12M48 32h12"/>';
+  else if(m==='captures') inner='<path d="M18 56V8"/><path d="M18 9h30l-7 9 7 9H18z"/><circle cx="32" cy="50" r="7"/>';
+  else if(m==='explosion') inner='<path d="M32 6l6 15 16-6-8 14 16 6-17 5 6 16-15-9-4 16-6-15-15 8 7-15-16-5 16-6-7-15 14 8z"/>';
+  else if(m==='double') inner='<circle cx="32" cy="28" r="17"/><circle cx="25" cy="28" r="3.4" fill="currentColor"/><circle cx="39" cy="28" r="3.4" fill="currentColor"/><path d="M25 48v7M32 49v7M39 48v7M18 20l-9-9M46 20l9-9"/>';
+  else if(m==='matches') inner='<rect x="14" y="24" width="36" height="24" rx="3"/><path d="M22 24v-6h20v6M14 36h36"/>';
+  else inner='<circle cx="24" cy="40" r="11"/><circle cx="40" cy="40" r="11"/><circle cx="32" cy="25" r="11"/><path d="M24 35v10M40 35v10M32 20v10"/>';
+  return '<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+inner+'</svg>';
 }
-var currentPanel='quests';
+function rewardIcon(cur){
+  if(cur==='crystals')
+    return '<svg viewBox="0 0 64 52" aria-hidden="true"><path d="M32 3l20 17-20 29L12 20z" fill="#19bfff"/><path d="M12 20h40M32 3L22 20l10 29 10-29z" fill="none" stroke="#bdf3ff" stroke-width="2.4"/></svg>';
+  return '<svg viewBox="0 0 64 52" aria-hidden="true"><ellipse cx="22" cy="38" rx="15" ry="7" fill="#c98a12"/><ellipse cx="22" cy="32" rx="15" ry="7" fill="#ffc61a"/><ellipse cx="43" cy="40" rx="14" ry="6.5" fill="#c98a12"/><ellipse cx="43" cy="34" rx="14" ry="6.5" fill="#ffd740"/><ellipse cx="32" cy="22" rx="14" ry="6.5" fill="#e8a812"/><ellipse cx="32" cy="16" rx="14" ry="6.5" fill="#ffe082"/><text x="32" y="20" font-family="Arial" font-weight="900" font-size="10" fill="#8a5a00" text-anchor="middle">G</text></svg>';
+}
+function questTaskText(q){ return q.label.replace(/^Contract: /,''); }
+var currentPanel='quests', panelTab='market', panelSelId=null;
+function panelPool(kind){ return kind==='contracts'?CONTRACT_POOL:QUEST_POOL; }
+function panelActive(kind){ return kind==='contracts'?dailyContracts():dailyQuests(); }
+function claimQuest(q){
+  initAudio();
+  if(PROFILE.claimed[q.id]||questProgress(q)<q.target) return;
+  PROFILE.claimed[q.id]=true;
+  if(q.cur==='coins') PROFILE.coins+=q.reward; else PROFILE.crystals+=q.reward;
+  sfx.select();
+  renderPanel(currentPanel);
+  syncProfileUI();
+  /* badhai wala dabba — photo jaisa */
+  $('rewardPopIcon').innerHTML=rewardIcon(q.cur);
+  $('rewardPopAmt').textContent='x'+q.reward;
+  $('rewardPopup').classList.remove('hidden');
+}
+$('btnRewardOk').addEventListener('click',function(){
+  initAudio(); sfx.ui();
+  $('rewardPopup').classList.add('hidden');
+});
+function questStatus(q,isActive){
+  var prog=questProgress(q);
+  if(PROFILE.claimed[q.id]) return {text:'Reward claimed',cls:''};
+  if(isActive&&prog>=q.target) return {text:'Completed',cls:''};
+  if(isActive) return {text:prog+' / '+q.target,cls:'dim'};
+  return {text:'In rotation',cls:'dim'};
+}
+function renderQuestMarket(kind,body){
+  var pool=panelPool(kind), active=panelActive(kind);
+  var activeIds={}; active.forEach(function(q){ activeIds[q.id]=true; });
+  if(!panelSelId||!pool.some(function(q){ return q.id===panelSelId; }))
+    panelSelId=active[0].id;
+  var wrap=document.createElement('div'); wrap.className='qmWrap';
+  var grid=document.createElement('div'); grid.className='qmGrid';
+  pool.forEach(function(q){
+    var meta=questMeta(q), st=questStatus(q,!!activeIds[q.id]);
+    var card=document.createElement('button');
+    card.className='qmCard'+(q.id===panelSelId?' sel':'');
+    card.setAttribute('aria-label',meta.name+': '+questTaskText(q)+', '+st.text);
+    card.innerHTML='<div class="qmHead" style="--qh:'+meta.color+';background:'+meta.color+'">'+meta.name+'</div>'+
+      '<div class="qmIcon">'+questIcon(q)+'</div>'+
+      '<div class="qmLine"></div>'+
+      '<div class="qmStatus '+st.cls+'">'+st.text+'</div>';
+    card.addEventListener('click',function(){
+      initAudio(); sfx.ui(); panelSelId=q.id; renderPanel(kind);
+    });
+    grid.appendChild(card);
+  });
+  wrap.appendChild(grid);
+  var q=pool.filter(function(x){ return x.id===panelSelId; })[0]||active[0];
+  var meta=questMeta(q), isActive=!!activeIds[q.id];
+  var prog=questProgress(q), done=isActive&&prog>=q.target;
+  var claimed=!!PROFILE.claimed[q.id];
+  var detail=document.createElement('div'); detail.className='qmDetail';
+  detail.innerHTML='<h3>'+meta.name+'</h3><div class="qdLine"></div>'+
+    '<div class="qdTask">'+questTaskText(q)+'</div>'+
+    (isActive&&!done?'<div class="qdTrack"><i style="width:'+Math.round(prog/q.target*100)+'%"></i></div>'+
+      '<div class="qdNote" style="color:rgba(210,226,240,.8)">'+prog+' / '+q.target+'</div>':'')+
+    '<div class="qdLab">Time limit:</div>'+
+    '<div class="qdTime">'+(isActive?'Ends today':'Daily rotation')+'</div>'+
+    '<div class="qdLab">Reward</div>'+
+    '<div class="qdRewardIcon">'+rewardIcon(q.cur)+'</div>'+
+    '<div class="qdAmt">'+q.reward+'</div>';
+  if(done&&!claimed){
+    var btn=document.createElement('button');
+    btn.className='getRewardBtn'; btn.textContent='GET REWARD';
+    btn.addEventListener('click',function(){ claimQuest(q); });
+    detail.appendChild(btn);
+  }else if(claimed){
+    var note=document.createElement('div');
+    note.className='qdNote'; note.textContent='Reward claimed ✓';
+    detail.appendChild(note);
+  }else if(!isActive){
+    var note2=document.createElement('div');
+    note2.className='qdNote'; note2.style.color='rgba(210,226,240,.75)';
+    note2.textContent='This '+(kind==='contracts'?'contract':'quest')+' joins the daily rotation on another day.';
+    detail.appendChild(note2);
+  }
+  wrap.appendChild(detail);
+  body.appendChild(wrap);
+}
+function renderQuestActive(kind,body){
+  var active=panelActive(kind);
+  var wrap=document.createElement('div'); wrap.className='qaWrap';
+  active.forEach(function(q){
+    var meta=questMeta(q), prog=questProgress(q);
+    var done=prog>=q.target, claimed=!!PROFILE.claimed[q.id];
+    var card=document.createElement('div'); card.className='qaCard';
+    card.innerHTML='<div class="qaHead" style="background:'+meta.color+'">'+meta.name+'</div>'+
+      '<div class="qaTask">'+questTaskText(q)+'</div>'+
+      (done?'<div class="qaDone">Completed</div><div class="qaTaskComplete">Task complete</div>'
+           :'<div class="qaProg">'+prog+' / '+q.target+'</div>'+
+            '<div class="qdTrack" style="margin:10px 18px 0"><i style="width:'+Math.round(prog/q.target*100)+'%"></i></div>')+
+      '<div class="qaRewardsLab">Rewards</div>'+
+      '<div class="qaRewardIcon">'+rewardIcon(q.cur)+'</div>'+
+      '<div class="qaAmt">'+q.reward+'</div>';
+    var btn=document.createElement('button');
+    btn.className='getRewardBtn';
+    btn.textContent=claimed?'CLAIMED ✓':(done?'GET REWARD':'IN PROGRESS');
+    btn.disabled=!done||claimed;
+    btn.setAttribute('aria-label',(done&&!claimed?'Get reward: ':'')+meta.name+', '+q.reward+' '+(q.cur==='coins'?'coins':'crystals'));
+    btn.addEventListener('click',function(){ claimQuest(q); });
+    card.appendChild(btn);
+    wrap.appendChild(card);
+  });
+  /* khaali jagah — photo wala Buy dabba */
+  for(var i=active.length;i<3;i++){
+    var empty=document.createElement('button');
+    empty.className='qaCard empty';
+    empty.innerHTML='<span class="qaBuy">Buy '+(kind==='contracts'?'Contract':'Quest')+'</span>'+
+      '<span class="qaNone">No active '+(kind==='contracts'?'contract':'quest')+'</span>';
+    empty.setAttribute('aria-label','Buy '+(kind==='contracts'?'contract':'quest')+' — extra slots arrive in a future update');
+    empty.addEventListener('click',function(){
+      initAudio(); sfx.ui();
+      homeToast('Extra '+(kind==='contracts'?'contract':'quest')+' slots arrive in a future update.');
+    });
+    wrap.appendChild(empty);
+  }
+  body.appendChild(wrap);
+}
 function renderPanel(kind){
   currentPanel=kind;
   var body=$('panelBody'); body.innerHTML='';
-  if(kind==='quests'){
-    $('panelTitle').textContent='DAILY QUESTS';
-    $('panelSub').textContent='Fresh quests every day. Complete them in battle and claim your coins.';
-    dailyQuests().forEach(function(q){ body.appendChild(questCard(q)); });
-  }else if(kind==='contracts'){
-    $('panelTitle').textContent='CONTRACTS';
-    $('panelSub').textContent='One high-value contract per day. Bigger target, crystal reward.';
-    body.appendChild(questCard(dailyContract()));
-  }else if(kind==='rating'){
+  var isRating=(kind==='rating');
+  $('panelTabs').style.display=isRating?'none':'flex';
+  $('panelWho').style.display=isRating?'none':'flex';
+  $('panelTitleWrap').classList.toggle('hidden',!isRating);
+  body.classList.toggle('questBody',!isRating);
+  if(isRating){
     $('panelTitle').textContent='RATING';
     $('panelSub').textContent='Win matches and outplay rivals to climb the leagues. Your rating: '+
       PROFILE.stats.rating+' · '+leagueOf(PROFILE.stats.rating)+' League';
@@ -7368,16 +7704,43 @@ function renderPanel(kind){
         '<span class="rPts">'+r.rating+'</span>';
       body.appendChild(div);
     });
+  }else{
+    $('panelLevel').textContent=profileLevel();
+    var pn=$('panelHeadName');
+    pn.textContent=PROFILE.name; pn.style.color=PROFILE.color;
+    $('tabMarket').textContent=kind==='contracts'?'Contract Market':'Quest Market';
+    $('tabActive').textContent=kind==='contracts'?'Active Contracts':'Active Quests';
+    $('tabMarket').classList.toggle('sel',panelTab==='market');
+    $('tabActive').classList.toggle('sel',panelTab==='active');
+    $('tabMarket').setAttribute('aria-selected',panelTab==='market');
+    $('tabActive').setAttribute('aria-selected',panelTab==='active');
+    if(panelTab==='market') renderQuestMarket(kind,body);
+    else renderQuestActive(kind,body);
   }
   syncProfileUI();
 }
 function openPanel(kind){
   initAudio(); sfx.ui();
+  if(kind!=='rating'){
+    /* inaam taiyaar hai to seedha Active tab, warna Market pehle */
+    var claimable=panelActive(kind).some(function(q){
+      return questProgress(q)>=q.target&&!PROFILE.claimed[q.id];
+    });
+    panelTab=claimable?'active':'market';
+    panelSelId=null;
+  }
   renderPanel(kind);
   $('panelScreen').classList.remove('hidden');
 }
+$('tabMarket').addEventListener('click',function(){
+  initAudio(); sfx.ui(); panelTab='market'; renderPanel(currentPanel);
+});
+$('tabActive').addEventListener('click',function(){
+  initAudio(); sfx.ui(); panelTab='active'; renderPanel(currentPanel);
+});
 $('btnPanelBack').addEventListener('click',function(){
   initAudio(); sfx.back();
+  $('rewardPopup').classList.add('hidden');
   $('panelScreen').classList.add('hidden');
 });
 
@@ -7385,7 +7748,7 @@ $('btnPanelBack').addEventListener('click',function(){
 /* ---- match events feed the profile ---- */
 function profileEvent(metric,amount){
   PROFILE.daily[metric]=(PROFILE.daily[metric]||0)+(amount||1);
-  var all=dailyQuests().concat([dailyContract()]);
+  var all=dailyQuests().concat(dailyContracts());
   all.forEach(function(q){
     if(q.metric===metric&&!PROFILE.claimed[q.id]&&
        PROFILE.daily[metric]>=q.target&&PROFILE.daily[metric]-(amount||1)<q.target){
@@ -7489,7 +7852,7 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 4.2</h2>'+
+    '<h2>UPDATE 4.3</h2>'+
     '<p>Improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
