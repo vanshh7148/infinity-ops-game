@@ -1650,7 +1650,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 3</b></button>
   </aside>
 
-  <div class="verTag">v4.5</div>
+  <div class="verTag">v4.5.1</div>
   <div class="loadoutTag" id="homeLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -3434,7 +3434,10 @@ try{
       ' float d=distance(vUv,vec2(0.5,0.5));'+
       ' c*=1.0-smoothstep(0.55,0.95,d)*0.16;'+                /* halka vignette */
       /* dither: aasmaan ke rang mein seedhi-daar banding nahi */
-      ' float hash=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);'+
+      /* 4.5.1: sin() wala hash har pixel par bhaari tha — IGN hash
+         wahi dither deta hai, kharcha na ke barabar, banding waisi hi gayab */
+      ' float hash=fract(52.9829189*fract(dot(gl_FragCoord.xy,'+
+      'vec2(0.06711056,0.00583715))));'+
       ' c+=(hash-0.5)/255.0;'+
       ' gl_FragColor=vec4(clamp(c,0.0,1.0),1.0); }'});
   composer.addPass(gradePass);
@@ -3686,7 +3689,9 @@ function detailMaps(rx,ry){
       t.colorSpace=THREE.NoColorSpace; /* ye rang nahi, naap hai */
       t.wrapS=t.wrapT=THREE.RepeatWrapping;
       t.repeat.set(bx,by);
-      t.anisotropy=isSoftwareGL?1:renderer.capabilities.getMaxAnisotropy();
+      /* 4.5.1: 16x ki jagah 8x — tedhi satah utni hi saaf dikhti
+         hai, phone GPU ka texture kharcha aadha ho jata hai */
+      t.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
       return t;
     }
     pair={normal:mk(can.normal),rough:mk(can.rough),layer:mk(can.layer)};
@@ -3906,6 +3911,7 @@ function makePlanarReflector(w,h){
   var q=new THREE.Vector4();
   var camPos=new THREE.Vector3(),lookPos=new THREE.Vector3(),
       upVec=new THREE.Vector3(),rotM=new THREE.Matrix4();
+  var upAxis=new THREE.Vector3(0,1,0),hiddenScratch=[];
   var refl={
     texture:rt.texture,
     texMatrix:texMatrix,
@@ -3927,7 +3933,7 @@ function makePlanarReflector(w,h){
       virtCam.updateProjectionMatrix();
       virtCam.updateMatrixWorld();
       /* oblique near-plane: aaine ke neeche ki duniya kaat do */
-      plane.set(new THREE.Vector3(0,1,0),-planeY);
+      plane.set(upAxis,-planeY);
       plane.applyMatrix4(virtCam.matrixWorldInverse);
       clipPlane.set(plane.normal.x,plane.normal.y,plane.normal.z,
         plane.constant);
@@ -3946,19 +3952,25 @@ function makePlanarReflector(w,h){
                     0,0,0.5,0.5, 0,0,0,1);
       texMatrix.multiply(pm);
       texMatrix.multiply(virtCam.matrixWorldInverse);
-      var hidden=[];
-      if(hideList) hideList.forEach(function(o){
-        if(o&&o.visible){ o.visible=false; hidden.push(o); }
-      });
+      var hidden=hiddenScratch; hidden.length=0;
+      if(hideList) for(var hi=0;hi<hideList.length;hi++){
+        var ho=hideList[hi];
+        if(ho&&ho.visible){ ho.visible=false; hidden.push(ho); }
+      }
       var prevRT=renderer2.getRenderTarget();
       var prevShadow=renderer2.shadowMap.needsUpdate;
+      /* 4.5.1: parchaai wale render mein shadow map dobara mat
+         banao — pehle se bani parchhai hi parchaai mein dikhegi
+         (ek frame purani, paani par fark dikhta hi nahi), aur
+         main render apni taazi parchhai khud banayega. Pehle
+         parchhai ek hi frame mein do baar banti thi. */
+      renderer2.shadowMap.needsUpdate=false;
       renderer2.setRenderTarget(rt);
       renderer2.render(scene2,virtCam);
       renderer2.setRenderTarget(prevRT);
-      /* parchhai wala flag main render ke liye wapas rakho,
-         warna is frame ki parchhai purani reh jayegi */
       renderer2.shadowMap.needsUpdate=prevShadow;
-      hidden.forEach(function(o){ o.visible=true; });
+      for(var hj=0;hj<hidden.length;hj++) hidden[hj].visible=true;
+      hidden.length=0;
       refl.ready=true;
       return true;
     }
@@ -4304,7 +4316,7 @@ function canvasTex(w,h,draw){
   var t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace;
   /* tedhi satah (zameen, samundar) door tak bareek rahe, dhundhli na ho */
-  t.anisotropy=isSoftwareGL?1:renderer.capabilities.getMaxAnisotropy();
+  t.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy()); /* 4.5.1: 8x cap, upar dekho */
   return t;
 }
 
@@ -6470,6 +6482,7 @@ mapBuilders.dam=function(){
   buildCtx.group.add(sea3);
   var seaFrame=0;
   var seaFwd=new THREE.Vector3();
+  var seaHide=null; /* 4.5.1: ek baar bani list, har frame nayi nahi */
   buildCtx.animated.push({objs:[water,sea2,sea3],fn:function(t,dt){
     waterTex.offset.x+=dt*0.008; waterTex.offset.y+=dt*0.003;
     waterUni.uWaveT.value=t;
@@ -6490,8 +6503,17 @@ mapBuilders.dam=function(){
        us frame parchaai banana sirf bojh hai */
     if(seaFwd.z<-0.55&&seaFwd.y>-0.45) return;
     var planeY=Y(-18.5);
-    if(seaRefl.update(renderer,scene,camera,planeY,
-        [water,sea2,sea3,gun]))
+    if(!seaHide){
+      /* kana (particles) aur goli ki lakeer parchaai mein dikhti
+         bhi nahi aur draw kharcha bhi leti hai — bahar rakho */
+      seaHide=[water,sea2,sea3,gun];
+      if(typeof points!=='undefined'&&points) seaHide.push(points);
+      if(typeof tracers!=='undefined'&&tracers)
+        for(var sti=0;sti<tracers.length;sti++) seaHide.push(tracers[sti].mesh);
+      if(typeof killRings!=='undefined'&&killRings)
+        for(var ski=0;ski<killRings.length;ski++) seaHide.push(killRings[ski].mesh);
+    }
+    if(seaRefl.update(renderer,scene,camera,planeY,seaHide))
       waterUni.uReflOn.value=1;
   }});
   shiftOff=false;
@@ -9522,8 +9544,8 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 4.5</h2>'+
-    '<p>New graphics</p>'+
+    '<h2>UPDATE 4.5.1</h2>'+
+    '<p>Improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
@@ -12403,22 +12425,27 @@ function shapeLocal(b,x,z){
   var dx=x-b.cx,dz=z-b.cz;
   return [dx*b.cos-dz*b.sin,dx*b.sin+dz*b.cos];
 }
+/* 4.5.1: ye teenon har kadam par sainkadon baar chalte hain —
+   pehle har call ek naya [x,z] array banata tha (kachra/GC jhatka).
+   Ab wahi hisaab seedha bina array ke; nateeja bilkul wahi. */
 function shapeDist(b,x,z){
   /* bindu se aakar ki satah tak ki doori (andar ho to 0) */
   if(b.circ){
     var d=Math.hypot(x-b.cx,z-b.cz)-b.rad;
     return d>0?d:0;
   }
-  var l=shapeLocal(b,x,z);
-  var qx=Math.abs(l[0])-b.hw,qz=Math.abs(l[1])-b.hd;
+  var dx=x-b.cx,dz=z-b.cz;
+  var qx=Math.abs(dx*b.cos-dz*b.sin)-b.hw;
+  var qz=Math.abs(dx*b.sin+dz*b.cos)-b.hd;
   if(qx<=0&&qz<=0) return 0;
   return Math.hypot(Math.max(qx,0),Math.max(qz,0));
 }
 function shapeContains(b,x,z,eps){
   eps=eps||0;
   if(b.circ) return Math.hypot(x-b.cx,z-b.cz)<=b.rad+eps;
-  var l=shapeLocal(b,x,z);
-  return Math.abs(l[0])<=b.hw+eps&&Math.abs(l[1])<=b.hd+eps;
+  var dx=x-b.cx,dz=z-b.cz;
+  return Math.abs(dx*b.cos-dz*b.sin)<=b.hw+eps&&
+         Math.abs(dx*b.sin+dz*b.cos)<=b.hd+eps;
 }
 /* Pairon ke neeche ki satah: sirf wahi blocker jiske upar beech
    sach mein hai, aur jiski chhat kadam-chadhai (step) ke andar hai.
@@ -12440,6 +12467,8 @@ function solidFor(b,feetY,step){
    (normal) lautao, warna null. Beech andar ghus gaya ho to sabse
    paas wali satah se bahar — paar wali taraf kabhi nahi. */
 /* ── SUB-ROOM 29.3 — Dhakka + takkar ── */
+var pushScratch=[0,0]; /* 4.5.1: jawab wahi array, har baar naya nahi
+   (dono istemal karne wale jawab turant padh lete hain) */
 function pushOutOf(b,pos,r){
   if(b.circ){
     var dx=pos.x-b.cx,dz=pos.z-b.cz;
@@ -12447,11 +12476,13 @@ function pushOutOf(b,pos,r){
     if(d>=need) return null;
     if(d<1e-6){ dx=1; dz=0; d=1; }
     pos.x=b.cx+dx/d*need; pos.z=b.cz+dz/d*need;
-    return [dx/d,dz/d];
+    pushScratch[0]=dx/d; pushScratch[1]=dz/d;
+    return pushScratch;
   }
-  var l=shapeLocal(b,pos.x,pos.z);
-  var qx=clamp(l[0],-b.hw,b.hw),qz=clamp(l[1],-b.hd,b.hd);
-  var ddx=l[0]-qx,ddz=l[1]-qz;
+  var ldx=pos.x-b.cx,ldz=pos.z-b.cz;
+  var lx=ldx*b.cos-ldz*b.sin,lz=ldx*b.sin+ldz*b.cos;
+  var qx=clamp(lx,-b.hw,b.hw),qz=clamp(lz,-b.hd,b.hd);
+  var ddx=lx-qx,ddz=lz-qz;
   var d2=ddx*ddx+ddz*ddz;
   var nlx,nlz,tx,tz;
   if(d2>1e-12){
@@ -12460,13 +12491,15 @@ function pushOutOf(b,pos,r){
     nlx=ddx/d; nlz=ddz/d;
     tx=qx+nlx*r; tz=qz+nlz*r;
   }else{
-    var px=b.hw-Math.abs(l[0]),pz=b.hd-Math.abs(l[1]);
-    if(px<pz){ nlx=l[0]>=0?1:-1; nlz=0; tx=nlx*(b.hw+r); tz=l[1]; }
-    else{ nlx=0; nlz=l[1]>=0?1:-1; tx=l[0]; tz=nlz*(b.hd+r); }
+    var px=b.hw-Math.abs(lx),pz=b.hd-Math.abs(lz);
+    if(px<pz){ nlx=lx>=0?1:-1; nlz=0; tx=nlx*(b.hw+r); tz=lz; }
+    else{ nlx=0; nlz=lz>=0?1:-1; tx=lx; tz=nlz*(b.hd+r); }
   }
   pos.x=b.cx+tx*b.cos+tz*b.sin;
   pos.z=b.cz-tx*b.sin+tz*b.cos;
-  return [nlx*b.cos+nlz*b.sin,-nlx*b.sin+nlz*b.cos];
+  pushScratch[0]=nlx*b.cos+nlz*b.sin;
+  pushScratch[1]=-nlx*b.sin+nlz*b.cos;
+  return pushScratch;
 }
 /* Saare paas wale solid se bahar. Chhote kadmon (<=1/120s) mein
    chalta hai isliye tez raftaar par bhi patli deewaar paar nahi
@@ -12499,6 +12532,14 @@ function headHit(pos,prevY){
     }
   }
   return clamped;
+}
+function penAt(tx,tz,py,step,r){
+  var tl=blockersNear(tx,tz);
+  for(var ti=0;ti<tl.length;ti++){
+    if(solidFor(tl[ti],py,step)&&shapeDist(tl[ti],tx,tz)<r-0.03)
+      return true;
+  }
+  return false;
 }
 /* Ek physics kadam — player aur bot dono ke liye ek hi niyam.
    p={pos,vel:{x,y,z},onGround}; lautata hai land impact (vy)
@@ -12570,14 +12611,10 @@ function physicsStep(p,dt,r,stepUp){
   }
   if(penB){
     var cleanX=prevX,cleanZ=prevZ;
-    var testPen=function(tx,tz){
-      var tl=blockersNear(tx,tz);
-      for(var ti=0;ti<tl.length;ti++){
-        if(solidFor(tl[ti],p.pos.y,finalStep)&&
-           shapeDist(tl[ti],tx,tz)<r-0.03) return true;
-      }
-      return false;
-    };
+    /* 4.5.1: band function har kadam naya banta tha — ab ek hi
+       madadgaar (penAt) sabke liye, hisaab bilkul wahi */
+    var penY=p.pos.y,penStep=finalStep,penR=r;
+    var testPen=function(tx,tz){ return penAt(tx,tz,penY,penStep,penR); };
     if(testPen(cleanX,cleanZ)){
       /* pichhli jagah bhi phansi hai: aas-paas har disha mein
          kadam-kadam saaf jagah dhoondho (sabse paas wali) */
@@ -12977,23 +13014,35 @@ function rayBlockerT(b,ox,oy,oz,dx,dy,dz,shrink,tmax){
     if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2;
     return tmin<=tmax?tmin:-1;
   }
-  var l=shapeLocal(b,ox,oz);
+  /* 4.5.1: local hisaab seedha, array nahi (wahi nateeja) */
   var ldx=dx*b.cos-dz*b.sin,ldz=dx*b.sin+dz*b.cos;
+  var lox=(ox-b.cx)*b.cos-(oz-b.cz)*b.sin;
+  var loz=(ox-b.cx)*b.sin+(oz-b.cz)*b.cos;
   var hw=Math.max(0.01,b.hw-shrink),hd=Math.max(0.01,b.hd-shrink);
-  if(Math.abs(ldx)<1e-9){ if(l[0]<-hw||l[0]>hw) return -1; }
-  else{ t1=(-hw-l[0])/ldx; t2=(hw-l[0])/ldx;
+  if(Math.abs(ldx)<1e-9){ if(lox<-hw||lox>hw) return -1; }
+  else{ t1=(-hw-lox)/ldx; t2=(hw-lox)/ldx;
     if(t1>t2){ tt=t1; t1=t2; t2=tt; }
     if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) return -1; }
-  if(Math.abs(ldz)<1e-9){ if(l[1]<-hd||l[1]>hd) return -1; }
-  else{ t1=(-hd-l[1])/ldz; t2=(hd-l[1])/ldz;
+  if(Math.abs(ldz)<1e-9){ if(loz<-hd||loz>hd) return -1; }
+  else{ t1=(-hd-loz)/ldz; t2=(hd-loz)/ldz;
     if(t1>t2){ tt=t1; t1=t2; t2=tt; }
     if(t1>tmin) tmin=t1; if(t2<tmax) tmax=t2; if(tmin>tmax) return -1; }
   return tmin;
 }
 function rayBlockerDist(ox,oy,oz,dx,dy,dz,maxDist){
   var best=maxDist;
+  /* 4.5.1: pehle sasta dabba-test — jo blocker goli ke raaste ke
+     dabbe se bahar hai, uska poora hisaab hi mat karo. Dabba asal
+     aakar se bada hai, isliye koi asli takkar chhoot nahi sakti;
+     nateeja bilkul wahi, kharcha bahut kam. */
+  var ex=ox+dx*maxDist,ez=oz+dz*maxDist,ey=oy+dy*maxDist;
+  var mnx=Math.min(ox,ex),mxx=Math.max(ox,ex);
+  var mnz=Math.min(oz,ez),mxz=Math.max(oz,ez);
+  var mny=Math.min(oy,ey),mxy=Math.max(oy,ey);
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
+    if(b.maxX<mnx||b.minX>mxx||b.maxZ<mnz||b.minZ>mxz||
+       (b.top<mny&&b.bottom<mny)||(b.top>mxy&&b.bottom>mxy)) continue;
     if(shapeContains(b,ox,oz,0)&&oy>b.bottom&&oy<b.top) continue;
     var t=rayBlockerT(b,ox,oy,oz,dx,dy,dz,0.02,best);
     if(t>0.01&&t<best) best=t;
@@ -13006,8 +13055,15 @@ function losClear(x1,y1,z1,x2,y2,z2,pad){
   if(d<0.05) return true;
   var maxT=(d-(pad==null?0.6:pad))/d;
   if(maxT<=0) return true;
+  /* 4.5.1: wahi sasta dabba-test (upar dekho) — nazar ke raaste
+     se door wale blocker ka hisaab hi nahi hota, faisla wahi */
+  var mnx=Math.min(x1,x2),mxx=Math.max(x1,x2);
+  var mnz=Math.min(z1,z2),mxz=Math.max(z1,z2);
+  var mny=Math.min(y1,y2),mxy=Math.max(y1,y2);
   for(var i=0;i<blockers.length;i++){
     var b=blockers[i];
+    if(b.maxX<mnx||b.minX>mxx||b.maxZ<mnz||b.minZ>mxz||
+       (b.top<mny&&b.bottom<mny)||(b.top>mxy&&b.bottom>mxy)) continue;
     /* kinare par khada dushman deewaar ke peeche chhupa na lage,
        isliye nazar ke hisaab mein aakar halka sikoda hai; aankh
        khud jis cheez ke andar hai woh nazar nahi rokegi */
@@ -14509,6 +14565,13 @@ function botShoot(e,tx,ty,tz,dist){
    dusre room ko mat chhedo — tabhi dusri cheez nahi bigdegi.
    ══════════════════════════════════════════════════════════════════════════ */
 /* ── SUB-ROOM 34.1 — Goli update ── */
+var segScratch={x:0,y:0,z:0,sx:0,sy:0,sz:0,len:1};
+function segClosestT(s,cx,cy,cz,rad){
+  var tt=((cx-s.x)*s.sx+(cy-s.y)*s.sy+(cz-s.z)*s.sz)/(s.len*s.len);
+  tt=Math.max(0,Math.min(1,tt));
+  var qx=s.x+s.sx*tt-cx,qy=s.y+s.sy*tt-cy,qz=s.z+s.sz*tt-cz;
+  return (qx*qx+qz*qz<rad*rad&&Math.abs(qy)<1.15)?tt*s.len:s.len+1;
+}
 function updateBullets(dt){
   var arenaLim=(ARENA_R+8)*(ARENA_R+8);
   for(var bi=0;bi<ebullets.length;bi++){
@@ -14542,21 +14605,19 @@ function updateBullets(dt){
       /* raaste mein pehle koi khiladi/bot aata hai to goli use
          lagegi; deewaar pehle aati hai to wahin rukegi */
       var tTarget=segLen+1;
-      var segClosestT=function(cx,cy,cz,rad){
-        var tt=((cx-prevBX)*segX+(cy-prevBY)*segY+(cz-prevBZ)*segZ)/
-          (segLen*segLen);
-        tt=Math.max(0,Math.min(1,tt));
-        var qx=prevBX+segX*tt-cx,qy=prevBY+segY*tt-cy,qz=prevBZ+segZ*tt-cz;
-        return (qx*qx+qz*qz<rad*rad&&Math.abs(qy)<1.15)?tt*segLen:segLen+1;
-      };
+      /* 4.5.1: band function har goli par naya banta tha — ab ek
+         hi madadgaar, hisaab bilkul wahi */
+      segScratch.x=prevBX; segScratch.y=prevBY; segScratch.z=prevBZ;
+      segScratch.sx=segX; segScratch.sy=segY; segScratch.sz=segZ;
+      segScratch.len=segLen;
       if(state==='playing'&&b.team!=='blue'&&!player.dead)
-        tTarget=Math.min(tTarget,segClosestT(player.pos.x,
+        tTarget=Math.min(tTarget,segClosestT(segScratch,player.pos.x,
           player.pos.y+1.05,player.pos.z,0.79));
       if(state==='playing') for(var tj=0;tj<enemies.length;tj++){
         var te=enemies[tj];
         if(te.dead||te===b.owner) continue;
         if(!(b.team==='ffa'||te.team==='ffa'||b.team!==te.team)) continue;
-        tTarget=Math.min(tTarget,segClosestT(te.pos.x,te.pos.y+1.1,
+        tTarget=Math.min(tTarget,segClosestT(segScratch,te.pos.x,te.pos.y+1.1,
           te.pos.z,0.74));
       }
       if(wallT<segLen&&wallT<tTarget){
@@ -14984,7 +15045,10 @@ function animate(){
       sun.position.copy(sun.target.position).addScaledVector(sunDir,95);
       hudT-=dt;
       if(hudT<=0){ hudT=0.12; updateHUD(); }
-      drawMinimap(); /* minimap ke bindu har frame behtay hain */
+      /* minimap ke bindu har frame behtay hain; phone bojh mein ho
+         (quality kadam neeche) to ek frame chhod ke — chhote gole
+         par 30Hz bhi behta lagta hai, canvas ka kharcha aadha */
+      if(qualityLevel<1||frameNo%2===0) drawMinimap();
     }else if(state==='paused'){
       setJetSound(false);
     }
