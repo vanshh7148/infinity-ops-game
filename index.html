@@ -2315,10 +2315,18 @@ function buildCharacterRig(charIdx,opts){
     flameCore.name='flame'; flameCore.visible=false; jetpack.add(flameCore);
     flames.push(flame); flames.push(flameCore);
   });
-  /* haath wali gun (asli gun model) + goli nikalne ki jagah (tip) */
+  /* haath wali gun (asli gun model) + goli nikalne ki jagah (tip).
+     Gun ek mount ke andar hai: mount hi asal pakad ki jagah aur
+     disha tay karta hai (kandhe par, nali aage-baayein, halki
+     neeche — Room 04.3 har frame mount ko bithata hai). Dusre
+     room (bot/podium) gunGroup ki position purani jagah par hi
+     set karte hain, isliye mount ka offset usi hisaab se hai —
+     dono taraf se final jagah ek hi banti hai, pose kahin nahi
+     bigadti. Tip gun ke andar hai, isliye goli hamesha asal
+     nali se hi nikalti hai. */
   var gunBuilt=makeGunModel(opts.gunDef||GUNS[0],{});
   var gunGroup=gunBuilt.group; gunGroup.name='gunGroup';
-  gunGroup.scale.setScalar(0.92);
+  gunGroup.scale.setScalar(0.84);
   /* naye rig mein daaya haath -x side hai, gun wahi rahegi */
   gunGroup.position.set(-0.16,1.52,0.34);
   gunGroup.rotation.y=Math.PI; /* muzzle aage (+z) */
@@ -2326,9 +2334,11 @@ function buildCharacterRig(charIdx,opts){
     if(o.isMesh){ o.castShadow=true; o.receiveShadow=true;
       o.userData.noOutline=true; }
   });
-  rig.add(gunGroup);
+  var gunMount=new THREE.Group(); gunMount.name='gunMount';
+  gunMount.add(gunGroup);
+  rig.add(gunMount);
   var tip=new THREE.Object3D(); tip.name='tip';
-  tip.position.set(-0.16,1.56,1.28); rig.add(tip);
+  tip.position.copy(gunBuilt.muzzle); gunGroup.add(tip);
   /* team ring (pairon ke paas) — door se pehchan */
   if(opts.teamRing){
     var ringColor=team==='blue'?0x1a7dff:0xe01e2b;
@@ -2350,7 +2360,9 @@ function buildCharacterRig(charIdx,opts){
     return d; }
   var entry={
     group:group,rig:rig,modelRoot:modelRoot,jetpack:jetpack,
-    gunGroup:gunGroup,tip:tip,flames:flames,blob:blob,blobMat:blobMat,
+    gunGroup:gunGroup,gunMount:gunMount,gunDef:opts.gunDef||GUNS[0],
+    gunMuzzle:gunBuilt.muzzle,aimFocusSm:0,
+    tip:tip,flames:flames,blob:blob,blobMat:blobMat,
     team:team,wantIdx:charIdx,modelIdx:-1,mixer:null,actions:null,
     bones:{},mats:[],bot:null,poseFn:null,keep:!!opts.keep,
     wIdle:1,wWalk:0,wRun:0,aimBlend:0,phase:Math.random()*10,
@@ -2492,10 +2504,13 @@ function swapCharModel(entry,charIdx){
    home/podium/detail wale character animate hi nahi hote. */
 var _cv1=new THREE.Vector3(),_cv2=new THREE.Vector3(),
     _cv3=new THREE.Vector3(),_cv4=new THREE.Vector3(),
-    _cv5=new THREE.Vector3(),_ct1=new THREE.Vector3(),
-    _ct2=new THREE.Vector3();
+    _cv5=new THREE.Vector3(),_cv6=new THREE.Vector3(),
+    _cv7=new THREE.Vector3(),_cv8=new THREE.Vector3(),
+    _ct1=new THREE.Vector3(),_ct2=new THREE.Vector3(),
+    _ct3=new THREE.Vector3();
 var _cq1=new THREE.Quaternion(),_cq2=new THREE.Quaternion(),
     _cq3=new THREE.Quaternion(),_cq4=new THREE.Quaternion();
+var _cm1=new THREE.Matrix4();
 /* haddi ko rig ke axis par ghumao (clip ki pose ke upar chadha kar).
    Axis rig space mein hai: x = dayein, y = upar, z = aage. */
 function charBoneOffset(entry,bone,ax,ay,az,angle){
@@ -2511,36 +2526,56 @@ function charBoneOffset(entry,bone,ax,ay,az,angle){
     bone.quaternion.premultiply(_cq3);
   }else bone.quaternion.premultiply(_cq1);
 }
-/* baanh ko do hisso mein solve karo: pehle kandha->kohni ki disha
-   elbowTarget ki ore, phir kohni->haath ki disha handTarget par.
-   Isi se dono haath gun par chipke rehte hain jab pair chalte hain. */
-function charSolveArm(entry,upper,fore,hand,elbowTarget,handTarget,w){
+/* baanh ka asal two-bone IK: kandha aur haath ke nishane se kohni
+   ki sahi jagah nikaalo (pole = kohni kis taraf jhuke), phir dono
+   haddiyon ko wahi ghumao. Haath bilkul nishane par baithta hai —
+   pehle sirf disha ghumti thi, isliye haath gun tak pahunchta hi
+   nahi tha aur kamar ke paas latka rehta tha. Nishana baanh ki
+   pahunch se door ho to haath utni hi door jaata hai jitna ja
+   sakta hai (baanh seedhi, tootti nahi). */
+function charAimBone(bone,fromDir,toDir,w){
+  _cq1.setFromUnitVectors(fromDir,toDir);
+  bone.getWorldQuaternion(_cq2);
+  _cq3.copy(_cq1).multiply(_cq2);
+  if(bone.parent){
+    bone.parent.getWorldQuaternion(_cq1).invert();
+    _cq3.premultiply(_cq1);
+  }
+  bone.quaternion.slerp(_cq3,w);
+}
+function charSolveArm(entry,upper,fore,hand,poleTarget,handTarget,w){
   if(!upper||!fore||!hand||w<=0.001) return;
   var rig=entry.rig;
-  upper.getWorldPosition(_cv1);
-  fore.getWorldPosition(_cv2);
-  _cv3.copy(elbowTarget); rig.localToWorld(_cv3);
-  _cv2.sub(_cv1).normalize(); _cv3.sub(_cv1).normalize();
-  _cq1.setFromUnitVectors(_cv2,_cv3);
-  upper.getWorldQuaternion(_cq2);
-  _cq3.copy(_cq1).multiply(_cq2);
-  if(upper.parent){
-    upper.parent.getWorldQuaternion(_cq1).invert();
-    _cq3.premultiply(_cq1);
-  }
-  upper.quaternion.slerp(_cq3,w);
+  upper.getWorldPosition(_cv1);          /* kandha */
+  fore.getWorldPosition(_cv2);           /* kohni */
+  hand.getWorldPosition(_cv3);           /* haath */
+  var l1=_cv1.distanceTo(_cv2), l2=_cv2.distanceTo(_cv3);
+  if(l1<0.001||l2<0.001) return;
+  _cv4.copy(handTarget); rig.localToWorld(_cv4);   /* nishana */
+  _cv5.copy(_cv4).sub(_cv1);
+  var d=_cv5.length(), maxD=(l1+l2)*0.995;
+  if(d<0.001) return;
+  if(d>maxD){ _cv5.multiplyScalar(maxD/d); d=maxD;
+    _cv4.copy(_cv1).add(_cv5); }
+  _cv5.normalize();                      /* kandha -> nishana */
+  var a=(l1*l1-l2*l2+d*d)/(2*d);
+  var h=Math.sqrt(Math.max(0,l1*l1-a*a));
+  _cv6.copy(poleTarget); rig.localToWorld(_cv6);
+  _cv7.copy(_cv6).sub(_cv1);
+  _cv7.addScaledVector(_cv5,-_cv7.dot(_cv5));
+  if(_cv7.lengthSq()<0.0001) _cv7.set(0,-1,0)
+    .addScaledVector(_cv5,_cv5.y);
+  _cv7.normalize();                      /* kohni ki taraf */
+  _cv8.copy(_cv1).addScaledVector(_cv5,a)
+    .addScaledVector(_cv7,h);            /* kohni ki nayi jagah */
+  _cv2.sub(_cv1).normalize();
+  _cv6.copy(_cv8).sub(_cv1).normalize();
+  charAimBone(upper,_cv2,_cv6,w);
   fore.getWorldPosition(_cv1);
   hand.getWorldPosition(_cv2);
-  _cv3.copy(handTarget); rig.localToWorld(_cv3);
-  _cv2.sub(_cv1).normalize(); _cv3.sub(_cv1).normalize();
-  _cq1.setFromUnitVectors(_cv2,_cv3);
-  fore.getWorldQuaternion(_cq2);
-  _cq3.copy(_cq1).multiply(_cq2);
-  if(fore.parent){
-    fore.parent.getWorldQuaternion(_cq1).invert();
-    _cq3.premultiply(_cq1);
-  }
-  fore.quaternion.slerp(_cq3,w);
+  _cv2.sub(_cv1).normalize();
+  _cv6.copy(_cv4).sub(_cv1).normalize();
+  charAimBone(fore,_cv2,_cv6,w);
 }
 function updateCharacterAnim(entry,dt,pose){
   if(!entry.mixer) return;
@@ -2599,15 +2634,34 @@ function updateCharacterAnim(entry,dt,pose){
     entry.rig.worldToLocal(_cv1);
     entry.jetpack.position.set(0,_cv1.y-0.06,-0.34);
   }
-  /* gun ki jagah (nishana, recoil, reload dip) */
+  /* gun ki pakad: kandhe par, nali aage. Aaram ki haalat mein gun
+     shareer ke aade (diagonal ready-carry) rehti hai — kundaa
+     daayein kandhe par, nali aage-baayein aur halki neeche, dono
+     haath aaram se pahunchte hain. Nishana lagate hi (aimFocus)
+     gun seedhi aur kandhe se chipki ho jaati hai. Mount wahi
+     jagah banata hai; gunGroup ki position purani hi rehti hai
+     taaki bot/podium wala code use chhoo kar bhi pose na bigaade.
+     Marne par gun neeche gir jaati hai, hawa mein nahi latakti. */
   var aimPitch=pose.aimPitch||0;
   var recoil=pose.recoil||0;
   var reloadDip=pose.reloadDip||0;
+  var focusWant=pose.dead?0:Math.max(0,Math.min(1,pose.aimFocus||0));
+  entry.aimFocusSm+=(focusWant-entry.aimFocusSm)*
+    (1-Math.exp(-7*dt));
+  var foc=entry.aimFocusSm, deadW0=entry.deadBlend;
+  var gunYaw=0.38-0.21*foc;
+  var gunPX=-0.215+0.01*foc;
+  var gunPY=1.455+0.045*foc-deadW0*0.62;
+  var gunPZ=0.17-0.04*foc;
+  entry.gunMount.rotation.set(0.17*(1-foc)-deadW0*0.35,gunYaw,
+    deadW0*0.55);
+  _ct3.set(-0.16,1.52,0.34).applyEuler(entry.gunMount.rotation);
+  entry.gunMount.position.set(gunPX-_ct3.x,gunPY-_ct3.y,gunPZ-_ct3.z);
   entry.gunGroup.position.set(-0.16,
     1.52+recoil*0.025-reloadDip*0.22,0.34-recoil*0.075);
   entry.gunGroup.rotation.set(-aimPitch+recoil*0.13+reloadDip,
     Math.PI,reloadDip*0.85);
-  entry.tip.position.set(-0.16,1.56+aimPitch*0.85,1.28);
+  entry.tip.position.copy(entry.gunMuzzle);
   /* aim ka wazan naram badhta-ghatta hai */
   var aimWant=dead?0:(pose.aimWeight!=null?pose.aimWeight:0.85);
   entry.aimBlend+=(aimWant-entry.aimBlend)*(1-Math.exp(-6*dt));
@@ -2619,12 +2673,20 @@ function updateCharacterAnim(entry,dt,pose){
   var breathe=(Math.sin(t*1.7)*0.62+Math.sin(t*0.83+1.3)*0.38);
   var lean=Math.min(1,speed/9)*0.10*(entry.wWalk+entry.wRun)+
     airW*0.17;
-  /* seena: saans + aage jhukav + nishane ki taraf pitch */
+  /* seena: saans + aage jhukav + nishane ki taraf pitch.
+     Gun pakadne par shareer halka aada (bladed) ho jaata hai —
+     baaya kandha aage, daaya peeche — bilkul asal nishanebaaz
+     ki tarah; isse baaya haath gun ke aage wale hisse tak
+     aaram se pahunchta hai. */
   charBoneOffset(entry,chest,1,0,0,
     breathe*0.020*idleW+lean*0.62-aimPitch*0.30*aimW+
     recoil*0.05+deadW*0.22);
+  charBoneOffset(entry,chest,0,1,0,-0.20*aimW);
   charBoneOffset(entry,B.Spine01,1,0,0,
     breathe*0.012*idleW+lean*0.45+deadW*0.14);
+  charBoneOffset(entry,B.Spine01,0,1,0,-0.11*aimW);
+  charBoneOffset(entry,B.LeftShoulder,0,1,0,-0.34*aimW);
+  charBoneOffset(entry,B.RightShoulder,0,1,0,-0.20*aimW);
   /* kamar: khade-khade wazan idhar-udhar, hawa mein halka jhoolna */
   charBoneOffset(entry,B.Hips,0,1,0,
     Math.sin(t*0.55)*0.035*idleW+Math.sin(t*1.35)*0.03*airW);
@@ -2632,7 +2694,8 @@ function updateCharacterAnim(entry,dt,pose){
     Math.sin(t*0.55+0.7)*0.022*idleW+Math.sin(t*1.1+0.5)*0.035*airW);
   /* sar: nishane ki taraf dekhe, saans ke saath halka hile */
   var headYaw=pose.headYaw||0;
-  charBoneOffset(entry,B.Head,0,1,0,headYaw*(1-deadW));
+  charBoneOffset(entry,B.Head,0,1,0,
+    headYaw*(1-deadW)+0.24*aimW);
   charBoneOffset(entry,B.Head,1,0,0,
     -aimPitch*0.55*aimW+breathe*0.010*idleW-lean*0.35+deadW*0.38);
   charBoneOffset(entry,B.Head,0,0,1,deadW*0.30);
@@ -2665,21 +2728,31 @@ function updateCharacterAnim(entry,dt,pose){
     charBoneOffset(entry,B.RightFoot,1,0,0,0.32*airW);
   }
   /* ── dono haath gun par (IK) ──
-     daaya haath grip par, baaya haath aage wale hisse par.
-     Pair Walk/Run se chalte rehte hain, haath gun par chipke. */
+     Daaya haath grip par, baaya haath aage wale hisse par.
+     Nishane gun ke asal transform se nikalte hain, isliye har
+     gun (chhoti pistol se lambi sniper tak) par haath sahi
+     jagah baithta hai; bahut lambi gun par baaya haath
+     magazine ke paas wala hissa pakadta hai, jahan tak baanh
+     aaram se jaati hai. Pair Walk/Run se chalte rehte hain,
+     haath gun par chipke rehte hain. */
   if(aimW>0.01){
-    var gy=entry.gunGroup.position.y, gz=entry.gunGroup.position.z;
-    var lift=aimPitch*0.55;
+    entry.gunMount.updateMatrix();
+    entry.gunGroup.updateMatrix();
+    _cm1.multiplyMatrices(entry.gunMount.matrix,
+      entry.gunGroup.matrix);
+    var gd=entry.gunDef||GUNS[0];
+    var foreZ=Math.max(-0.38,Math.min(-0.16,gd.foreZ||-0.4));
+    _ct1.set(0,-0.13,0.04).applyMatrix4(_cm1);   /* grip */
     charSolveArm(entry,B.RightArm,B.RightForeArm,B.RightHand,
-      _ct1.set(-0.56,1.02,-0.10),
-      _ct2.set(-0.17,gy-0.145+lift*0.4,gz+0.03),aimW);
-    var leftHand=_ct2.set(-0.15,gy-0.09+lift,gz+0.47);
+      _ct3.set(-0.62,0.72,-0.34),_ct1,aimW);
+    _ct2.set(0,-0.10,foreZ).applyMatrix4(_cm1);  /* aage wala hissa */
     if(reloadDip>0.02){ /* reload: baaya haath magazine ki taraf */
       var rf=Math.min(1,reloadDip/0.38);
-      leftHand.lerp(_cv4.set(-0.16,1.14,0.50),rf*0.85);
+      _ct1.set(0,-0.22,gd.magZ||-0.2).applyMatrix4(_cm1);
+      _ct2.lerp(_ct1,rf*0.9);
     }
     charSolveArm(entry,B.LeftArm,B.LeftForeArm,B.LeftHand,
-      _ct1.set(0.48,1.06,0.02),leftHand,aimW);
+      _ct3.set(0.34,0.66,0.10),_ct2,aimW);
     /* hatheli gun ko lapete: ungliyaan andar ki ore mudti hain */
     charBoneOffset(entry,B.RightHand,0,1,0,0.55*aimW);
     charBoneOffset(entry,B.RightHand,1,0,0,0.30*aimW);
@@ -2732,10 +2805,12 @@ function charAnimLoop(now){
         land:b.landSquash||0,
         reloadDip:b.reloadT>0?
           Math.sin((1-b.reloadT/b.reloadDur)*Math.PI)*0.38:0,
-        aimWeight:(b.seesTarget||(b.aimFocus||0)>0.15)?1:0.82
+        aimWeight:0.97,
+        aimFocus:b.seesTarget?Math.max(0.55,b.aimFocus||0):
+          (b.aimFocus||0)
       };
     }else{
-      pose={speed:0,aimWeight:0.85,aimPitch:0.03,
+      pose={speed:0,aimWeight:0.97,aimPitch:0.02,aimFocus:0,
         headYaw:Math.sin(now/1000*0.5+en.phase)*0.14};
     }
     try{ updateCharacterAnim(en,stepDt,pose); }catch(e){}
@@ -8138,7 +8213,7 @@ function buildHomeCharacter(def){
   /* home par gun DONO haathon se pakdi hui, saans wali idle
      harkat ke saath (Room 04.3) */
   built.entry.poseFn=function(dt,t){
-    return {speed:0,aimWeight:0.96,aimPitch:0.04,
+    return {speed:0,aimWeight:1,aimPitch:0,aimFocus:0,
       headYaw:reduced?0:Math.sin(t*0.45)*0.16};
   };
   return built.group;
@@ -8257,7 +8332,7 @@ function updateHomeScene(dt,t){
   homeChar.rotation.x=reduced?0:Math.sin(t*0.85-0.5)*0.02;
   /* halka sa ghuma hua khada hai taaki dono haathon wali gun
      profile mein dikhe, camera ki ore seedhi na ghuse */
-  homeChar.rotation.y=(inMenu?0.26:0.14)+
+  homeChar.rotation.y=(inMenu?0.12:0.08)+
     (reduced?0:Math.sin(t*0.35)*(inMenu?0.09:0.2));
   /* dhool ke kan dheere behte hue, kinare par wapas aa jate hain */
   if(homeDust&&homeDust.visible){
@@ -9907,7 +9982,7 @@ function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
     '<h2>UPDATE 4.8</h2>'+
-    '<p>New characters</p>'+
+    '<p>Improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
