@@ -910,7 +910,10 @@
   /* ── SUB-ROOM 01.9 — Equipment design ── */
   /* ---------- Equipment (photo wala layout: beech character, left guns, right gear) ---------- */
   #equipmentScreen { display:block; padding:0; overflow:hidden; z-index:11;
-    background:linear-gradient(90deg,rgba(3,16,34,.30),transparent 26%,transparent 74%,rgba(3,16,34,.30)),
+    /* Update 4.8 golden hour: upar-daayein se shaam ki garam roshni */
+    background:radial-gradient(ellipse 62% 44% at 86% -8%,rgba(255,166,66,.20),transparent 62%),
+      radial-gradient(ellipse 48% 36% at 4% 106%,rgba(255,122,26,.12),transparent 60%),
+      linear-gradient(90deg,rgba(3,16,34,.30),transparent 26%,transparent 74%,rgba(3,16,34,.30)),
       linear-gradient(180deg,rgba(3,16,34,.26),transparent 20%,transparent 78%,rgba(3,16,34,.34)); }
   .equipTop { position:absolute; z-index:4; top:calc(10px + env(safe-area-inset-top,0px)); left:14px; right:14px;
     display:flex; align-items:flex-start; justify-content:space-between; gap:14px; pointer-events:none; }
@@ -1023,6 +1026,24 @@
      apne characteron wali artwork, phir jaankari. Neeche bada Play. */
   #battleScreen { display:block; padding:0; overflow:hidden; z-index:12;
     background:radial-gradient(130% 95% at 50% -10%,rgba(52,66,88,.88),rgba(10,14,22,.94) 55%,rgba(3,5,9,.97)); }
+  /* Update 4.8: mode screen par bhi golden hour ki garam roshni
+     aur hawa mein behti halki dhool (particle) — sirf CSS hai,
+     koi extra render kharcha nahi, dhund bilkul nahi */
+  #battleScreen::before { content:''; position:absolute; inset:-60px;
+    pointer-events:none; z-index:0;
+    background:
+      radial-gradient(ellipse 70% 46% at 84% -6%,rgba(255,166,66,.22),transparent 62%),
+      radial-gradient(ellipse 55% 40% at 6% 108%,rgba(255,122,26,.13),transparent 60%),
+      radial-gradient(circle,rgba(255,226,180,.45) 1px,transparent 1.7px),
+      radial-gradient(circle,rgba(160,220,255,.36) 1px,transparent 1.7px);
+    background-size:auto,auto,130px 170px,190px 230px;
+    background-position:0 0,0 0,12px 30px,70px 90px;
+    animation:battleDust 26s ease-in-out infinite alternate; }
+  @keyframes battleDust { from { transform:translate3d(0,0,0); }
+    to { transform:translate3d(-34px,22px,0); } }
+  @media (prefers-reduced-motion:reduce) {
+    #battleScreen::before { animation:none; } }
+  .battleWrap { z-index:1; }
   .battleWrap { position:absolute; inset:0; display:flex; flex-direction:column;
     padding:calc(10px + env(safe-area-inset-top,0px)) 0 calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))); }
   .battleHead { flex:none; display:flex; align-items:center; justify-content:space-between;
@@ -1069,7 +1090,8 @@
   /* artwork: apne character, peeche mode ka nishaan + rang ki roshni */
   .modeCard .mArt { position:relative; flex:none; height:clamp(104px,27vh,196px); margin-top:14px;
     overflow:hidden;
-    background:radial-gradient(95% 135% at 50% 112%,var(--accSoft),transparent 62%),
+    background:radial-gradient(80% 90% at 82% -10%,rgba(255,170,80,.34),transparent 58%),
+      radial-gradient(95% 135% at 50% 112%,var(--accSoft),transparent 62%),
       linear-gradient(180deg,#39465c 0%,#1a2231 52%,#0b0f17 100%); }
   .modeCard .mArt .mScene { position:absolute; inset:0; width:100%; height:100%; }
   .modeCard .mArt .mEmblem { position:absolute; left:50%; top:44%; width:96px; height:96px;
@@ -1113,8 +1135,11 @@
 
   /* ── SUB-ROOM 01.11 — Match HUD design ── */
   /* ---------- Match HUD ---------- */
+  /* Update 4.8 cinematic layer: kinaron par halki garam (golden
+     hour) jhalak + gehra vignette — beech saaf, frame film jaisa */
   #vignette { position:fixed; inset:0; pointer-events:none; z-index:4; opacity:0; transition:opacity .4s;
-    background:radial-gradient(ellipse at center,transparent 54%,rgba(2,6,16,.52) 100%); }
+    background:radial-gradient(ellipse 60% 46% at 88% -6%,rgba(255,166,66,.13),transparent 60%),
+      radial-gradient(ellipse at center,transparent 54%,rgba(2,6,16,.52) 100%); }
   body.playing #vignette { opacity:1; }
   #matchBar { position:absolute; top:calc(56px + env(safe-area-inset-top,0px)); left:50%; transform:translateX(-50%);
     display:flex; align-items:center; gap:12px; padding:4px 16px; white-space:nowrap; }
@@ -1650,8 +1675,8 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 3</b></button>
   </aside>
 
-  <div class="verTag">v4.6</div>
-  <div class="loadoutTag" id="homeLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
+  <div class="verTag">v4.8</div>
+  <div class="loadoutTag" id="homeLoadout">SPACE MARINE · <b>PLASMA RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
     <button class="equipmentBtn" id="btnEquipment">
@@ -1696,7 +1721,7 @@
   <div class="equipBottom">
     <button class="ghostBtn" id="btnCustomizeEquip">⚙ CONTROLS</button>
     <div class="equipCenter">
-      <div class="equipLoadout" id="equipLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
+      <div class="equipLoadout" id="equipLoadout">SPACE MARINE · <b>PLASMA RIFLE</b></div>
       <div class="equipSlots">
         <button class="slot miniSlot filled" id="equipGunSlot" aria-label="Selected weapon"></button>
         <button class="slot miniSlot empty" id="equipEmptySlot" aria-label="Second weapon slot — empty"><span class="bigPlus" aria-hidden="true">+</span></button>
@@ -1986,87 +2011,47 @@ setTimeout(function(){
 /* ================= CHARACTERS + GUNS =================
    Home / Equipment se chuna character aur gun hi battle mein use hota hai. */
 /* ── SUB-ROOM 04.1 — Character list (CLASSES) ──
-   Update 3.6: purane saare character delete — ab 12 naye detailed
-   3D character hain, sab ki unchai 2.2 metre. Home par wahi
-   character dikhta hai jo player ne select kiya hai, aur bots bhi
-   inhi 12 characters se bante hain (Room 19).
-   Character models: vinish.dev (CC BY 4.0).
-   Update 4.1: har character ke detail number bhi yahin hain —
-   armorPts / movePct / jetRecharge / absorbPct aur perks wali
-   linein, jo character detail interface (15.7) mein dikhti hain.
-   Number asal taakat (hp/shield/speed/jet) ke hisaab se hain:
-   Tank bhaari aur dheema, Ghost/Killer halke aur tez. */
+   Update 4.8: purane 12 character delete — ab sirf 3 naye
+   high-detail character hain: Space Marine, Cyberpunk, Cyborg.
+   Sab ki unchai 2.2 metre. Home par wahi character dikhta hai jo
+   player ne select kiya hai, aur bots bhi inhi 3 se bante hain
+   (Room 19). Character models: Grab3D (CC0).
+   Har character ke detail number bhi yahin hain — armorPts /
+   movePct / jetRecharge / absorbPct aur perks wali linein, jo
+   character detail interface (15.7) mein dikhti hain. Number asal
+   taakat (hp/shield/speed/jet) ke hisaab se hain: Space Marine
+   bhaari aur mazboot, Cyberpunk halka aur tez, Cyborg beech wala. */
 var CHAR_HEIGHT=2.2;              /* har character ki unchai (metre) */
 var CHAR_RIG_H=1.95;              /* rig ke andar ki unchai (purana hisaab) */
 var CHAR_RIG_SCALE=CHAR_HEIGHT/CHAR_RIG_H;
 var CLASSES=[
- {id:'fortune', model:'medic', hero:'SOLDIER OF FORTUNE', name:'Combat Medic',
-  desc:'A fearless combat medic in white armour with teal lights. She patches the squad up and never backs down. Special: stronger pickups.',
-  hp:115, shield:60, speed:8.6, dmg:1.05, fuel:100, jet:1.1, fireRate:0.92,
-  armor:0xf2f5f7, armor2:0x14b8a6, accent:0x14b8a6, visor:0x22d3ee, bulk:0.92, height:2.2, crest:'fin', armorPts:149, movePct:0, jetRecharge:5.4, absorbPct:28,
-  perks:['+50% stronger pickups', '+5% weapon damage', '8% faster fire rate']},
- {id:'starship', model:'commander', hero:'STARSHIP ASSAULT', name:'Fleet Commander',
-  desc:'The fleet commander himself — dark navy uniform, gold trim, calm under fire. Special: shield recharges twice as fast.',
-  hp:140, shield:70, speed:7.9, dmg:1.15, fuel:95, jet:1.05,
-  armor:0x1e2a4a, armor2:0xc9a227, accent:0xc9a227, visor:0xf5c542, bulk:1.0, height:2.2, crest:'starship', armorPts:179, movePct:-8, jetRecharge:5.7, absorbPct:32,
-  perks:['Shield recharges twice as fast', '+15% weapon damage', 'Heavy command armour']},
- {id:'killer', model:'stealth', hero:'KILLER', name:'Stealth Operative',
-  desc:'A silent operative in a black suit with cyan light lines. You never see her coming. Special: deadliest headshots.',
-  hp:100, shield:50, speed:9.2, dmg:1.35, fuel:110, jet:1.12, fireRate:0.9,
-  armor:0x111318, armor2:0x1f2937, accent:0x22d3ee, visor:0x22d3ee, bulk:0.9, height:2.2, crest:'hood', armorPts:128, movePct:7, jetRecharge:5.2, absorbPct:22,
-  perks:['+35% weapon damage', '10% faster fire rate', 'Silent, fast stealth movement']},
- {id:'tank', model:'heavy', hero:'TANK', name:'Heavy Trooper',
-  desc:'A mountain of black armour with a burning red visor. Slow, but almost impossible to put down. Special: reduced damage taken.',
-  hp:200, shield:95, speed:6.5, dmg:1.2, fuel:70, jet:0.85,
-  armor:0x2b3038, armor2:0x3f4652, accent:0xff2d2d, visor:0xff2d2d, bulk:1.3, height:2.2, crest:'horns', armorPts:251, movePct:-24, jetRecharge:6.5, absorbPct:40,
-  perks:['Absorbs 15% of incoming damage', '+20% weapon damage', 'Massive 200 HP armour pool']},
- {id:'vanguard', model:'trooper', hero:'VOID VANGUARD', name:'Assault Trooper',
-  desc:'The all-round assault trooper in white and blue armour. Fastest jetpack, perfect balance. Special: fastest reload.',
-  hp:125, shield:60, speed:8.2, dmg:1.1, fuel:100, jet:1.15,
-  armor:0xf4f6f8, armor2:0x2563eb, accent:0x2563eb, visor:0x3b82f6, bulk:1.02, height:2.2, crest:'fin', armorPts:157, movePct:-5, jetRecharge:5.1, absorbPct:27,
-  perks:['Balanced assault armour', '+10% weapon damage', 'Strong jetpack for rooftop fights']},
- {id:'deadeye', model:'sniper', hero:'DEADEYE', name:'Sniper',
-  desc:'A hooded sniper in green armour. One clean shot from across the dam. Special: quickest scope.',
-  hp:95, shield:45, speed:8.8, dmg:1.5, fuel:90, jet:1.05, fireRate:0.95,
-  armor:0x4a5d23, armor2:0x2f3a1a, accent:0xa3e635, visor:0xa3e635, bulk:0.9, height:2.2, crest:'hood', armorPts:119, movePct:2, jetRecharge:5.5, absorbPct:20,
-  perks:['+50% weapon damage', '5% faster fire rate', 'Built for long-range eliminations']},
- {id:'skyace', model:'pilot', hero:'SKY ACE', name:'Dropship Pilot',
-  desc:'A dropship pilot who treats the jetpack like a second home. Special: biggest fuel tank.',
-  hp:105, shield:55, speed:8.4, dmg:1.0, fuel:130, jet:1.3,
-  armor:0x3d4f63, armor2:0x27364a, accent:0xfacc15, visor:0xfacc15, bulk:0.95, height:2.2, crest:'antenna', armorPts:136, movePct:-2, jetRecharge:4.6, absorbPct:24,
-  perks:['Biggest jetpack fuel tank', 'Strongest jetpack boost', 'At home in the air']},
- {id:'forge', model:'engineer', hero:'FORGE', name:'Combat Engineer',
-  desc:'A combat engineer in orange armour who keeps the whole squad flying. Special: tougher shield.',
-  hp:130, shield:65, speed:7.6, dmg:1.05, fuel:95, jet:1.0,
-  armor:0xe86a17, armor2:0x9aa3ad, accent:0xffb020, visor:0xffb020, bulk:1.08, height:2.2, crest:'fin', armorPts:166, movePct:-12, jetRecharge:5.8, absorbPct:30,
-  perks:['Tougher shield', '+5% weapon damage', 'Engineer armour built to last']},
- {id:'ghost', model:'recon', hero:'GHOST', name:'Recon Scout',
-  desc:'A recon scout with green optics — fastest feet on the battlefield. Special: quickest trigger.',
-  hp:92, shield:48, speed:9.6, dmg:1.15, fuel:105, jet:1.18, fireRate:0.85,
-  armor:0x8b95a1, armor2:0x556b2f, accent:0x4ade80, visor:0x4ade80, bulk:0.88, height:2.2, crest:'antenna', armorPts:118, movePct:12, jetRecharge:5.0, absorbPct:21,
-  perks:['Fastest feet on the battlefield', '15% faster fire rate', '+15% weapon damage']},
- {id:'shock', model:'shock', hero:'SHOCKWAVE', name:'Shock Trooper',
-  desc:'A red-armoured shock trooper with an energy shield. First through every door. Special: heavy damage.',
-  hp:160, shield:80, speed:7.2, dmg:1.25, fuel:80, jet:0.95,
-  armor:0xb91c1c, armor2:0x7f1d1d, accent:0x38bdf8, visor:0x111827, bulk:1.18, height:2.2, crest:'horns', armorPts:204, movePct:-16, jetRecharge:6.1, absorbPct:36,
-  perks:['+25% weapon damage', 'Heavy 160 HP shock armour', 'First through every door']},
- {id:'titan', model:'exo', hero:'EXO TITAN', name:'Exo-Suit Soldier',
-  desc:'A soldier inside a powered exo-suit with an orange visor. Every step shakes the deck. Special: huge health pool.',
-  hp:185, shield:90, speed:6.8, dmg:1.3, fuel:75, jet:0.9,
-  armor:0x343a44, armor2:0x59616b, accent:0xff8c1a, visor:0xff8c1a, bulk:1.35, height:2.2, crest:'horns', armorPts:234, movePct:-21, jetRecharge:6.3, absorbPct:38,
-  perks:['Huge 185 HP health pool', '+30% weapon damage', 'Powered exo-suit armour']},
- {id:'legion', model:'desert', hero:'SAND LEGIONNAIRE', name:'Desert Legionnaire',
-  desc:'A desert legionnaire in sand-coloured armour, built for the longest fights. Special: balanced endurance.',
-  hp:135, shield:60, speed:7.8, dmg:1.1, fuel:100, jet:1.05,
-  armor:0xd9c49a, armor2:0xb39b6d, accent:0xd97706, visor:0x92400e, bulk:1.05, height:2.2, crest:'fin', armorPts:165, movePct:-9, jetRecharge:5.6, absorbPct:29,
-  perks:['Balanced endurance', '+10% weapon damage', 'Built for the longest fights']}
+ {id:'spacemarine', model:'spacemarine', hero:'SPACE MARINE', name:'Orbital Assault Marine',
+  desc:'An orbital assault marine in white plate armour with an orange chest stripe. Built to drop from orbit and hold the line. Special: heaviest armour.',
+  hp:150, shield:70, speed:7.8, dmg:1.15, fuel:95, jet:1.05,
+  armor:0xe8e4da, armor2:0x2b3442, accent:0xff7a1a, visor:0x11161f, bulk:1.12, height:2.2, crest:'fin', armorPts:190, movePct:-6, jetRecharge:5.6, absorbPct:34,
+  perks:['Heaviest plate armour', '+15% weapon damage', 'Holds the front line']},
+ {id:'cyberpunk', model:'cyberpunk', hero:'CYBERPUNK', name:'Neon Street Operative',
+  desc:'A neon street operative in a black tactical suit with a chrome cyber-arm and a glowing optic. Fast, quiet and deadly. Special: fastest movement.',
+  hp:105, shield:55, speed:9.0, dmg:1.25, fuel:110, jet:1.15, fireRate:0.92,
+  armor:0x14171c, armor2:0x232830, accent:0x14d8b8, visor:0x14d8b8, bulk:0.92, height:2.2, crest:'hood', armorPts:132, movePct:9, jetRecharge:5.0, absorbPct:23,
+  perks:['Fastest feet on the battlefield', '+25% weapon damage', 'Chrome cyber-arm, quick trigger']},
+ {id:'cyborg', model:'cyborg', hero:'CYBORG', name:'Augmented Combat Cyborg',
+  desc:'An augmented combat cyborg with an orange powered arm and leg. Half soldier, half machine, all trouble. Special: balanced power.',
+  hp:130, shield:65, speed:8.3, dmg:1.2, fuel:100, jet:1.1,
+  armor:0x1c1f24, armor2:0x3a3f47, accent:0xff6a00, visor:0xff8c1a, bulk:1.0, height:2.2, crest:'antenna', armorPts:164, movePct:0, jetRecharge:5.3, absorbPct:29,
+  perks:['Powered orange cyber-limbs', '+20% weapon damage', 'Balanced strength and speed']}
 ];
 /* ── SUB-ROOM 04.2 — Character model library (3D model + animation) ──
-   Har model apni alag file mein hai (assets/models/), jo
-   index.html ke saath hi rakhi jaati hai. Model pehle select
-   kiya hua load hota hai, baaki khali samay mein ek-ek karke, taaki
-   pehli screen turant khule. Detail poori rakhi hai, kuch kata nahi:
-   geometry/material sab bots mein share hote hain, isliye lag nahi. */
+   Update 4.8: 3 naye high-detail model (Grab3D CC0), har ek apni
+   alag file mein (assets/models/). Asal model 300k triangle ka tha;
+   phone par smooth chalane ke liye use ~54k triangle par halka kiya
+   gaya hai aur texture 1024px rakhi hai — purane 12 se phir bhi
+   kahin zyada detail hai. Select kiya model pehle load hota hai,
+   baaki khali samay mein ek-ek karke, taaki pehli screen turant
+   khule. Geometry/texture sab bots mein share hote hain (ek hi
+   material, ek hi draw call), isliye lag nahi padta. Team outline
+   ke liye alag halki geometry banti hai — line waisi hi patli,
+   par triangle ~7k hi, taaki outline render bhaari na pade. */
 /* Model ab alag file mein hain (assets/models/<name>.b64) —
    gzip kiye hue model ka base64 text, taaki har file sirf text
    rahe aur link par aasani se chadh jaye. Page halka rehta hai
@@ -2132,17 +2117,29 @@ function loadCharModel(idx,cb){
               if(/skin|face|hair|visor|glow|screen|eye/.test(nm))
                 return;
               if(cm.emissive&&cm.emissiveIntensity>0.5) return;
-              var soft=/leather|cloth|suit|coat/.test(nm);
-              var trim=/gilt|accent|gold/.test(nm);
+              /* Update 4.8: naye model par pehle se hi PBR texture
+               (base + normal + metal/rough) hai, isliye edge wear
+               aur layered gandagi halki rakhi hai — asal texture
+               ki detail dabti nahi, sirf kinare ghiste hain aur
+               golden-hour rim light milti hai. */
               gfxEnhance(cm,{repeat:2,
-                wear:trim?0.35:(soft?0.4:0.6),
-                layer:trim?0.25:(soft?0.55:0.5),
-                layerScale:1.3,layerMode:1,normalScale:0.55});
+                wear:0.32,layer:0.3,
+                layerScale:1.3,layerMode:1,normalScale:0.4});
+              /* texture tedhi satah par bhi saaf dikhe (anisotropy) */
+              if(typeof renderer!=='undefined'&&renderer.capabilities){
+                var an=Math.min(4,
+                  renderer.capabilities.getMaxAnisotropy());
+                [cm.map,cm.normalMap,cm.roughnessMap,
+                 cm.metalnessMap].forEach(function(tx){
+                  if(tx) tx.anisotropy=an;
+                });
+              }
             });
           }
         });
         charTemplates[key]={scene:g.scene,clips:g.animations,
-          nativeH:nativeH,minY:bb.min.y};
+          nativeH:nativeH,minY:bb.min.y,
+          outlineGeo:buildCharOutlineGeo(g.scene,nativeH)};
         done(true);
       },function(){ done(false); });
     }).catch(function(){ done(false); });
@@ -2176,6 +2173,60 @@ function startCharIdleLoad(){
 /* team ki pehchan: shareer se chipki patli outline (skinned).
    Dushman (red team ho ya FFA, sab dushman) = patli laal line,
    saathi = patli neeli line. Rang saada hai, glow bilkul nahi. */
+/* outline ke liye halki geometry: asal mesh ke paas-paas wale
+   bindu ek mein mila do (vertex clustering). Outline sirf patli
+   rang-line hai, isliye ~7k triangle par bhi waisi hi dikhti hai,
+   par har bot ka render kharcha bahut kam ho jata hai. Geometry
+   template par ek baar banti hai, sab bots mein share hoti hai. */
+function buildCharOutlineGeo(scene,nativeH){
+  var src=null;
+  scene.traverse(function(o){ if(!src&&o.isSkinnedMesh) src=o; });
+  if(!src||!src.geometry||!src.geometry.index) return null;
+  var geo=src.geometry;
+  var pos=geo.attributes.position, nor=geo.attributes.normal;
+  var sIdx=geo.attributes.skinIndex, sW=geo.attributes.skinWeight;
+  if(!pos||!nor||!sIdx||!sW) return null;
+  var cell=Math.max(0.012,nativeH*0.017);
+  var repOf={}, remap=new Int32Array(pos.count), reps=[];
+  for(var i=0;i<pos.count;i++){
+    var kx=Math.floor(pos.getX(i)/cell), ky=Math.floor(pos.getY(i)/cell),
+        kz=Math.floor(pos.getZ(i)/cell);
+    var key=kx+','+ky+','+kz;
+    var r=repOf[key];
+    if(r===undefined){ r=reps.length; repOf[key]=r; reps.push(i); }
+    remap[i]=r;
+  }
+  var idx=geo.index.array, seen={}, outIdx=[];
+  for(var t=0;t+2<idx.length;t+=3){
+    var a=remap[idx[t]], b=remap[idx[t+1]], c=remap[idx[t+2]];
+    if(a===b||b===c||a===c) continue;
+    var lo=Math.min(a,b,c), hi=Math.max(a,b,c),
+        mid=a+b+c-lo-hi, tk=lo+'_'+mid+'_'+hi;
+    if(seen[tk]) continue;
+    seen[tk]=1; outIdx.push(a,b,c);
+  }
+  var n=reps.length;
+  var pArr=new Float32Array(n*3), nArr=new Float32Array(n*3);
+  var iArr=new Uint16Array(n*4), wArr=new Float32Array(n*4);
+  for(var j=0;j<n;j++){
+    var v=reps[j];
+    pArr[j*3]=pos.getX(v); pArr[j*3+1]=pos.getY(v);
+    pArr[j*3+2]=pos.getZ(v);
+    nArr[j*3]=nor.getX(v); nArr[j*3+1]=nor.getY(v);
+    nArr[j*3+2]=nor.getZ(v);
+    for(var k=0;k<4;k++){
+      iArr[j*4+k]=sIdx.getComponent(v,k);
+      wArr[j*4+k]=sW.getComponent(v,k);
+    }
+  }
+  var out=new THREE.BufferGeometry();
+  out.setAttribute('position',new THREE.BufferAttribute(pArr,3));
+  out.setAttribute('normal',new THREE.BufferAttribute(nArr,3));
+  out.setAttribute('skinIndex',new THREE.BufferAttribute(iArr,4));
+  out.setAttribute('skinWeight',new THREE.BufferAttribute(wArr,4));
+  out.setIndex(outIdx);
+  return out;
+}
 var charOutlineMats={};
 function charOutlineMat(team){
   var color=team==='blue'?0x1a7dff:0xe01e2b;
@@ -2268,7 +2319,8 @@ function buildCharacterRig(charIdx,opts){
   var gunBuilt=makeGunModel(opts.gunDef||GUNS[0],{});
   var gunGroup=gunBuilt.group; gunGroup.name='gunGroup';
   gunGroup.scale.setScalar(0.92);
-  gunGroup.position.set(0.16,1.52,0.34);
+  /* naye rig mein daaya haath -x side hai, gun wahi rahegi */
+  gunGroup.position.set(-0.16,1.52,0.34);
   gunGroup.rotation.y=Math.PI; /* muzzle aage (+z) */
   gunGroup.traverse(function(o){
     if(o.isMesh){ o.castShadow=true; o.receiveShadow=true;
@@ -2276,7 +2328,7 @@ function buildCharacterRig(charIdx,opts){
   });
   rig.add(gunGroup);
   var tip=new THREE.Object3D(); tip.name='tip';
-  tip.position.set(0.16,1.56,1.28); rig.add(tip);
+  tip.position.set(-0.16,1.56,1.28); rig.add(tip);
   /* team ring (pairon ke paas) — door se pehchan */
   if(opts.teamRing){
     var ringColor=team==='blue'?0x1a7dff:0xe01e2b;
@@ -2302,6 +2354,7 @@ function buildCharacterRig(charIdx,opts){
     team:team,wantIdx:charIdx,modelIdx:-1,mixer:null,actions:null,
     bones:{},mats:[],bot:null,poseFn:null,keep:!!opts.keep,
     wIdle:1,wWalk:0,wRun:0,aimBlend:0,phase:Math.random()*10,
+    airBlend:0,deadBlend:0,accDt:0,frameSkip:false,
     lastSeen:performance.now(),dead:false,
     armor:{emissive:{setRGB:function(r,g,b){
       for(var i=0;i<entry.mats.length;i++){
@@ -2363,7 +2416,8 @@ function swapCharModel(entry,charIdx){
       });
       o.material=Array.isArray(o.material)?cloned:cloned[0];
       if(o.isSkinnedMesh&&entry.team!=='none'){
-        var ol=new THREE.SkinnedMesh(o.geometry,charOutlineMat(entry.team));
+        var ol=new THREE.SkinnedMesh(tpl.outlineGeo||o.geometry,
+          charOutlineMat(entry.team));
         ol.skeleton=o.skeleton;
         ol.bindMatrix.copy(o.bindMatrix);
         ol.bindMatrixInverse.copy(o.bindMatrixInverse);
@@ -2376,6 +2430,25 @@ function swapCharModel(entry,charIdx){
       }
     }
   });
+  /* naye rig ke haddi-naam ko game ke purane naamon se bhi jodo,
+     taaki animation/IK wala code waisa hi chale */
+  var B=entry.bones;
+  if(B.RightArm) B.UpperArm_R=B.RightArm;
+  if(B.RightForeArm) B.LowerArm_R=B.RightForeArm;
+  if(B.RightHand) B.Hand_R=B.RightHand;
+  if(B.LeftArm) B.UpperArm_L=B.LeftArm;
+  if(B.LeftForeArm) B.LowerArm_L=B.LeftForeArm;
+  if(B.LeftHand) B.Hand_L=B.LeftHand;
+  if(B.Spine) B.Chest=B.Spine;
+  /* bind pose yaad rakho: idle mein Walk/Run ka wazan zero hota
+     hai, mixer haddiyon ko chhoota hi nahi — har frame bind pose
+     par wapas laakar hi saans/IK offset chadhana hai, warna
+     offset har frame judta jayega aur shareer jhuk jayega */
+  entry.bindPose=[];
+  root.traverse(function(o){
+    if(o.isBone) entry.bindPose.push({b:o,
+      q:o.quaternion.clone(),p:o.position.clone()});
+  });
   entry.modelRoot.add(root);
   entry.modelRoot.scale.set(1,1,1);
   entry.mixer=new THREE.AnimationMixer(root);
@@ -2385,25 +2458,65 @@ function swapCharModel(entry,charIdx){
     act.enabled=true; act.setEffectiveWeight(0); act.play();
     entry.actions[clip.name]=act;
   });
-  if(entry.actions.Idle) entry.actions.Idle.setEffectiveWeight(1);
+  /* naye model mein Idle clip nahi hai — khade hone ki harkat
+     haddi-animation se banti hai (04.3), isliye Walk/Run ka wazan
+     zero ho to shareer bind pose par rehta hai aur saans/sway
+     usi par chadhta hai. */
   entry.wIdle=1; entry.wWalk=0; entry.wRun=0;
+  entry.airBlend=0; entry.deadBlend=0;
   entry.modelIdx=charIdx;
   return true;
 }
-/* ── SUB-ROOM 04.3 — Character animation (lambi, detail wali) ──
-   Idle / Walk / Run clip raftaar ke hisaab se naram ghulte hain,
-   baahen gun pakadne ki pose mein rehti hain (IK), sar nishane ki
-   taraf dekhta hai. Bot ka dimaag/behaviour bilkul nahi badalta —
-   ye sirf dikhawat hai, bot ki haalat padh kar chalti hai. */
+/* ── SUB-ROOM 04.3 — Character animation (real game jaisi) ──
+   Update 4.8: Walk/Run model ke apne clip hain, wahi chalte hain
+   aur raftaar ke hisaab se naram ghulte hain (khada -> chalna ->
+   daudna, beech mein jhatka nahi). Baaki harkatein haddi-animation
+   se banti hain, sab damping ke saath:
+   - Idle: saans (seena uthta-girta hai), wazan ek pair se dusre
+     par, sar ki halki harkat — khada character zinda lagta hai.
+   - Gun DONO haathon se: daaya haath grip par, baaya haath aage
+     wale hisse par (IK), kohniyaan natural bahar-neeche. Pair
+     Walk/Run clip se chalte rehte hain, upar ka shareer gun ki
+     pose mein rehta hai — bilkul asal game jaisa.
+   - Aim: seena aur sar nishane ki taraf ghumte hain.
+   - Jetpack: hawa mein shareer aage jhukta hai, pair peeche
+     latke rehte hain, ghutne mude hue, halka jhoolna.
+   - Reload: baaya haath magazine ki taraf jata hai.
+   - Marna: shareer dheela pad jata hai, baahen bahar girti hain.
+   Bot ka dimaag/behaviour bilkul nahi badalta — ye sirf dikhawat
+   hai, bot ki haalat padh kar chalti hai.
+   Lag ke liye: har frame nayi Vector3 nahi banti (temp reuse),
+   poora group updateMatrixWorld nahi hota (sirf zaroori haddi
+   ki chain), 60 metre se door ke bot aadhi rate par animate hote
+   hain (utni door fark dikhta hi nahi), aur match ke dauraan
+   home/podium/detail wale character animate hi nahi hote. */
 var _cv1=new THREE.Vector3(),_cv2=new THREE.Vector3(),
-    _cv3=new THREE.Vector3(),_cv4=new THREE.Vector3();
+    _cv3=new THREE.Vector3(),_cv4=new THREE.Vector3(),
+    _cv5=new THREE.Vector3(),_ct1=new THREE.Vector3(),
+    _ct2=new THREE.Vector3();
 var _cq1=new THREE.Quaternion(),_cq2=new THREE.Quaternion(),
-    _cq3=new THREE.Quaternion();
-function charSolveArm(entry,upperName,foreName,elbowTarget,handTarget,w){
-  var upper=entry.bones[upperName],fore=entry.bones[foreName];
-  if(!upper||!fore||w<=0.001) return;
+    _cq3=new THREE.Quaternion(),_cq4=new THREE.Quaternion();
+/* haddi ko rig ke axis par ghumao (clip ki pose ke upar chadha kar).
+   Axis rig space mein hai: x = dayein, y = upar, z = aage. */
+function charBoneOffset(entry,bone,ax,ay,az,angle){
+  if(!bone||Math.abs(angle)<0.0004) return;
+  entry.rig.getWorldQuaternion(_cq4);
+  _cv5.set(ax,ay,az).applyQuaternion(_cq4).normalize();
+  _cq1.setFromAxisAngle(_cv5,angle);
+  if(bone.parent){
+    bone.parent.getWorldQuaternion(_cq2).invert();
+    _cq3.copy(_cq2).multiply(_cq1);
+    bone.parent.getWorldQuaternion(_cq2);
+    _cq3.multiply(_cq2);
+    bone.quaternion.premultiply(_cq3);
+  }else bone.quaternion.premultiply(_cq1);
+}
+/* baanh ko do hisso mein solve karo: pehle kandha->kohni ki disha
+   elbowTarget ki ore, phir kohni->haath ki disha handTarget par.
+   Isi se dono haath gun par chipke rehte hain jab pair chalte hain. */
+function charSolveArm(entry,upper,fore,hand,elbowTarget,handTarget,w){
+  if(!upper||!fore||!hand||w<=0.001) return;
   var rig=entry.rig;
-  /* kandha -> kohni ki disha ko target disha par ghumao */
   upper.getWorldPosition(_cv1);
   fore.getWorldPosition(_cv2);
   _cv3.copy(elbowTarget); rig.localToWorld(_cv3);
@@ -2416,12 +2529,7 @@ function charSolveArm(entry,upperName,foreName,elbowTarget,handTarget,w){
     _cq3.premultiply(_cq1);
   }
   upper.quaternion.slerp(_cq3,w);
-  entry.group.updateMatrixWorld(true);
-  /* kohni -> haath ki disha ko target disha par ghumao */
   fore.getWorldPosition(_cv1);
-  var handName=foreName.replace('LowerArm','Hand');
-  var hand=entry.bones[handName];
-  if(!hand) return;
   hand.getWorldPosition(_cv2);
   _cv3.copy(handTarget); rig.localToWorld(_cv3);
   _cv2.sub(_cv1).normalize(); _cv3.sub(_cv1).normalize();
@@ -2440,39 +2548,52 @@ function updateCharacterAnim(entry,dt,pose){
   var speed=pose.speed||0;
   var air=pose.air||0;
   var dead=!!pose.dead;
-  /* clip ke wazan: khada / chalna / daudna / hawa */
+  entry.animT=(entry.animT||0)+dt;
+  var t=entry.animT+entry.phase;
+  /* clip ke wazan: khada / chalna / daudna / hawa / marna */
   var tIdle,tWalk,tRun;
   if(dead){ tIdle=1; tWalk=0; tRun=0; }
-  else if(air>0.5){ tIdle=0.25; tWalk=0; tRun=0.75; }
+  else if(air>0.5){ tIdle=0.7; tWalk=0; tRun=0.3; }
   else if(speed<0.35){ tIdle=1; tWalk=0; tRun=0; }
   else if(speed<3.4){
     var f=(speed-0.35)/3.05; tIdle=1-f; tWalk=f; tRun=0;
   }else{
     var f2=Math.min(1,(speed-3.4)/2.6); tIdle=0; tWalk=1-f2; tRun=f2;
   }
-  var k=1-Math.exp(-7*dt);
+  var k=1-Math.exp(-(dead?4.5:7)*dt);
   entry.wIdle+=(tIdle-entry.wIdle)*k;
   entry.wWalk+=(tWalk-entry.wWalk)*k;
   entry.wRun+=(tRun-entry.wRun)*k;
+  entry.airBlend+=(((air>0.5&&!dead)?1:0)-entry.airBlend)*
+    (1-Math.exp(-4.5*dt));
+  entry.deadBlend+=((dead?1:0)-entry.deadBlend)*
+    (1-Math.exp(-3.4*dt));
   var acts=entry.actions;
-  if(acts.Idle) acts.Idle.setEffectiveWeight(entry.wIdle);
   if(acts.Walk){
     acts.Walk.setEffectiveWeight(entry.wWalk);
     acts.Walk.setEffectiveTimeScale(
-      Math.max(0.55,Math.min(1.7,speed/2.3)));
+      Math.max(0.55,Math.min(1.6,speed/2.4)));
   }
   if(acts.Run){
     acts.Run.setEffectiveWeight(entry.wRun);
-    acts.Run.setEffectiveTimeScale(air>0.5?0.32:
-      Math.max(0.65,Math.min(1.55,speed/6.2)));
+    acts.Run.setEffectiveTimeScale(air>0.5?0.45:
+      Math.max(0.65,Math.min(1.5,speed/6.4)));
   }
-  entry.mixer.update(dead?dt*0.04:dt);
+  entry.mixer.update(dt);
+  if(entry.wWalk+entry.wRun<0.02&&entry.bindPose){
+    for(var bi=0;bi<entry.bindPose.length;bi++){
+      var bp=entry.bindPose[bi];
+      bp.b.quaternion.copy(bp.q);
+      bp.b.position.copy(bp.p);
+    }
+  }
+  entry.rig.updateWorldMatrix(true,false);
   /* crouch + land dabav: shareer naram dabta hai, pair zameen par */
   var squash=1-(pose.crouch||0)*0.16-Math.max(0,pose.land||0)*0.10;
   entry.modelRoot.scale.y=squash;
-  entry.group.updateMatrixWorld(true);
   /* jetpack seene ke peeche chipka rahe */
-  var chest=entry.bones.Chest||entry.bones.Spine;
+  var B=entry.bones;
+  var chest=B.Chest||B.Spine;
   if(chest){
     chest.getWorldPosition(_cv1);
     entry.rig.worldToLocal(_cv1);
@@ -2482,57 +2603,103 @@ function updateCharacterAnim(entry,dt,pose){
   var aimPitch=pose.aimPitch||0;
   var recoil=pose.recoil||0;
   var reloadDip=pose.reloadDip||0;
-  entry.gunGroup.position.set(0.16,
+  entry.gunGroup.position.set(-0.16,
     1.52+recoil*0.025-reloadDip*0.22,0.34-recoil*0.075);
   entry.gunGroup.rotation.set(-aimPitch+recoil*0.13+reloadDip,
     Math.PI,reloadDip*0.85);
-  entry.tip.position.set(0.16,1.56+aimPitch*0.85,1.28);
-  /* baahen gun par (IK) — wazan naram badhta-ghatta hai */
+  entry.tip.position.set(-0.16,1.56+aimPitch*0.85,1.28);
+  /* aim ka wazan naram badhta-ghatta hai */
   var aimWant=dead?0:(pose.aimWeight!=null?pose.aimWeight:0.85);
   entry.aimBlend+=(aimWant-entry.aimBlend)*(1-Math.exp(-6*dt));
-  var w=entry.aimBlend;
-  if(w>0.01){
+  var aimW=entry.aimBlend;
+  /* ── shareer ki harkat (clip ke upar) ── */
+  var airW=entry.airBlend*(1-entry.deadBlend);
+  var deadW=entry.deadBlend;
+  var idleW=entry.wIdle*(1-entry.airBlend)*(1-deadW);
+  var breathe=(Math.sin(t*1.7)*0.62+Math.sin(t*0.83+1.3)*0.38);
+  var lean=Math.min(1,speed/9)*0.10*(entry.wWalk+entry.wRun)+
+    airW*0.17;
+  /* seena: saans + aage jhukav + nishane ki taraf pitch */
+  charBoneOffset(entry,chest,1,0,0,
+    breathe*0.020*idleW+lean*0.62-aimPitch*0.30*aimW+
+    recoil*0.05+deadW*0.22);
+  charBoneOffset(entry,B.Spine01,1,0,0,
+    breathe*0.012*idleW+lean*0.45+deadW*0.14);
+  /* kamar: khade-khade wazan idhar-udhar, hawa mein halka jhoolna */
+  charBoneOffset(entry,B.Hips,0,1,0,
+    Math.sin(t*0.55)*0.035*idleW+Math.sin(t*1.35)*0.03*airW);
+  charBoneOffset(entry,B.Hips,0,0,1,
+    Math.sin(t*0.55+0.7)*0.022*idleW+Math.sin(t*1.1+0.5)*0.035*airW);
+  /* sar: nishane ki taraf dekhe, saans ke saath halka hile */
+  var headYaw=pose.headYaw||0;
+  charBoneOffset(entry,B.Head,0,1,0,headYaw*(1-deadW));
+  charBoneOffset(entry,B.Head,1,0,0,
+    -aimPitch*0.55*aimW+breathe*0.010*idleW-lean*0.35+deadW*0.38);
+  charBoneOffset(entry,B.Head,0,0,1,deadW*0.30);
+  charBoneOffset(entry,B.neck,0,1,0,headYaw*0.35*(1-deadW));
+  /* baahen: gun na pakdi ho to saans ke saath jhoolein;
+     marne par bahar ki ore dheeli gir jayein */
+  var swayW=idleW*(1-aimW);
+  charBoneOffset(entry,B.LeftArm,1,0,0,
+    Math.sin(t*1.7+0.4)*0.035*swayW-deadW*0.35);
+  charBoneOffset(entry,B.RightArm,1,0,0,
+    Math.sin(t*1.7+0.9)*0.035*swayW-deadW*0.30);
+  charBoneOffset(entry,B.LeftArm,0,0,1,
+    (0.03+breathe*0.016)*swayW+deadW*0.85);
+  charBoneOffset(entry,B.RightArm,0,0,1,
+    -(0.03+breathe*0.016)*swayW-deadW*0.85);
+  charBoneOffset(entry,B.LeftForeArm,1,0,0,-deadW*0.45);
+  charBoneOffset(entry,B.RightForeArm,1,0,0,-deadW*0.38);
+  /* pair: jetpack hawa mein peeche latke, ghutne mude;
+     marne par dheele pad jayein */
+  if(airW>0.003||deadW>0.003){
+    charBoneOffset(entry,B.LeftUpLeg,1,0,0,
+      (0.44+Math.sin(t*2.1)*0.055)*airW-deadW*0.22);
+    charBoneOffset(entry,B.RightUpLeg,1,0,0,
+      (0.37+Math.sin(t*2.1+2.4)*0.055)*airW+deadW*0.14);
+    charBoneOffset(entry,B.LeftUpLeg,0,0,1,0.07*airW+deadW*0.12);
+    charBoneOffset(entry,B.RightUpLeg,0,0,1,-0.07*airW-deadW*0.10);
+    charBoneOffset(entry,B.LeftLeg,1,0,0,0.58*airW+deadW*0.45);
+    charBoneOffset(entry,B.RightLeg,1,0,0,0.50*airW+deadW*0.28);
+    charBoneOffset(entry,B.LeftFoot,1,0,0,0.38*airW);
+    charBoneOffset(entry,B.RightFoot,1,0,0,0.32*airW);
+  }
+  /* ── dono haath gun par (IK) ──
+     daaya haath grip par, baaya haath aage wale hisse par.
+     Pair Walk/Run se chalte rehte hain, haath gun par chipke. */
+  if(aimW>0.01){
     var gy=entry.gunGroup.position.y, gz=entry.gunGroup.position.z;
     var lift=aimPitch*0.55;
-    /* daaya haath grip par, baaya haath aage wale hisse par */
-    charSolveArm(entry,'UpperArm_R','LowerArm_R',
-      _cv4.set(0.54,1.04,-0.06),
-      new THREE.Vector3(0.17,gy-0.15+lift*0.4,gz+0.05),w);
-    entry.group.updateMatrixWorld(true);
-    var leftHand=new THREE.Vector3(0.16,gy-0.10+lift,gz+0.46);
+    charSolveArm(entry,B.RightArm,B.RightForeArm,B.RightHand,
+      _ct1.set(-0.56,1.02,-0.10),
+      _ct2.set(-0.17,gy-0.145+lift*0.4,gz+0.03),aimW);
+    var leftHand=_ct2.set(-0.15,gy-0.09+lift,gz+0.47);
     if(reloadDip>0.02){ /* reload: baaya haath magazine ki taraf */
       var rf=Math.min(1,reloadDip/0.38);
-      leftHand.lerp(new THREE.Vector3(0.16,1.16,0.52),rf*0.85);
+      leftHand.lerp(_cv4.set(-0.16,1.14,0.50),rf*0.85);
     }
-    charSolveArm(entry,'UpperArm_L','LowerArm_L',
-      _cv4.set(-0.46,1.10,0.08),leftHand,w);
-  }
-  /* sar nishane ki taraf dekhe */
-  var head=entry.bones.Head;
-  if(head&&!dead){
-    var hy=pose.headYaw||0;
-    if(Math.abs(hy)>0.001||Math.abs(aimPitch)>0.001){
-      _cq1.setFromAxisAngle(_cv1.set(0,1,0),hy);
-      _cq2.setFromAxisAngle(_cv1.set(1,0,0),-aimPitch*0.6);
-      _cq1.multiply(_cq2);
-      head.getWorldQuaternion(_cq2);
-      _cq3.copy(_cq1).multiply(_cq2);
-      if(head.parent){
-        head.parent.getWorldQuaternion(_cq1).invert();
-        _cq3.premultiply(_cq1);
-      }
-      head.quaternion.slerp(_cq3,0.85);
+    charSolveArm(entry,B.LeftArm,B.LeftForeArm,B.LeftHand,
+      _ct1.set(0.48,1.06,0.02),leftHand,aimW);
+    /* hatheli gun ko lapete: ungliyaan andar ki ore mudti hain */
+    charBoneOffset(entry,B.RightHand,0,1,0,0.55*aimW);
+    charBoneOffset(entry,B.RightHand,1,0,0,0.30*aimW);
+    if(reloadDip<=0.02){
+      charBoneOffset(entry,B.LeftHand,0,1,0,-0.50*aimW);
+      charBoneOffset(entry,B.LeftHand,1,0,0,0.42*aimW);
     }
   }
 }
 /* saare character ek hi loop mein animate hote hain — bot ki haalat
    sirf padhi jati hai, behaviour mein koi badlav nahi */
-var charAnimLast=performance.now();
+var charAnimLast=performance.now(), charFrameNo=0;
 function charAnimLoop(now){
   requestAnimationFrame(charAnimLoop);
   var dt=Math.min(0.05,(now-charAnimLast)/1000);
   charAnimLast=now;
   if(dt<=0) return;
+  charFrameNo++;
+  var inMatch=(typeof state!=='undefined'&&
+    state!=='menu'&&state!=='equipment'&&state!=='over');
   for(var i=charAnimEntries.length-1;i>=0;i--){
     var en=charAnimEntries[i];
     if(en.group.parent) en.lastSeen=now;
@@ -2540,8 +2707,22 @@ function charAnimLoop(now){
       charAnimEntries.splice(i,1); continue;
     }
     if(!en.group.parent) continue;
+    /* match ke dauraan home/podium/detail wala character screen
+       par hai hi nahi — use animate karke CPU barbaad nahi karna */
+    if(en.keep&&!en.bot&&inMatch) continue;
+    en.accDt+=dt;
+    /* 60 metre se door ka bot aadhi rate par (dt dugna jama hota
+       hai, isliye harkat ki raftaar wahi rehti hai) */
+    if(en.bot&&typeof camera!=='undefined'&&camera.position&&
+       (charFrameNo+i)%2===0){
+      var dx=en.group.position.x-camera.position.x,
+          dz=en.group.position.z-camera.position.z;
+      if(dx*dx+dz*dz>3600) continue;
+    }
+    var stepDt=Math.min(0.06,en.accDt);
+    en.accDt=0;
     var pose=null;
-    if(en.poseFn) pose=en.poseFn(dt,now/1000);
+    if(en.poseFn) pose=en.poseFn(stepDt,now/1000);
     else if(en.bot){
       var b=en.bot;
       pose={
@@ -2551,13 +2732,13 @@ function charAnimLoop(now){
         land:b.landSquash||0,
         reloadDip:b.reloadT>0?
           Math.sin((1-b.reloadT/b.reloadDur)*Math.PI)*0.38:0,
-        aimWeight:(b.seesTarget||(b.aimFocus||0)>0.15)?1:0.78
+        aimWeight:(b.seesTarget||(b.aimFocus||0)>0.15)?1:0.82
       };
     }else{
       pose={speed:0,aimWeight:0.85,aimPitch:0.03,
         headYaw:Math.sin(now/1000*0.5+en.phase)*0.14};
     }
-    try{ updateCharacterAnim(en,dt,pose); }catch(e){}
+    try{ updateCharacterAnim(en,stepDt,pose); }catch(e){}
   }
 }
 requestAnimationFrame(charAnimLoop);
@@ -2630,19 +2811,19 @@ function selectedGun(){ return GUNS[selGun]; }
 var MODES=[
  {id:'capture',name:'POINT CAPTURE',title:'Point Capture',sub:'Capture · Hold · Score',
   desc:'Two teams fight over points A, B and C on the DAM. Stand on a point to capture it, hold your ground, and reach 120 points first to win.',
-  meta:'4 VS 4 · 120 POINTS',accent:'#ff2d78',accentSoft:'rgba(255,45,120,.42)',art:[4,1,8],target:120,time:300},
+  meta:'4 VS 4 · 120 POINTS',accent:'#ff2d78',accentSoft:'rgba(255,45,120,.42)',art:[1,0,2],target:120,time:300},
  {id:'tdm',name:'TEAM DEATHMATCH',title:'Team Deathmatch',sub:'Blue team vs Red team',
   desc:'Your blue squad faces the red squad head-on. Every elimination counts — the first team to 20 eliminations takes the round.',
-  meta:'4 VS 4 · 20 ELIMINATIONS',accent:'#ffc400',accentSoft:'rgba(255,196,0,.40)',art:[3,0,9],target:20,time:240},
+  meta:'4 VS 4 · 20 ELIMINATIONS',accent:'#ffc400',accentSoft:'rgba(255,196,0,.40)',art:[2,0,1],target:20,time:240},
  {id:'ffa',name:'FREE FOR ALL',title:'Free For All',sub:'All vs all',
   desc:'Free fight for all. You fight for yourself against seven rivals — the player with the most eliminations wins the round.',
-  meta:'8 PLAYERS · 15 ELIMINATIONS',accent:'#ff5a1f',accentSoft:'rgba(255,90,31,.42)',art:[2,5,6],target:15,time:240},
+  meta:'8 PLAYERS · 15 ELIMINATIONS',accent:'#ff5a1f',accentSoft:'rgba(255,90,31,.42)',art:[0,1,2],target:15,time:240},
  {id:'hardcore',name:'HARDCORE',title:'Hardcore',sub:'Double damage · No mercy',
   desc:'The true pro mode. Double damage, no shield regeneration, and no second chances. The first team to 15 eliminations wins.',
-  meta:'4 VS 4 · 2× DAMAGE',accent:'#b04dff',accentSoft:'rgba(176,77,255,.42)',art:[10,2,3],target:15,time:240},
+  meta:'4 VS 4 · 2× DAMAGE',accent:'#b04dff',accentSoft:'rgba(176,77,255,.42)',art:[2,1,0],target:15,time:240},
  {id:'survival',name:'WAVE SURVIVAL',title:'Wave Survival',sub:'Endless waves',
   desc:'Wave after wave of hostiles closes in on the DAM. Survive as long as you can — every wave hits harder than the last.',
-  meta:'SOLO · ENDLESS WAVES',accent:'#19d3da',accentSoft:'rgba(25,211,218,.40)',art:[7,11,9],target:0,time:0}
+  meta:'SOLO · ENDLESS WAVES',accent:'#19d3da',accentSoft:'rgba(25,211,218,.40)',art:[1,2,0],target:0,time:0}
 ];
 /* ── SUB-ROOM 06.2 — Map list (MAPS) ── */
 var MAPS=[
@@ -7011,10 +7192,42 @@ mapBuilders.dam=function(){
   falls.position.set(X(30.5),Y(-5.5),X(40.8)); falls.rotation.x=-0.06;
   buildCtx.group.add(falls);
   pBox(13,1.4,3,M.white,30.5,-17.6,41.2,{nb:true,shadow:false});
+  /* Update 4.8 particle layer: waterfall ki girti boondein aur
+     neeche udti phuhaar (spray) — apna halka Points system hai,
+     door se animated gating se band ho jata hai, lag nahi */
+  var sprayN=isSoftwareGL?90:220;
+  var sprayPos=new Float32Array(sprayN*3);
+  var sprayVel=new Float32Array(sprayN);
+  for(var spi=0;spi<sprayN;spi++){
+    sprayPos[spi*3]=X(30.5)+(Math.random()-0.5)*W(11);
+    sprayPos[spi*3+1]=Y(-17)+Math.random()*H(23);
+    sprayPos[spi*3+2]=X(41.2)+(Math.random()-0.5)*1.6;
+    sprayVel[spi]=13+Math.random()*9;
+  }
+  var sprayGeo=new THREE.BufferGeometry();
+  sprayGeo.setAttribute('position',
+    new THREE.BufferAttribute(sprayPos,3));
+  var spray=new THREE.Points(sprayGeo,new THREE.PointsMaterial({
+    size:0.5,transparent:true,opacity:0.38,depthWrite:false,
+    color:0xd8f2ff,sizeAttenuation:true,
+    blending:THREE.AdditiveBlending}));
+  spray.frustumCulled=false;
+  buildCtx.group.add(spray);
   buildCtx.animated.push({objs:[falls],x:X(30.5),z:X(40),dist:260,fn:function(t,dt){
     fallsTex.offset.y-=dt*0.55;
     fallsMat.opacity=0.9+0.05*Math.sin(t*7);
     fallsUni.uWaveT.value=t*1.6;
+    if(!reduced){
+      for(var spi2=0;spi2<sprayN;spi2++){
+        sprayPos[spi2*3+1]-=sprayVel[spi2]*dt;
+        if(sprayPos[spi2*3+1]<Y(-17.5)){
+          sprayPos[spi2*3]=X(30.5)+(Math.random()-0.5)*W(11);
+          sprayPos[spi2*3+1]=Y(6)+Math.random()*2;
+          sprayPos[spi2*3+2]=X(41.2)+(Math.random()-0.5)*1.6;
+        }
+      }
+      sprayGeo.attributes.position.needsUpdate=true;
+    }
   }});
   /* waterfall ke upar gantry bridge + jaali mast */
   pBox(30,0.8,2.6,M.steelDark,30.5,8.2,40.2,{nb:true});
@@ -7729,12 +7942,8 @@ var homeRefl=null, homeReflUni=null, homePadDisc=null, homeReflFrame=0;
    CLASSES ke order mein hai. Tasveerein bhi base64 text file
    (.b64) mein hain; load hote hi HERO_IMGS ki jagah asli tasveer
    ka pata aa jata hai, isliye baaki jagah kuch badalna nahi pada. */
-var HERO_IMGS=['assets/char-fortune.b64','assets/char-starship.b64',
-  'assets/char-killer.b64','assets/char-tank.b64',
-  'assets/char-vanguard.b64','assets/char-deadeye.b64',
-  'assets/char-skyace.b64','assets/char-forge.b64',
-  'assets/char-ghost.b64','assets/char-shock.b64',
-  'assets/char-titan.b64','assets/char-legion.b64'];
+var HERO_IMGS=['assets/char-spacemarine.b64',
+  'assets/char-cyberpunk.b64','assets/char-cyborg.b64'];
 var homeCityTex=null, homeHeroTex=[];
 var heroImgLoading={};
 function loadHeroImg(i){
@@ -7764,12 +7973,13 @@ function setProfAvatar(){
 }
 HERO_IMGS.forEach(function(_,i){ loadHeroImg(i); });
 setProfAvatar();
-/* character models ka credit (CC BY 4.0) — home par chhoti si line */
+/* models ka credit — home par chhoti si line (Update 4.8:
+   character Grab3D CC0, gun vinish.dev CC BY 4.0) */
 var charCreditEl=null;
 (function(){
   charCreditEl=document.createElement('div');
   charCreditEl.id='charCredit';
-  charCreditEl.textContent='Character & weapon models by vinish.dev (CC BY 4.0) · Announcer by Salatiel (CC BY-SA 4.0)';
+  charCreditEl.textContent='Characters by Grab3D (CC0) · Weapons by vinish.dev (CC BY 4.0) · Announcer by Salatiel (CC BY-SA 4.0)';
   charCreditEl.style.cssText='position:fixed;left:10px;'+
     'bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));'+
     'padding-bottom:6px;font:600 10px Rajdhani,Arial,sans-serif;'+
@@ -7925,8 +8135,10 @@ function buildHomeCharacter(def){
     displayScale:3.05/CHAR_HEIGHT});
   built.blob.visible=false; /* home pad ka apna shadow hai */
   built.flames.forEach(function(f){ f.visible=false; });
+  /* home par gun DONO haathon se pakdi hui, saans wali idle
+     harkat ke saath (Room 04.3) */
   built.entry.poseFn=function(dt,t){
-    return {speed:0,aimWeight:0.92,aimPitch:0.04,
+    return {speed:0,aimWeight:0.96,aimPitch:0.04,
       headYaw:reduced?0:Math.sin(t*0.45)*0.16};
   };
   return built.group;
@@ -8043,7 +8255,10 @@ function updateHomeScene(dt,t){
   homeChar.position.set(homeCharX,breathe,inMenu?fwd:fwd*0.4);
   homePad.position.x=homeCharX;
   homeChar.rotation.x=reduced?0:Math.sin(t*0.85-0.5)*0.02;
-  homeChar.rotation.y=reduced?0:Math.sin(t*0.35)*(inMenu?0.09:0.2);
+  /* halka sa ghuma hua khada hai taaki dono haathon wali gun
+     profile mein dikhe, camera ki ore seedhi na ghuse */
+  homeChar.rotation.y=(inMenu?0.26:0.14)+
+    (reduced?0:Math.sin(t*0.35)*(inMenu?0.09:0.2));
   /* dhool ke kan dheere behte hue, kinare par wapas aa jate hain */
   if(homeDust&&homeDust.visible){
     var dp=homeDust.geometry.attributes.position.array;
@@ -8083,7 +8298,10 @@ function updateHomeScene(dt,t){
     }
   }else if(homeReflUni) homeReflUni.uReflOn.value=0;
   var baseZ=aspect<1?9.6:(aspect<1.55?6.1:5.2);
-  var z=baseZ+homeZoom*(aspect<1?1.7:1.05);
+  /* Update 4.8 cinematic layer: camera dheere-dheere aage-peeche
+     dolly karta hai, jaise film ka shot — menu zinda lagta hai */
+  var dolly=(reduced||!inMenu)?0:Math.sin(t*0.21)*0.34;
+  var z=baseZ+homeZoom*(aspect<1?1.7:1.05)+dolly;
   var sway=reduced?0:Math.sin(t*0.42)*0.12;
   homeCamera.position.set(homeCharX*0.38+sway,1.74+homeZoom*(aspect<1?-0.28:0.1),z);
   homeCamera.lookAt(homeCharX*0.76,aspect<1?1.5-homeZoom*0.85:1.56,0);
@@ -8108,41 +8326,23 @@ function homeToast(msg){
 }
 function hexCss(n){ return '#'+n.toString(16).padStart(6,'0'); }
 function characterArt(def){
-  if(def.id==='starship'){
-    return '<svg viewBox="0 0 120 64" aria-hidden="true">'+
-      '<path d="M8 64c2-15 13-23 30-26l22-4 22 4c17 3 28 11 30 26z" fill="#2c3e55"/>'+
-      '<path d="M30 64c1-12 8-19 18-22l12-3 12 3c10 3 17 10 18 22z" fill="#9aa4ae"/>'+
-      '<rect x="12" y="38" width="24" height="16" rx="4" fill="#7e8894"/>'+
-      '<rect x="84" y="38" width="24" height="16" rx="4" fill="#7e8894"/>'+
-      '<circle cx="60" cy="24" r="17" fill="#c08a64"/>'+
-      '<path d="M43 22c0-10 7-16 17-16s17 6 17 16c-5-6-10-8-17-8s-12 2-17 8z" fill="#17181c"/>'+
-      '<path d="M46 30c2 9 7 13 14 13s12-4 14-13c-4 3-8 4-14 4s-10-1-14-4z" fill="#55565a"/>'+
-      '<circle cx="53" cy="24" r="1.8" fill="#241a12"/><circle cx="67" cy="24" r="1.8" fill="#241a12"/>'+
-      '<path d="M44 25c-3 6 2 10 9 11" fill="none" stroke="#22262c" stroke-width="2.4" stroke-linecap="round"/>'+
-      '<rect x="56" y="48" width="8" height="3.4" rx="1.6" fill="#ff7a1a"/>'+
-      '<rect x="56" y="55" width="8" height="3.4" rx="1.6" fill="#ff7a1a"/></svg>';
+  /* Update 4.8: nakli SVG ki jagah asli character ki tasveer
+     (Room 14 wali hero image) — equipment, picker aur death
+     screen, teeno jagah wahi 3 naye character dikhte hain */
+  var i=CLASSES.indexOf(def);
+  if(i<0) i=0;
+  var src=(HERO_IMGS[i]&&HERO_IMGS[i].indexOf('blob:')===0)?
+    HERO_IMGS[i]:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+  if(src.indexOf('blob:')!==0){
+    loadHeroImg(i).then(function(url){
+      if(!url) return;
+      document.querySelectorAll('img[data-char-thumb="'+i+'"]')
+        .forEach(function(im){ im.src=url; });
+    });
   }
-  if(def.id==='fortune'){
-    return '<svg viewBox="0 0 120 64" aria-hidden="true">'+
-      '<path d="M10 64c2-14 12-22 28-25l22-4 22 4c16 3 26 11 28 25z" fill="#3c4249"/>'+
-      '<path d="M34 64c1-11 7-17 14-20l12-3 12 3c7 3 13 9 14 20z" fill="#4a6b96"/>'+
-      '<rect x="14" y="36" width="22" height="15" rx="4" fill="#c9ced4"/>'+
-      '<rect x="84" y="36" width="22" height="15" rx="4" fill="#c9ced4"/>'+
-      '<path d="M46 52l10-9M74 52l-10-9" stroke="#8a5a34" stroke-width="3"/>'+
-      '<circle cx="60" cy="24" r="16" fill="#d9a37e"/>'+
-      '<path d="M44 24c-1-11 6-18 16-18 11 0 17 7 16 18-3-8-8-11-14-10-7 1-13 4-18 10z" fill="#b85a28"/>'+
-      '<path d="M62 8c8 0 14 6 15 14l-9-4c-4-2-8-6-6-10z" fill="#c96a32"/>'+
-      '<path d="M45 18h9M45 22h8" stroke="#8a4a22" stroke-width="1.8"/>'+
-      '<circle cx="54" cy="25" r="1.7" fill="#241a12"/><circle cx="67" cy="25" r="1.7" fill="#241a12"/>'+
-      '<path d="M55 34h10" stroke="#a85a4a" stroke-width="2.4" stroke-linecap="round"/></svg>';
-  }
-  return '<svg viewBox="0 0 120 64" aria-hidden="true">'+
-    '<path d="M18 64c3-16 15-24 42-24s39 8 42 24z" fill="'+hexCss(def.armor2)+'"/>'+
-    '<circle cx="60" cy="27" r="22" fill="'+hexCss(def.armor)+'"/>'+
-    '<path d="M39 24h42v13H39z" fill="#141c28"/>'+
-    '<path d="M43 29h34v5H43z" fill="'+hexCss(def.visor)+'"/>'+
-    '<path d="M57 3h6v15h-6z" fill="'+hexCss(def.accent)+'"/>'+
-    '<circle cx="60" cy="53" r="6" fill="'+hexCss(def.accent)+'"/></svg>';
+  return '<img data-char-thumb="'+i+'" src="'+src+'" alt="" '+
+    'style="width:100%;height:100%;object-fit:contain;display:block;'+
+    'filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))">';
 }
 function gunArt(def){
   /* Update 4.0: nakli SVG ki jagah asli gun model ki tasveer */
@@ -8782,7 +8982,7 @@ function closeGunDetail(){
    bilkul gun detail (15.6) ki tarah: beech mein character ka bada
    ghumta hua 3D model (ungli se ghumao bhi), upar uska naam,
    dayein Armor / Movement / Jetpack recharge / Damage Absorption,
-   bayein uski khaasiyat wali star linein, neeche saare 12 character
+   bayein uski khaasiyat wali star linein, neeche teeno character
    ki patti aur Use button. Jo character Use karo wahi home par
    khada dikhega aur battle mein tumhare saath jayega. Design photo
    se prerit hai, par saare character, naam aur number humare apne
@@ -8791,12 +8991,11 @@ var charDetailEl=null, charDetailIdx=0, charDetailOpen=false;
 var cdRenderer=null, cdScene=null, cdCamera=null, cdHolder=null;
 /* Update 4.5: character detail floor ki parchaai */
 var cdRefl=null, cdReflUni=null, cdDisc=null, cdGlow=null, cdReflFrame=0;
+var cdDust=null; /* Update 4.8: detail screen ki dhool (particles) */
 var cdCache={}, cdEntry=null, cdYaw=0.15, cdPitch=0;
 var cdDrag=null, cdLastDragT=0, cdLoopToken=0, cdLastT=0;
-var CD_SHORT={fortune:'FORTUNE',starship:'STARSHIP',killer:'KILLER',
-  tank:'TANK',vanguard:'VANGUARD',deadeye:'DEADEYE',skyace:'SKY ACE',
-  forge:'FORGE',ghost:'GHOST',shock:'SHOCKWAVE',titan:'EXO TITAN',
-  legion:'LEGION'};
+var CD_SHORT={spacemarine:'SPACE MARINE',cyberpunk:'CYBERPUNK',
+  cyborg:'CYBORG'};
 function injectCharDetailStyle(){
   if(document.getElementById('charDetailStyle')) return;
   var st=document.createElement('style');
@@ -8916,7 +9115,7 @@ function buildCharDetail(){
     '</div>'+
     '<div class="cdStrip" id="cdStrip"></div>';
   document.body.appendChild(charDetailEl);
-  /* neeche saare 12 character ki patti (tasveer + naam) */
+  /* neeche teeno character ki patti (tasveer + naam) */
   var strip=$('cdStrip');
   CLASSES.forEach(function(def,i){
     var b=document.createElement('button');
@@ -9014,6 +9213,22 @@ function ensureCharDetailScene(){
   cdDisc=new THREE.Mesh(new THREE.CircleGeometry(0.98,80),cdDiscMat);
   cdDisc.rotation.x=-Math.PI/2; cdDisc.position.y=-1.095;
   cdScene.add(cdDisc);
+  /* Update 4.8 particle effects: character ke aas-paas behti
+     halki sunahri dhool — sirf 90 kan, FPS par bojh nahi */
+  var dustN=90, dustPos=new Float32Array(dustN*3);
+  for(var di=0;di<dustN;di++){
+    dustPos[di*3]=-1.7+Math.random()*3.4;
+    dustPos[di*3+1]=-1.05+Math.random()*2.3;
+    dustPos[di*3+2]=-0.9+Math.random()*1.6;
+  }
+  var dustGeo=new THREE.BufferGeometry();
+  dustGeo.setAttribute('position',
+    new THREE.BufferAttribute(dustPos,3));
+  cdDust=new THREE.Points(dustGeo,new THREE.PointsMaterial({
+    size:0.035,transparent:true,opacity:0.5,depthWrite:false,
+    color:0xffe2b0,sizeAttenuation:true,
+    blending:THREE.AdditiveBlending}));
+  cdScene.add(cdDust);
   cdHolder=new THREE.Group();
   cdScene.add(cdHolder);
 }
@@ -9105,6 +9320,7 @@ function charDetailLoop(token){
     cdHolder.rotation.y=cdYaw;
     cdHolder.rotation.x=cdPitch;
   }
+  if(cdDust&&!reduced) cdDust.rotation.y+=dt*0.045;
   if(cdEntry&&cdEntry.modelIdx===charDetailIdx){
     var loadEl=$('cdLoad');
     if(loadEl.style.display!=='none') loadEl.style.display='none';
@@ -9690,8 +9906,8 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 4.6</h2>'+
-    '<p>Major improvements</p>'+
+    '<h2>UPDATE 4.8</h2>'+
+    '<p>New characters</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
@@ -9767,6 +9983,43 @@ function modeArt(m){
     modeHeroImg(a[1],'mid')+'</div>';
 }
 /* ── SUB-ROOM 17.2 — Screen banana ── */
+/* Update 4.8 mode bug fix: pehle mode sirf card par tap karne se
+   select hota tha — card swipe karke beech mein laakar Play dabane
+   par purana Point Capture hi chalta tha. Ab beech mein aaya card
+   apne aap select ho jata hai, tap bhi chalta hai, aur Play
+   dabane par beech wala mode hi pakka select hokar start hota hai. */
+function updateBattleSummary(){
+  $('battleSummary').innerHTML=selectedMode().name+
+    ' · <b>'+selectedMap().name+'</b>';
+}
+function selectModeCard(i,center){
+  if(i<0||i>=MODES.length) return;
+  var changed=selMode!==i;
+  selMode=i;
+  var mr=$('modeRow');
+  Array.prototype.forEach.call(mr.children,function(el,j){
+    el.classList.toggle('sel',j===i);
+    el.setAttribute('aria-label','Mode '+
+      (MODES[j].title||MODES[j].name)+(j===i?', selected':''));
+  });
+  updateBattleSummary();
+  if(changed&&typeof updateLoadoutUI==='function') updateLoadoutUI();
+  if(center&&mr.children[i])
+    mr.children[i].scrollIntoView({behavior:'smooth',
+      inline:'center',block:'nearest'});
+}
+function centeredModeIndex(){
+  var mr=$('modeRow');
+  if(!mr.children.length) return selMode;
+  var mrR=mr.getBoundingClientRect();
+  var mid=mrR.left+mrR.width/2, best=selMode, bestD=1e18;
+  for(var i=0;i<mr.children.length;i++){
+    var r=mr.children[i].getBoundingClientRect();
+    var d=Math.abs(r.left+r.width/2-mid);
+    if(d<bestD){ bestD=d; best=i; }
+  }
+  return best;
+}
 /* center: 'auto' = khulte hi select card beech mein, 'smooth' =
    chunne par dheere se beech mein, false = jahan hai wahin rahe */
 function renderBattleSetup(center){
@@ -9784,7 +10037,7 @@ function renderBattleSetup(center){
       '<div class="mMeta">'+m.meta+'</div>';
     b.addEventListener('click',function(){
       if(modeDragMoved) return;
-      initAudio(); selMode=i; renderBattleSetup('smooth'); sfx.select();
+      initAudio(); selectModeCard(i,true); sfx.select();
     });
     mr.appendChild(b);
   });
@@ -9801,8 +10054,7 @@ function renderBattleSetup(center){
     });
     kr.appendChild(b);
   });
-  $('battleSummary').innerHTML='Map: <b>'+selectedMap().name+'</b> · '+
-    selectedCharacter().hero+' + '+selectedGun().name;
+  updateBattleSummary();
   if(center){
     var sel=mr.children[selMode];
     if(sel){
@@ -9884,8 +10136,24 @@ function closeBattleSetup(){
   syncMusic();
   sfx.back();
 }
+/* swipe/scroll rukte hi beech wala card select ho jaye */
+(function(){
+  var mr=$('modeRow'), settleT=null;
+  mr.addEventListener('scroll',function(){
+    if(state!=='battle') return;
+    clearTimeout(settleT);
+    settleT=setTimeout(function(){
+      if(state==='battle') selectModeCard(centeredModeIndex(),false);
+    },140);
+  },{passive:true});
+})();
 $('btnBattleBack').addEventListener('click',closeBattleSetup);
-$('btnStartBattle').addEventListener('click',function(){ startGame(); });
+$('btnStartBattle').addEventListener('click',function(){
+  /* Play dabate hi beech wala mode pakka select — jo card beech
+     mein dikh raha hai, wahi match chalega */
+  selectModeCard(centeredModeIndex(),false);
+  startGame();
+});
 $('btnModeMapPause').addEventListener('click',function(){ openBattleSetup('pause'); });
 $('btnModeMapOver').addEventListener('click',function(){ openBattleSetup('menu'); });
 
@@ -10064,16 +10332,15 @@ var FFA_COLORS=[0xff8c1a,0xb45cff,0x00e676,0xff2d78,0xffe600,0x00c8ff,0xff5252,0
 var botNameIdx=0;
 var camoTexCache={};
 /* ── SUB-ROOM 19.2 — Bot kis character se banega ──
-   Update 3.6: bots bhi inhi 12 naye characters se bante hain.
-   Type ke hisaab se character chuna jata hai — tank type ko bhaari
-   character, scout type ko halke/stealth, trooper ko baaki — aur
-   seed se har bot alag dikhta hai. Bot ka behaviour, raftaar,
-   damage, dimaag — sab bilkul pehle jaisa, sirf shareer naya hai. */
+   Update 4.8: bots bhi inhi 3 naye characters se bante hain —
+   Space Marine, Cyberpunk, Cyborg — seed se har bot ko inmein
+   se ek milta hai, isliye har match mein teeno dikhte hain.
+   Bot ka behaviour, raftaar, damage, dimaag — sab bilkul pehle
+   jaisa, sirf shareer naya hai. */
 var BOT_CHAR_POOLS={
-  tank:[3,10,9],        /* Tank, Exo Titan, Shockwave */
-  saboteur:[2,5,8,0],   /* Killer, Deadeye, Ghost, Soldier of Fortune */
-  trooper:[1,4,6,7,11]  /* Starship Assault, Void Vanguard, Sky Ace,
-                           Forge, Sand Legionnaire */
+  tank:[0,2,1],      /* Space Marine, Cyborg, Cyberpunk */
+  saboteur:[1,2,0],  /* Cyberpunk, Cyborg, Space Marine */
+  trooper:[2,0,1]    /* Cyborg, Space Marine, Cyberpunk */
 };
 function botCharIndex(type,team,seed){
   var pool=BOT_CHAR_POOLS[type]||BOT_CHAR_POOLS.trooper;
@@ -10758,9 +11025,10 @@ var podiumScene=null, podiumCamera=null, podiumGroup=null, podiumRays=null;
 var podiumFloor=null, podiumRefl=null, podiumReflUni=null, podiumFrame=0;
 var podiumDiscMat=null, podiumTopMat=null;
 var podiumChars=[], podiumActive=false, podiumT=0;
+var podiumConfetti=null; /* Update 4.8: jeet par girti sunahri confetti */
 function classBotType(id){
-  return id==='tank'||id==='starship'?'tank':
-    (id==='assault'?'trooper':'saboteur');
+  return id==='spacemarine'?'tank':
+    (id==='cyborg'?'trooper':'saboteur');
 }
 /* ── SUB-ROOM 22.1 — Podium banana ── */
 function ensurePodiumScene(){
@@ -10837,6 +11105,26 @@ function ensurePodiumScene(){
   podiumScene.add(podiumRays);
   podiumGroup=new THREE.Group();
   podiumScene.add(podiumGroup);
+  /* Update 4.8 particle layer: podium par dheere girti sunahri
+     confetti — sirf 240 kan, ek hi Points draw */
+  var confN=240, confPos=new Float32Array(confN*3),
+      confCol=new Float32Array(confN*3);
+  var confPalette=[[1,0.78,0.25],[0.35,0.85,1],[1,1,1],[1,0.55,0.2]];
+  for(var ci=0;ci<confN;ci++){
+    confPos[ci*3]=-8+Math.random()*16;
+    confPos[ci*3+1]=Math.random()*7;
+    confPos[ci*3+2]=-3+Math.random()*6;
+    var cc=confPalette[ci%confPalette.length];
+    confCol[ci*3]=cc[0]; confCol[ci*3+1]=cc[1]; confCol[ci*3+2]=cc[2];
+  }
+  var confGeo=new THREE.BufferGeometry();
+  confGeo.setAttribute('position',new THREE.BufferAttribute(confPos,3));
+  confGeo.setAttribute('color',new THREE.BufferAttribute(confCol,3));
+  podiumConfetti=new THREE.Points(confGeo,new THREE.PointsMaterial({
+    size:0.09,vertexColors:true,transparent:true,opacity:0.9,
+    depthWrite:false,blending:THREE.AdditiveBlending}));
+  podiumConfetti.frustumCulled=false;
+  podiumScene.add(podiumConfetti);
   if(scene.environment) podiumScene.environment=scene.environment;
 }
 var podiumNameCache={};
@@ -10926,7 +11214,7 @@ function setupPodium(members){
     built.armL.rotation.x=-0.78; built.foreL.rotation.x=-0.88;
     built.legL.rotation.x=0.06; built.legR.rotation.x=-0.06;
     built.kneeL.rotation.x=0.08; built.kneeR.rotation.x=0.08;
-    built.gunGroup.position.set(0.16,1.52,0.34);
+    built.gunGroup.position.set(-0.16,1.52,0.34);
     built.gunGroup.rotation.x=0;
     built.head.rotation.y=i===0?0:(i%2?0.18:-0.18);
     podiumGroup.add(built.group);
@@ -10971,6 +11259,16 @@ function updatePodium(dt){
   if(!reduced){
     podiumCamera.position.x=0.7+Math.sin(podiumT*0.22)*0.55;
     podiumCamera.lookAt(0.45,1.5,0);
+  }
+  if(podiumConfetti&&!reduced){
+    var cp=podiumConfetti.geometry.attributes.position;
+    for(var ci2=0;ci2<cp.count;ci2++){
+      var cy=cp.getY(ci2)-dt*(0.55+(ci2%5)*0.14);
+      if(cy<0.05) cy=6.5+Math.random();
+      cp.setY(ci2,cy);
+      cp.setX(ci2,cp.getX(ci2)+Math.sin(podiumT*1.7+ci2)*dt*0.25);
+    }
+    cp.needsUpdate=true;
   }
 }
 
@@ -11066,9 +11364,9 @@ function ffaStandings(){
   return rows;
 }
 var BOT_KIT={
-  trooper:{cls:'Assault',boost:'Booster',shield:55,gun:0,art:0},
-  saboteur:{cls:'Scout',boost:'Jet Booster',shield:40,gun:1,art:3},
-  tank:{cls:'Heavy',boost:'Armor Booster',shield:90,gun:2,art:2}
+  trooper:{cls:'Assault',boost:'Booster',shield:55,gun:0,art:2},
+  saboteur:{cls:'Scout',boost:'Jet Booster',shield:40,gun:1,art:1},
+  tank:{cls:'Heavy',boost:'Armor Booster',shield:90,gun:2,art:0}
 };
 /* ── SUB-ROOM 22.4 — Death screen ── */
 function showDeathScreen(attacker){
@@ -11780,6 +12078,13 @@ function updateGrenades(dt){
       g.vel.x-=1.6*dot*nx; g.vel.z-=1.6*dot*nz;
     }
     g.mesh.position.copy(g.pos);
+    /* Update 4.8 particle layer: udte grenade ke peeche halki
+       dhuein ki lakeer — goli ki tarah raasta dikhta hai */
+    g._smokeT=(g._smokeT||0)-dt;
+    if(g._smokeT<=0){
+      g._smokeT=0.035;
+      spawnParticles(g.pos,1,0x3a3f46,0.35,0.42,0.25,-0.6,0.4);
+    }
     g.mesh.rotation.x+=g.spin.x*dt;
     g.mesh.rotation.y+=g.spin.y*dt;
     g.mesh.rotation.z+=g.spin.z*dt;
@@ -13028,7 +13333,11 @@ function updatePlayer(dt){
   /* halke kadam + kam health par dil ki dhadkan */
   if(player.onGround&&hSpeed>2.2){
     stepDist-=dt*hSpeed;
-    if(stepDist<=0){ sfx.step(sprint>1); stepDist=sprint>1?3.6:3.0; }
+    if(stepDist<=0){
+      sfx.step(sprint>1); stepDist=sprint>1?3.6:3.0;
+      /* Update 4.8: kadam par halki sunahri dhool udti hai */
+      if(hSpeed>4.5) spawnParticles(player.pos,2,0x6b5a40,0.8,0.4,0.5,1.5,0.25);
+    }
   }
   if(player.hp<32&&player.hp>0){
     heartT-=dt;
@@ -14591,6 +14900,13 @@ function updateEnemies(dt){
     /* kadam ki lay raftaar se bandhi: pair zameen par fisle nahi,
        dheere chale to chhote kadam, daud mein lambe kadam */
     e.walkPhase+=dt*e.animSpeed*(1.78+0.3*speedFrac);
+    /* Update 4.8: daudte bot ke pairon se halki dhool (door wale
+       ki ginti spawnParticles khud kam kar deta hai) */
+    e._dustT=(e._dustT||0)-dt;
+    if(e._dustT<=0&&e.onGround&&e.animSpeed>4.2){
+      e._dustT=0.34;
+      spawnParticles(e.pos,2,0x6b5a40,0.8,0.4,0.5,1.5,0.25);
+    }
     var airborne=!e.onGround&&e.pos.y>groundY+0.28;
     e.airBlend=damp(e.airBlend,airborne?1:0,8,dt);
     var ab=e.airBlend;
@@ -14614,7 +14930,7 @@ function updateEnemies(dt){
     e.foreL.rotation.x=-0.95+aimPitch*0.2;
     var botReloadDip=e.reloadT>0?
       Math.sin((1-e.reloadT/e.reloadDur)*Math.PI)*0.38:0;
-    e.gunGroup.position.set(0.16,
+    e.gunGroup.position.set(-0.16, /* naye rig mein daaya haath -x side */
       1.52+e.recoilT*0.025-botReloadDip*0.22,0.34-e.recoilT*0.075);
     e.gunGroup.rotation.x=-aimPitch+e.recoilT*0.13+botReloadDip;
     e.gunGroup.rotation.z=botReloadDip*0.85; /* reload par gun ghumti hai */
@@ -15000,6 +15316,22 @@ function updateCapture(dt){
       updateHUD(true);
     }
     paintCapturePoint(p);
+    /* Update 4.8 particle layer: capture point se uthti energy
+       ki chingariyaan — rang malik team ka, ladai ho to sunahra.
+       Sirf paas ke point par, har 0.12s mein ek kana. */
+    p._fxT=(p._fxT||0)-dt;
+    if(p._fxT<=0&&(p.owner!==0||p.contested||p.blueIn>0||p.redIn>0)){
+      p._fxT=0.12;
+      var pdx2=player.pos.x-p.x,pdz2=player.pos.z-p.z;
+      if(pdx2*pdx2+pdz2*pdz2<2025){
+        var ang=Math.random()*Math.PI*2, rr=p.radius*Math.random()*0.8;
+        tmpV.set(p.x+Math.cos(ang)*rr,p.y+0.3,p.z+Math.sin(ang)*rr);
+        spawnParticles(tmpV,1,
+          p.contested?0xffd740:(p.owner===1?0x00c8ff:
+            (p.owner===2?0xff2d55:0xffffff)),
+          0.5,1.15,2.3,-1.4,0.3);
+      }
+    }
     var pd=Math.hypot(player.pos.x-p.x,player.pos.z-p.z);
     if(pd<playerNearD){ playerNearD=pd; playerNear=p; }
   });
