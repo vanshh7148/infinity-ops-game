@@ -1650,7 +1650,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 3</b></button>
   </aside>
 
-  <div class="verTag">v4.5.1</div>
+  <div class="verTag">v4.6</div>
   <div class="loadoutTag" id="homeLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -2114,7 +2114,32 @@ function loadCharModel(idx,cb){
         var bb=new THREE.Box3().setFromObject(g.scene);
         var nativeH=Math.max(0.5,bb.max.y-bb.min.y);
         g.scene.traverse(function(o){
-          if(o.isMesh){ o.frustumCulled=false; }
+          if(o.isMesh){
+            o.frustumCulled=false;
+            /* Update 4.6: character ke shareer par bhi edge wear +
+               layered gandagi + normal detail — template par lagta
+               hai, isliye bots, podium, home, equipment aur detail,
+               sab par ek jaisa asar (clone sajawat saath le jata
+               hai). Twacha/chehra/baal saaf rehte hain, visor/glow
+               chamakta rehta hai — sirf armor/suit/leather ghista
+               hai, jaise asal istemal-shuda saaman. */
+            var cmats=Array.isArray(o.material)?o.material:[o.material];
+            cmats.forEach(function(cm){
+              if(!cm||cm.transparent||cm.userData.gfx341) return;
+              if(!cm.isMeshStandardMaterial&&
+                 !cm.isMeshPhysicalMaterial) return;
+              var nm=(cm.name||'').toLowerCase();
+              if(/skin|face|hair|visor|glow|screen|eye/.test(nm))
+                return;
+              if(cm.emissive&&cm.emissiveIntensity>0.5) return;
+              var soft=/leather|cloth|suit|coat/.test(nm);
+              var trim=/gilt|accent|gold/.test(nm);
+              gfxEnhance(cm,{repeat:2,
+                wear:trim?0.35:(soft?0.4:0.6),
+                layer:trim?0.25:(soft?0.55:0.5),
+                layerScale:1.3,layerMode:1,normalScale:0.55});
+            });
+          }
         });
         charTemplates[key]={scene:g.scene,clips:g.animations,
           nativeH:nativeH,minY:bb.min.y};
@@ -3318,7 +3343,7 @@ var scene=new THREE.Scene();
    ho) par density hamesha 0 bandhi hai — koi use badha nahi sakta. */
 scene.fog=new THREE.FogExp2(0xcfe4f2,0);
 Object.defineProperty(scene.fog,'density',{get:function(){return 0;},set:function(){}});
-scene.background=new THREE.Color(0x7ec3ea); /* aasmaan ke peeche kabhi kaala khaali nahi */
+scene.background=new THREE.Color(0xe9c39a); /* golden hour kshitij */ /* aasmaan ke peeche kabhi kaala khaali nahi */
 var camera=new THREE.PerspectiveCamera(45,window.innerWidth/window.innerHeight,0.05,900);
 scene.add(camera);
 setTimeout(function(){
@@ -3336,19 +3361,22 @@ setTimeout(function(){
         ' gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
       fragmentShader:'varying vec3 vP; void main(){'+
         ' float h=normalize(vP).y;'+
-        ' vec3 top=vec3(0.10,0.34,0.78);'+
-        ' vec3 mid=vec3(0.45,0.68,0.92);'+
-        ' vec3 hor=vec3(0.92,0.96,0.98);'+
-        ' vec3 gnd=vec3(0.36,0.34,0.28);'+
+        /* Update 4.6 golden hour: upar gehra neela, kshitij par
+           garam sunahri chamak — lohe/samundar ki parchaai mein
+           shaam ki roshni, bina dhund ke */
+        ' vec3 top=vec3(0.13,0.30,0.66);'+
+        ' vec3 mid=vec3(0.48,0.62,0.86);'+
+        ' vec3 hor=vec3(1.02,0.76,0.50);'+
+        ' vec3 gnd=vec3(0.42,0.33,0.22);'+
         ' vec3 c=h>0.25?mix(mid,top,smoothstep(0.25,0.85,h))'+
         '   :(h>0.0?mix(hor,mid,smoothstep(0.0,0.25,h))'+
         '   :mix(hor,gnd,smoothstep(0.0,-0.45,h)));'+
-        ' vec3 sd=normalize(vec3(0.55,0.82,-0.34));'+
+        ' vec3 sd=normalize(vec3(0.61,0.49,0.30));'+ /* shaam ka sooraj, asal sun ki disha */
         ' float s=max(dot(normalize(vP),sd),0.0);'+
-        ' c+=vec3(1.0,0.88,0.62)*pow(s,180.0)*14.0;'+   /* sooraj ka gola */
-        ' c+=vec3(1.0,0.92,0.74)*pow(s,7.0)*0.55;'+     /* uske aas-paas ki garmi */
-        ' c+=vec3(0.10,0.05,0.0)*pow(1.0-abs(h),6.0);'+ /* kshitij ki halki garmi */
-        ' c+=vec3(1.0,0.85,0.55)*pow(s,36.0)*0.4*smoothstep(0.02,-0.25,h);'+ /* neeche samundar par sooraj ki lakeer, lohe par wahi jhalak */
+        ' c+=vec3(1.0,0.72,0.42)*pow(s,180.0)*16.0;'+   /* sooraj ka gola */
+        ' c+=vec3(1.0,0.78,0.50)*pow(s,7.0)*0.7;'+      /* uske aas-paas ki garmi */
+        ' c+=vec3(0.22,0.10,0.02)*pow(1.0-abs(h),6.0);'+ /* kshitij ki sunahri garmi */
+        ' c+=vec3(1.0,0.74,0.42)*pow(s,36.0)*0.55*smoothstep(0.02,-0.25,h);'+ /* neeche samundar par sooraj ki lakeer, lohe par wahi jhalak */
         ' gl_FragColor=vec4(c,1.0); }'});
     envScene.add(new THREE.Mesh(skyGeo,skyMat));
     var pmrem=new THREE.PMREMGenerator(renderer);
@@ -3429,8 +3457,8 @@ try{
       ' float l=dot(c,vec3(0.2126,0.7152,0.0722));'+
       ' c=mix(vec3(l),c,1.22);'+                              /* rang gehre */
       ' c=(c-0.5)*1.09+0.5;'+                                /* contrast */
-      ' c=mix(c,c*vec3(0.96,0.99,1.06),(1.0-smoothstep(0.0,0.45,l))*0.55);'+ /* parchaai thandi */
-      ' c=mix(c,c*vec3(1.05,1.01,0.94),smoothstep(0.55,1.0,l)*0.5);'+        /* roshni garam */
+      ' c=mix(c,c*vec3(0.94,0.98,1.07),(1.0-smoothstep(0.0,0.45,l))*0.55);'+ /* parchaai thandi (golden hour) */
+      ' c=mix(c,c*vec3(1.08,1.01,0.89),smoothstep(0.55,1.0,l)*0.55);'+       /* roshni sunahri (golden hour) */
       ' float d=distance(vUv,vec2(0.5,0.5));'+
       ' c*=1.0-smoothstep(0.55,0.95,d)*0.16;'+                /* halka vignette */
       /* dither: aasmaan ke rang mein seedhi-daar banding nahi */
@@ -3472,21 +3500,21 @@ window.addEventListener('resize',function(){
 
 /* ── SUB-ROOM 09.3 — Roshni (sooraj, parchhai) ── */
 /* lights */
-var hemiLight=new THREE.HemisphereLight(0x8fc4e8,0x33291c,0.68); /* neeche se garam zameen-bounce, baingani andhera nahi */
+var hemiLight=new THREE.HemisphereLight(0xc7d2ee,0x6b5638,0.95); /* golden hour */ /* neeche se garam zameen-bounce, baingani andhera nahi */
 scene.add(hemiLight);
-var sun=new THREE.DirectionalLight(0xfff2d8,2.35);
-sun.position.set(38,58,24);
+var sun=new THREE.DirectionalLight(0xffc07a,3.15); /* golden hour shaam ka sooraj */
+sun.position.set(78,62,38);
 sun.castShadow=!isSoftwareGL;
 sun.shadow.mapSize.set(isSoftwareGL?1024:2048,isSoftwareGL?1024:2048);
 sun.shadow.camera.left=-30; sun.shadow.camera.right=30;
 sun.shadow.camera.top=30; sun.shadow.camera.bottom=-30;
 sun.shadow.camera.near=10; sun.shadow.camera.far=200;
-sun.shadow.bias=-0.00015; sun.shadow.normalBias=0.035; /* parchaai cheez se chipki, kinara saaf */
+sun.shadow.bias=-0.00015; sun.shadow.normalBias=0.045; /* neeche sooraj par parchhai saaf */ /* parchaai cheez se chipki, kinara saaf */
 sun.shadow.radius=2;
 scene.add(sun); scene.add(sun.target);
-var sunDir=new THREE.Vector3(0.5,0.85,0.35).normalize();
+var sunDir=new THREE.Vector3(78,62,38).normalize();
 var sunRight=new THREE.Vector3(1,0,0), sunUp=new THREE.Vector3(0,1,0);
-var rim=new THREE.DirectionalLight(0x3388ff,1.05); rim.position.set(-40,26,-44); scene.add(rim);
+var rim=new THREE.DirectionalLight(0x7fb8ff,0.5); rim.position.set(-60,40,-50); /* thandi rim, garam sooraj ke saamne */ scene.add(rim);
 var coreLight=new THREE.PointLight(0x00c8ff,520,90,1.9); coreLight.position.set(0,17,0); scene.add(coreLight);
 var warmLight=new THREE.PointLight(0xff8c1a,420,70,1.9); warmLight.position.set(-30,9,28); scene.add(warmLight);
 
@@ -3761,7 +3789,7 @@ function gfxEnhance(m,forced){
     Math.min(1,m.metalness*1.6);
   var layerTex=maps.layer;
   m.onBeforeCompile=function(shader){
-    shader.uniforms.uGfxRim={value:new THREE.Vector4(0.42,0.62,1.0,rimStrength)};
+    shader.uniforms.uGfxRim={value:new THREE.Vector4(0.98,0.74,0.48,rimStrength)}; /* golden hour kinara-roshni */
     shader.uniforms.uGfxGround={value:groundStrength};
     shader.uniforms.uGfxLayerTex={value:layerTex};
     /* x=layer taakat, y=layer naap, z=mode (0 duniya/1 UV), w=wear taakat */
@@ -4114,6 +4142,60 @@ function gfxDisplace(geo,amp,freq,seed){
     var n=noise(x*freq,y*freq,z*freq)*0.65+
           noise(x*freq*2.7+9,y*freq*2.7,z*freq*2.7)*0.35;
     var d=(n-0.5)*2*amp;
+    pos.setXYZ(i,x+nor.getX(i)*d,y+nor.getY(i)*d,z+nor.getZ(i)*d);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+/* ── Update 4.6: erosion noise ────────────────────────────────────
+   Pahad/pathar asal jaise ghise hue: ridged noise se tez dhaar
+   wali chotiyan, aur unchai ke saath behne wali naaliyan (gully)
+   jo satah ko kaat-ti hain — jaise baarish ne saalon mein kata ho.
+   Sab build par ek baar geometry mein pak jata hai, har frame ka
+   kharcha zero, aur pahad ka kul aakar/wahi jagah rehti hai. */
+function gfxErode(geo,amp,freq,seed){
+  var pos=geo.attributes.position;
+  var s=seed||11;
+  function hash(x,y,z){
+    var n=Math.sin(x*127.1+y*311.7+z*74.7+s*19.19)*43758.5453;
+    return n-Math.floor(n);
+  }
+  function noise(x,y,z){
+    var xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z);
+    var xf=x-xi,yf=y-yi,zf=z-zi;
+    xf=xf*xf*(3-2*xf); yf=yf*yf*(3-2*yf); zf=zf*zf*(3-2*zf);
+    function L(a,b,t){ return a+(b-a)*t; }
+    return L(
+      L(L(hash(xi,yi,zi),hash(xi+1,yi,zi),xf),
+        L(hash(xi,yi+1,zi),hash(xi+1,yi+1,zi),xf),yf),
+      L(L(hash(xi,yi,zi+1),hash(xi+1,yi,zi+1),xf),
+        L(hash(xi,yi+1,zi+1),hash(xi+1,yi+1,zi+1),xf),yf),zf);
+  }
+  function fbm(x,y,z){
+    return noise(x,y,z)*0.55+noise(x*2.3+7,y*2.3,z*2.3)*0.30+
+      noise(x*5.1+13,y*5.1,z*5.1)*0.15;
+  }
+  geo.computeBoundingBox();
+  var bb=geo.boundingBox;
+  var hgt=Math.max(0.001,bb.max.y-bb.min.y);
+  geo.computeVertexNormals();
+  var nor=geo.attributes.normal;
+  for(var i=0;i<pos.count;i++){
+    var x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
+    var hf=(y-bb.min.y)/hgt; /* 0 neeche, 1 choti par */
+    /* ridged noise: jahan noise beech ki lakeer paar kare wahin
+       tez dhaar — pahad ki asli chotiyan aisi hi banti hain */
+    var ridge=1-Math.abs(fbm(x*freq,y*freq,z*freq)*2-1);
+    ridge=ridge*ridge;
+    /* naaliyan: ghumav ke hisaab se khadi dhaarein, neeche zyada
+       gehri (paani neeche tak kaat-ta hai) */
+    var ang=Math.atan2(z,x);
+    var gully=noise(Math.cos(ang)*3.2+s,y*freq*1.4,
+      Math.sin(ang)*3.2);
+    gully=Math.pow(Math.max(0,gully-0.55)/0.45,2);
+    var d=(ridge-0.55)*1.15*amp-gully*amp*0.85*(1-hf*0.55);
+    /* buniyaad zameen se chipki rahe, choti ka aakar bhi bacha rahe */
+    d*=0.35+0.65*Math.min(1,hf*3);
     pos.setXYZ(i,x+nor.getX(i)*d,y+nor.getY(i)*d,z+nor.getZ(i)*d);
   }
   geo.computeVertexNormals();
@@ -4527,6 +4609,22 @@ function buildWorldMats(){
       g.closePath(); g.fill();
     }
     speckle(g,w,h,1500,0.16);
+    /* Update 4.6 erosion noise (texture wali parat): pathar ki
+       paratein (strata) aur baarish ki khadi naaliyan — geometry
+       wali erosion (gfxErode) ke saath milkar pahad ghisa hua lage */
+    for(var sb=0;sb<7;sb++){
+      g.fillStyle='rgba(40,34,28,'+(0.10+Math.random()*0.14)+')';
+      g.fillRect(0,Math.random()*h,w,2+Math.random()*5);
+    }
+    for(var vs=0;vs<90;vs++){
+      var vx=Math.random()*w;
+      g.strokeStyle=Math.random()<0.6?
+        'rgba(38,32,26,'+(0.12+Math.random()*0.22)+')':
+        'rgba(190,170,145,'+(0.10+Math.random()*0.16)+')';
+      g.lineWidth=1+Math.random()*2.4;
+      g.beginPath(); g.moveTo(vx,Math.random()*h*0.4);
+      g.lineTo(vx+rand(-7,7),h); g.stroke();
+    }
   },3,3,0.98,0,{bump:0.11}); /* Update 4.5: flat ki jagah normal+bump
     detail — displacement wale pahad par pathar ki asal gehraai */
   WMAT.dirt=texMat(function(g,w,h){
@@ -4629,6 +4727,10 @@ function buildWorldMats(){
   },1,1,0.94,0);
   WMAT.glass=new THREE.MeshPhysicalMaterial({color:0x9fd4ee,roughness:0.08,metalness:0.9,
     transparent:true,opacity:0.55,envMapIntensity:1.4});
+  /* Update 4.6: sheeshe par bareek normal detail + golden kinara-
+     roshni; edge wear/gandagi band rakhi hai — sheesha saaf rahe,
+     sirf shaam ki roshni kinaron par pakde */
+  gfxEnhance(WMAT.glass,{repeat:2,wear:0,layer:0,normalScale:0.15});
   WMAT.sandbag=texMat(function(g,w,h){
     g.fillStyle='#7a6842'; g.fillRect(0,0,w,h); speckle(g,w,h,900,0.2); grime(g,w,h,30,0.15);
   },1,1,1,0);
@@ -4794,6 +4896,13 @@ function buildWorldMats(){
   WMAT.purple=std(0x7b3fa0,0.45,0.3,0x3d1458,0.65);
   WMAT.purplePipe=std(0x8e4fae,0.4,0.45);
   WMAT.purpleSign=std(0x8a3ffc,0.5,0.2,0x4a1490,0.55);
+  /* Update 4.6: baingani rang-roghan wali badi satahon par bhi
+     edge wear + layered gandagi (halki emissive ke bawajood ye
+     rang ki hui dhaat hai, glow wala hissa nahi) */
+  gfxEnhance(WMAT.purple,{repeat:1.6,wear:0.6,layer:0.6,
+    layerScale:1.35,layerMode:1});
+  gfxEnhance(WMAT.purpleSign,{repeat:1.6,wear:0.5,layer:0.45,
+    layerScale:1.35,layerMode:1});
   WMAT.lampGlow=std(0xfff6d8,0.3,0,0xffe9a8,1.5);
   WMAT.cyanScreen=std(0x9feaff,0.3,0,0x18b7d8,1.4);
   WMAT.redGlowPanel=std(0x7a1616,0.6,0.1,0xb01a1a,0.9);
@@ -5117,14 +5226,14 @@ function mLamp(x,z,h,color,y0){
 }
 function mTree(x,z,s,y0){
   y0=y0||0; s=s||1;
-  var trunk=mCyl(0.13*s,0.27*s,2.3*s,WMAT.trunk,x,y0+1.15*s,z,{seg:10});
+  var trunk=mCyl(0.13*s,0.27*s,2.3*s,WMAT.trunk,x,y0+1.15*s,z,{seg:14}); /* 4.6 high-poly */
   trunk.rotation.z=rand(-0.06,0.06);
   [-1,1].forEach(function(side){
     var branch=mCyl(0.05*s,0.1*s,1.35*s,WMAT.trunk,
-      x+0.42*s*side,y0+2.45*s,z+rand(-0.2,0.2)*s,{seg:8});
+      x+0.42*s*side,y0+2.45*s,z+rand(-0.2,0.2)*s,{seg:10});
     branch.rotation.z=-0.72*side;
   });
-  mSph(1.38*s,WMAT.leaf,x,y0+3.25*s,z,{scale:[1.05,0.86,1]});
+  mSph(1.38*s,WMAT.leaf,x,y0+3.25*s,z,{scale:[1.05,0.86,1],seg:22}); /* 4.6 high-poly */
   mSph(0.98*s,WMAT.leaf,x+0.92*s,y0+2.66*s,z+0.32*s,{scale:[1,0.85,1]});
   mSph(0.88*s,WMAT.leaf,x-0.86*s,y0+2.8*s,z-0.28*s,{scale:[1,0.88,1]});
   mSph(0.72*s,WMAT.leaf,x+0.14*s,y0+4.05*s,z-0.1*s,{scale:[1,0.82,1]});
@@ -5134,8 +5243,11 @@ function mTree(x,z,s,y0){
 }
 function mRock(x,z,s,y0){
   y0=y0||0;
-  var m=new THREE.Mesh(cachedGeo('dodeca1',function(){
-    return new THREE.DodecahedronGeometry(1,0); }),WMAT.rock);
+  var m=new THREE.Mesh(cachedGeo('dodecaErode',function(){
+    /* Update 4.6: pathar high-poly + erosion noise se ghisa hua,
+       ek baar banta hai aur sab pathar wahi share karte hain */
+    return gfxErode(new THREE.DodecahedronGeometry(1,1),0.09,1.6,5);
+  }),WMAT.rock);
   m.position.set(x,y0+s*0.45,z);
   m.scale.set(s,s*rand(0.55,0.8),s*rand(0.8,1.1));
   m.rotation.set(rand(0,3),rand(0,3),rand(0,3));
@@ -5146,8 +5258,12 @@ function mRock(x,z,s,y0){
 }
 var flagMatCache={};
 function flagMat(color){
-  if(!flagMatCache[color]) flagMatCache[color]=new THREE.MeshStandardMaterial(
-    {color:color,side:THREE.DoubleSide,roughness:0.85,metalness:0});
+  if(!flagMatCache[color]) flagMatCache[color]=gfxEnhance(
+    new THREE.MeshStandardMaterial(
+    {color:color,side:THREE.DoubleSide,roughness:0.85,metalness:0}),
+    /* Update 4.6: jhande ke kapde par halki dhool/ghisav */
+    {repeat:2,wear:0.25,layer:0.4,layerScale:1.2,layerMode:1,
+     normalScale:0.4});
   return flagMatCache[color];
 }
 function mFlag(x,y,z,color,scale){
@@ -5287,7 +5403,7 @@ function mBulbString(x1,y1,z1,x2,y2,z2){
 function mSteam(x,y,z,scale){
   for(var i=0;i<4;i++){
     var puff=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTex,
-      color:0xdfeaf2,transparent:true,opacity:0.3,depthWrite:false}));
+      color:0xf2e4d2,transparent:true,opacity:0.3,depthWrite:false})); /* golden hour bhaap */
     puff.position.set(x,y,z);
     buildCtx.group.add(puff);
     (function(p,off){
@@ -5303,7 +5419,7 @@ function mSteam(x,y,z,scale){
 function mBirds(count,height,radius,color){
   var flock=new THREE.Group(); buildCtx.group.add(flock);
   var mat=cachedMat('bird'+(color||0x26313c),function(){
-    return new THREE.MeshBasicMaterial({color:color||0x26313c,side:THREE.DoubleSide}); });
+    return new THREE.MeshBasicMaterial({color:color||0x2c2620,side:THREE.DoubleSide}); }); /* shaam ke aasmaan par silhouette */
   var wingGeo=boxGeo(1.25,0.035,0.3);
   var birds=[];
   for(var i=0;i<count;i++){
@@ -5388,10 +5504,12 @@ function mMountains(radius,count,hMin,hMax,mat,snow){
   for(var i=0;i<count;i++){
     var a=(i/count)*Math.PI*2+rand(-0.06,0.06);
     var r=radius+rand(-18,26),h=rand(hMin,hMax),w=rand(38,74);
-    /* Update 4.5 displacement: pahad ki satah asal mein ubad-khabad,
-       sirf rang se nahi — build par ek baar, frame ka kharcha zero */
+    /* Update 4.6 erosion noise: pahad asal jaise ghisa hua — tez
+       dhaar wali chotiyan aur baarish ki naaliyan, build par ek
+       baar, frame ka kharcha zero. High-poly jaali taaki naaliyan
+       saaf banein (merged/backdrop hai, draw call wahi). */
     var m=new THREE.Mesh(
-      gfxDisplace(new THREE.ConeGeometry(w,h,14,5),w*0.055,0.045,i*3+1),
+      gfxErode(new THREE.ConeGeometry(w,h,24,9),w*0.055,0.045,i*3+1),
       mat||WMAT.rock);
     m.position.set(Math.cos(a)*r,h/2-4,Math.sin(a)*r);
     m.rotation.y=rand(0,3);
@@ -5402,7 +5520,7 @@ function mMountains(radius,count,hMin,hMax,mat,snow){
          aapas mein ladti thi aur pahad lup-jup (flicker) karta tha.
          Ab topi thodi badi aur thodi upar hai — satahein alag,
          pahad bilkul sthir. */
-      var cap=new THREE.Mesh(new THREE.ConeGeometry(w*0.385,h*0.37,7),
+      var cap=new THREE.Mesh(new THREE.ConeGeometry(w*0.385,h*0.37,14,3), /* 4.6 high-poly */
         std(0xeef4f8,0.9,0));
       cap.position.set(m.position.x,h-4-h*0.165,m.position.z);
       cap.rotation.y=m.rotation.y;
@@ -5432,7 +5550,10 @@ function mRoad(x,z,len,wid,ry,y){
     var tex=roadTexBase.clone();
     tex.needsUpdate=true;
     tex.repeat.set(1,rep);
-    return new THREE.MeshLambertMaterial({map:tex,
+    /* Update 4.6: sadak bhi standard material — layered gandagi,
+       normal detail aur golden roshni baaki map jaisi mile */
+    return new THREE.MeshStandardMaterial({map:tex,roughness:0.92,
+      metalness:0,envMapIntensity:0.4,
       polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   });
   var m=new THREE.Mesh(cachedGeo('plane'+wid+','+len,function(){
@@ -5465,17 +5586,17 @@ function mLiftPad(x,z,y,color){
   var base=mCyl(1.7,1.95,0.32,MAT.darkMetal,x,y+0.16,z,
     {seg:24,shoot:true,block:true,bw:3.4,bd:3.4,top:y+0.32,bottom:y});
   var disc=new THREE.Mesh(cachedGeo('circ1.45,28',function(){
-      return new THREE.CircleGeometry(1.45,28); }),
+      return new THREE.CircleGeometry(1.45,48); }), /* 4.6 high-poly */
     std(0x0a1420,0.3,0.3,color,2.4));
   disc.rotation.x=-Math.PI/2; disc.position.set(x,y+0.34,z);
   buildCtx.group.add(disc);
   var ring=new THREE.Mesh(cachedGeo('tor1.62,0.07,8,36',function(){
-      return new THREE.TorusGeometry(1.62,0.07,8,36); }),
+      return new THREE.TorusGeometry(1.62,0.07,12,48); }), /* 4.6 high-poly */
     std(0x0a1420,0.3,0.3,color,2.8));
   ring.rotation.x=Math.PI/2; ring.position.set(x,y+0.36,z);
   buildCtx.group.add(ring);
   var beam=new THREE.Mesh(cachedGeo('padBeam',function(){
-      return new THREE.CylinderGeometry(1.25,1.55,7,24,1,true); }),
+      return new THREE.CylinderGeometry(1.25,1.55,7,32,1,true); }), /* 4.6 high-poly */
     cachedMat('padBeam'+color,function(){
       return new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.10,
         blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}); }));
@@ -5512,7 +5633,10 @@ function mBackdropCity(opts){
   });
   tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
   var mat=new THREE.MeshBasicMaterial({map:tex});
-  mat.color.setScalar(0.82+glow*0.35);
+  /* Update 4.6 golden hour: door ka sheher shaam ki garam roshni
+     mein nahaya hua (rang mein hi pakaya, frame kharcha zero) */
+  mat.color.setRGB(0.82+glow*0.35,(0.82+glow*0.35)*0.90,
+    (0.82+glow*0.35)*0.78);
   var layers=[
     {n:46,rMin:ARENA_R+13,rMax:ARENA_R+30,hMin:6,hMax:17,wMin:8,wMax:15},
     {n:40,rMin:ARENA_R+36,rMax:ARENA_R+62,hMin:15,hMax:38,wMin:10,wMax:19},
@@ -5545,7 +5669,8 @@ function mBackdropCity(opts){
       e.set(0,-a+rand(-0.16,0.16),0); q.setFromEuler(e);
       v.set(bx,-1.2,bz); sc.set(bw,bh,bd);
       m4.compose(v,q,sc);
-      col.setHSL(rand(0.52,0.62),rand(0.04,0.16),rand(0.72,1.02));
+      col.setHSL(rand(0.55,0.65),rand(0.05,0.18),rand(0.72,1.02));
+      col.multiply(new THREE.Color(1.05,0.94,0.82)); /* golden hour */
       if(opts.tint) col.multiply(new THREE.Color(opts.tint));
       quad.b.push({m:m4.clone(),c:col.clone()});
       /* chhat ki slab */
@@ -5587,7 +5712,7 @@ function addCapturePoint(name,x,y,z,radius){
   var g=new THREE.Group(); g.position.set(x,y,z);
   var ringMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.95});
   var ring=new THREE.Mesh(cachedGeo('tor'+radius+',0.13,8,56',function(){
-    return new THREE.TorusGeometry(radius,0.13,8,56); }),ringMat);
+    return new THREE.TorusGeometry(radius,0.13,12,72); }),ringMat); /* 4.6 high-poly */
   ring.rotation.x=Math.PI/2; ring.position.y=0.14; g.add(ring);
   var discMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.13,
     depthWrite:false,side:THREE.DoubleSide,
@@ -5599,9 +5724,12 @@ function addCapturePoint(name,x,y,z,radius){
     depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
   /* beam cylinder nahi: woh sheeshe ke silo jaisa dikhta tha aur
      nazar rokta tha. Ring + disc + jhanda + akshar hi nishan hai. */
-  var pole=cyl(0.06,0.08,4.4,MAT.darkMetal,0,2.2,0,g,10);
+  var pole=cyl(0.06,0.08,4.4,MAT.darkMetal,0,2.2,0,g,16); /* 4.6 high-poly */
   addBlockerCirc(x,z,0.13,y+4.4,y);
-  var flagMat=new THREE.MeshStandardMaterial({color:0xd8dee6,side:THREE.DoubleSide,roughness:0.85});
+  var flagMat=gfxEnhance(new THREE.MeshStandardMaterial(
+    {color:0xd8dee6,side:THREE.DoubleSide,roughness:0.85}),
+    {repeat:2,wear:0.25,layer:0.4,layerScale:1.2,layerMode:1,
+     normalScale:0.4}); /* Update 4.6: capture jhande par dhool/ghisav */
   var flag=new THREE.Mesh(cachedGeo('capFlag',function(){
     return new THREE.PlaneGeometry(1.7,0.95,10,4); }).clone(),flagMat);
   flag.position.set(0.88,3.85,0); flag.castShadow=true; g.add(flag);
@@ -6435,9 +6563,12 @@ mapBuilders.dam=function(){
     mOpenShutter(X(x),X(z),W(w),Y(GY(x,z)),H(topY),H(openH)); }
 
 /* ── SUB-ROOM 12.1 — Mahaul (aasmaan, samundar, pahad) ── */
-  mSky([[0,'#2a7cc4'],[0.42,'#6db3e6'],[0.72,'#a8d4f0'],[0.9,'#e2f0e2'],[1,'#d8e8cc']],
-    {clouds:14,cloudColor:0xffffff,cloudSpeed:0.004,
-     sunSprite:{pos:new THREE.Vector3(190,150,120),color:0xfff2c0,size:110}});
+  /* Update 4.6 golden hour: upar gehra neela, neeche kshitij par
+     sunahri shaam — map ka design/rang waisa hi, sirf roshni ka
+     mahaul badla hai. Dhund bilkul nahi. */
+  mSky([[0,'#2e5fa3'],[0.38,'#7aa8d8'],[0.64,'#c9c9c0'],[0.84,'#f2c184'],[1,'#e8a869']],
+    {clouds:14,cloudColor:0xffe3c2,cloudSpeed:0.004,
+     sunSprite:{pos:new THREE.Vector3(203,161,99),color:0xffcf96,size:140}});
   var waterTex=canvasTex(512,512,function(g,w,h){
     g.fillStyle='#1d5f86'; g.fillRect(0,0,w,h);
     for(var i=0;i<700;i++){
@@ -6456,7 +6587,7 @@ mapBuilders.dam=function(){
   waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
   waterTex.repeat.set(30,16);
   waterTex.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  var waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,color:0xa8d4ec,
+  var waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,color:0xb4d2e2, /* golden hour */
     roughness:0.14,metalness:0.08,transparent:true,opacity:0.96,
     /* aasmaan ki aam chamak halki: asal parchaai planar reflection
        se aayegi, dono milkar safed na ho jayein */
@@ -6872,7 +7003,7 @@ mapBuilders.dam=function(){
   fallsTex.repeat.set(2,2);
   var fallsMat=new THREE.MeshStandardMaterial({map:fallsTex,roughness:0.25,
     metalness:0,transparent:true,opacity:0.94,
-    emissive:0x39596b,emissiveIntensity:0.35,side:THREE.DoubleSide});
+    emissive:0x4a5248,emissiveIntensity:0.35,side:THREE.DoubleSide}); /* shaam ki jhalak */
   /* Update 4.5: waterfall par bhi lehar wala normal — girta paani
      roshni mein jhilmilata hai, chipki hui tasveer nahi lagta */
   var fallsUni=gfxWaterMaterial(fallsMat,{wave:0.4});
@@ -6894,9 +7025,10 @@ mapBuilders.dam=function(){
   pBox(118,17,3.5,M.dam,0,-10,30.5,{nb:true});
   for(var bx=-52;bx<=52;bx+=13) pBox(3,17,2.4,M.greyDark,bx,-10,32.4,{nb:true});
   [[-108,58,18,13],[-140,96,26,18],[104,66,16,11],[150,110,24,16]].forEach(function(a,ai){
-    /* Update 4.5 displacement: pathar asal ubad-khabad */
-    var mtn=new THREE.Mesh(gfxDisplace(
-      new THREE.ConeGeometry(W(a[2]),H(a[3]),16,6),W(a[2])*0.05,0.05,ai*5+2),M.rock);
+    /* Update 4.6 erosion noise: pathar asal jaise ghisa hua,
+       naaliyan aur dhaar ke saath (build par, kharcha zero) */
+    var mtn=new THREE.Mesh(gfxErode(
+      new THREE.ConeGeometry(W(a[2]),H(a[3]),24,9),W(a[2])*0.05,0.05,ai*5+2),M.rock);
     mtn.position.set(X(a[0]),Y(a[3]/2-18),X(a[1]));
     mtn.rotation.y=Math.random()*3;
     buildCtx.group.add(mtn);
@@ -7010,8 +7142,9 @@ mapBuilders.dam=function(){
    [190,-110,80,52,M.rock],[260,-40,95,58,M.hill],[-210,120,90,46,M.rock],
    [230,140,95,50,M.rock],[40,470,230,105,M.rock],[-260,420,180,86,M.hill],
    [320,430,200,96,M.rock]].forEach(function(a,ai){
-    var mtn=new THREE.Mesh(gfxDisplace(
-      new THREE.ConeGeometry(W(a[2]),H(a[3]),18,6),W(a[2])*0.045,0.035,ai*7+3),a[4]);
+    /* Update 4.6 erosion noise + high-poly jaali */
+    var mtn=new THREE.Mesh(gfxErode(
+      new THREE.ConeGeometry(W(a[2]),H(a[3]),26,9),W(a[2])*0.045,0.035,ai*7+3),a[4]);
     mtn.position.set(X(a[0]),Y(a[3]/2-19),X(a[1]));
     mtn.rotation.y=Math.random()*3; mtn.scale.z=0.72;
     buildCtx.group.add(mtn);
@@ -7073,12 +7206,17 @@ mapBuilders.dam=function(){
       spawnP(-10,-18.6,6.4+RAISED),spawnP(39,-26.9,4.52+RAISED),
       spawnP(-20,17,4.05),spawnP(49,16.5,3.95+RAISED),spawnP(18,15.5,-0.8)],
     bounds:{minX:X(-59),maxX:X(59),minZ:X(-29),maxZ:X(29)},
-    env:{fog:0xcfe4f2,fogDensity:0.00028,exposure:1.08,
-      sunColor:0xfff1d6,sunInt:3.0,sunPos:new THREE.Vector3(60,90,45),
-      hemiSky:0xd6e9ff,hemiGround:0x5c5a4c,hemiInt:1.05,
-      rimColor:0x9fd4ff,rimInt:0.35,rimPos:new THREE.Vector3(-60,40,-50),
-      coreColor:0xffd9a0,corePos:new THREE.Vector3(-20.4,9.25,-50.2),coreInt:300,
-      warmColor:0xffd9a0,warmPos:new THREE.Vector3(79.6,11.9,-50.6),warmInt:300}
+    /* Update 4.6 golden hour: shaam ka garam sooraj thoda neeche
+       (lambi parchhaiyan, film wala mahaul), par roshni itni rakhi
+       hai ke ladai ki visibility bilkul saaf rahe. Thandi rim aur
+       garam zameen-bounce se parchaai wala hissa kaala nahi padta.
+       Dhund bilkul nahi (density hamesha 0 bandhi hai). */
+    env:{fog:0xe9c39a,fogDensity:0.00028,exposure:1.10,
+      sunColor:0xffc07a,sunInt:3.15,sunPos:new THREE.Vector3(78,62,38),
+      hemiSky:0xc7d2ee,hemiGround:0x6b5638,hemiInt:0.95,
+      rimColor:0x7fb8ff,rimInt:0.5,rimPos:new THREE.Vector3(-60,40,-50),
+      coreColor:0xffc98f,corePos:new THREE.Vector3(-20.4,9.25,-50.2),coreInt:320,
+      warmColor:0xffc98f,warmPos:new THREE.Vector3(79.6,11.9,-50.6),warmInt:320}
   });
 };
 
@@ -7678,9 +7816,12 @@ function fitHomeBackground(){
      dark look ki tarah beech ka character ubhar kar dikhta hai. */
   homeScene.backgroundIntensity=1.0;
   if('backgroundBlurriness' in homeScene) homeScene.backgroundBlurriness=0.05;
-  homeScene.add(new THREE.HemisphereLight(0x9fc8e8,0x141c28,0.8));
-  var homeSun=new THREE.DirectionalLight(0xfff1d6,3.2);
-  homeSun.position.set(6,12,7);
+  /* Update 4.6 golden hour: home par bhi shaam ki garam roshni —
+     key light sunahri aur thodi neeche, cyan rim brand ke liye
+     waisi hi, garam bharai thodi tez */
+  homeScene.add(new THREE.HemisphereLight(0xc4cdea,0x2a1e14,0.8));
+  var homeSun=new THREE.DirectionalLight(0xffd9a8,3.3);
+  homeSun.position.set(7,9,6);
   homeSun.castShadow=!isSoftwareGL;
   homeSun.shadow.mapSize.set(isSoftwareGL?1024:2048,isSoftwareGL?1024:2048);
   homeSun.shadow.camera.left=-7; homeSun.shadow.camera.right=7;
@@ -7688,13 +7829,13 @@ function fitHomeBackground(){
   homeSun.shadow.camera.far=40; homeSun.shadow.bias=-0.0004;
   homeSun.shadow.radius=4;
   homeScene.add(homeSun);
-  var fill=new THREE.DirectionalLight(0xffd9b0,0.55);
+  var fill=new THREE.DirectionalLight(0xffc890,0.7);
   fill.position.set(-8,4,9); homeScene.add(fill);
-  var rimLight=new THREE.DirectionalLight(0x35c8ff,1.9);
+  var rimLight=new THREE.DirectionalLight(0x35c8ff,1.6);
   rimLight.position.set(-5,7,-8); homeScene.add(rimLight);
-  var rimWarm=new THREE.DirectionalLight(0xff9a3c,0.7);
+  var rimWarm=new THREE.DirectionalLight(0xff9a3c,1.0);
   rimWarm.position.set(7,3,-7); homeScene.add(rimWarm);
-  var heroSpot=new THREE.PointLight(0xbfe9ff,26,18,1.8);
+  var heroSpot=new THREE.PointLight(0xffe2c0,26,18,1.8);
   heroSpot.position.set(0,3.4,4.2); homeScene.add(heroSpot);
   /* shadow catcher: backdrop par asli parchhai */
   var catcher=new THREE.Mesh(new THREE.PlaneGeometry(34,34),
@@ -7862,8 +8003,11 @@ function gfxSweepCharacter(root){
     if(budget<=0||!o.isMesh||o.name==='outline') return;
     var mats=Array.isArray(o.material)?o.material:[o.material];
     mats.forEach(function(m){
+      /* Update 4.6: twacha/chehra/baal/visor/glow saaf-chamakte
+         rahein, sirf armor/suit ghise (Room 04 wala hi niyam) */
       if(budget>0&&m&&!m.userData.gfx341&&!m.transparent&&
          (m.isMeshStandardMaterial||m.isMeshPhysicalMaterial)&&
+         !/skin|face|hair|visor|glow|screen|eye/i.test(m.name||'')&&
          !(m.emissive&&m.emissiveIntensity>0.5)){
         gfxEnhance(m,{repeat:2,wear:0.55,layer:0.5,
           layerScale:1.3,layerMode:1,normalScale:0.55});
@@ -8479,12 +8623,13 @@ function ensureGunDetailScene(){
   if('environmentIntensity' in gdScene) gdScene.environmentIntensity=0.6;
   gdCamera=new THREE.PerspectiveCamera(34,1.6,0.05,60);
   gdCamera.position.set(0,0.14,2.4);
-  gdScene.add(new THREE.HemisphereLight(0xbfe4ff,0x141c28,0.95));
-  var key=new THREE.DirectionalLight(0xfff1d6,3.1);
+  /* Update 4.6 golden hour: detail screen par shaam ki garam key */
+  gdScene.add(new THREE.HemisphereLight(0xd8d4e8,0x241a12,0.95));
+  var key=new THREE.DirectionalLight(0xffdcb0,3.1);
   key.position.set(2.5,3.5,3); gdScene.add(key);
   var rim=new THREE.DirectionalLight(0x35c8ff,2.0);
   rim.position.set(-3,1.6,-2.6); gdScene.add(rim);
-  var warm=new THREE.DirectionalLight(0xff9a3c,0.8);
+  var warm=new THREE.DirectionalLight(0xff9a3c,1.0);
   warm.position.set(3,0.6,-2.2); gdScene.add(warm);
   /* gun ke peeche halka neela gola, neeche chamakti lakeer */
   var glowTex=canvasTex(256,256,function(g){
@@ -8833,12 +8978,13 @@ function ensureCharDetailScene(){
   cdCamera=new THREE.PerspectiveCamera(36,1.2,0.05,60);
   cdCamera.position.set(0,0.08,4);
   cdCamera.lookAt(0,0,0);
-  cdScene.add(new THREE.HemisphereLight(0xbfe4ff,0x141c28,0.95));
-  var key=new THREE.DirectionalLight(0xfff1d6,3.1);
+  /* Update 4.6 golden hour: detail screen par shaam ki garam key */
+  cdScene.add(new THREE.HemisphereLight(0xd8d4e8,0x241a12,0.95));
+  var key=new THREE.DirectionalLight(0xffdcb0,3.1);
   key.position.set(2.5,3.5,3); cdScene.add(key);
   var rim=new THREE.DirectionalLight(0x35c8ff,2.2);
   rim.position.set(-3,1.8,-2.6); cdScene.add(rim);
-  var warm=new THREE.DirectionalLight(0xff9a3c,0.8);
+  var warm=new THREE.DirectionalLight(0xff9a3c,1.0);
   warm.position.set(3,0.6,-2.2); cdScene.add(warm);
   /* character ke peeche neela gola, pairon ke neeche chamakti ring */
   var glowTex=canvasTex(256,256,function(g){
@@ -9544,8 +9690,8 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 4.5.1</h2>'+
-    '<p>Improvements</p>'+
+    '<h2>UPDATE 4.6</h2>'+
+    '<p>Major improvements</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
@@ -9813,7 +9959,7 @@ function updateParticles(dt){
 /* kill par phailti hui energy ring — satisfying wala jhatka */
 var killRings=[];
 (function(){
-  var rgeo=new THREE.RingGeometry(0.82,1,40);
+  var rgeo=new THREE.RingGeometry(0.82,1,56); /* 4.6 high-poly */
   for(var i=0;i<8;i++){
     var m=new THREE.Mesh(rgeo,new THREE.MeshBasicMaterial({color:0xffb300,
       transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,
@@ -9851,7 +9997,7 @@ function updateKillRings(dt){
 }
 var tracers=[];
 (function(){
-  var geo=new THREE.CylinderGeometry(0.028,0.028,1,6,1,true);
+  var geo=new THREE.CylinderGeometry(0.028,0.028,1,8,1,true); /* 4.6 high-poly */
   geo.translate(0,0.5,0); geo.rotateX(Math.PI/2);
   for(var i=0;i<26;i++){
     var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0x9df3ff,transparent:true,opacity:0,
@@ -10254,16 +10400,24 @@ function spawnPickup(pos,kind){
   var p=pickupPool.pop();
   if(!p){
     var g=new THREE.Group();
-    var coreM=new THREE.Mesh(new THREE.OctahedronGeometry(0.42),
+    /* Update 4.6 high-poly: chamakta core aur saaf, ring gol */
+    var coreM=new THREE.Mesh(new THREE.OctahedronGeometry(0.42,1),
       std(0x111111,0.3,0.2,st.color,2.6));
     g.add(coreM);
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.72,0.05,8,36),
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(0.72,0.05,12,48),
       std(0x111111,0.3,0.2,st.color,2.2));
     ring.rotation.x=Math.PI/2.4; g.add(ring);
+    /* Update 4.6 edge wear/layered: core ke chaaron taraf ghisa
+       hua dhaat ka ghaira (std material par sajawat pehle se hai) —
+       chamak ke beech asal saaman wala wazan */
+    var housing=new THREE.Mesh(
+      new THREE.TorusGeometry(0.54,0.045,10,40),
+      std(0x1b2432,0.38,0.8));
+    housing.rotation.x=Math.PI/1.7; g.add(housing);
     var beam=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.3,3.4,12,1,true),
       new THREE.MeshBasicMaterial({color:st.color,transparent:true,opacity:0.28,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
     beam.position.y=-0.9; g.add(beam);
-    p={group:g,core:coreM,ring:ring,beam:beam,kind:kind,t:0,life:16};
+    p={group:g,core:coreM,ring:ring,housing:housing,beam:beam,kind:kind,t:0,life:16};
   }
   p.kind=kind; p.t=0; p.life=16;
   p.core.material=std(0x111111,0.3,0.2,st.color,2.6);
@@ -10275,6 +10429,7 @@ function spawnPickup(pos,kind){
   p.beam.material=pickupBeamMats[kind];
   p.core.rotation.set(0,0,0);
   p.ring.rotation.set(Math.PI/2.4,0,0);
+  if(p.housing) p.housing.rotation.set(Math.PI/1.7,0,0);
   p.group.visible=true;
   p.baseY=Math.max(1.1,pos.y+0.6);
   p.group.scale.setScalar(0.01);
@@ -10287,7 +10442,7 @@ function releasePickup(p){
   if(pickupPool.length<12) pickupPool.push(p);
 }
 (function(){
-  var geo=new THREE.SphereGeometry(0.13,12,10);
+  var geo=new THREE.SphereGeometry(0.13,16,12); /* 4.6 high-poly */
   for(var i=0;i<60;i++){
     var m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xff5e7a}));
     m.visible=false; scene.add(m);
@@ -10600,6 +10755,8 @@ function toMenu(){
    bada aur peeche neeli roshni ki kirnein, har ek ke upar naam.
    Character game ke hi 3D model hain (buildBotMesh). */
 var podiumScene=null, podiumCamera=null, podiumGroup=null, podiumRays=null;
+var podiumFloor=null, podiumRefl=null, podiumReflUni=null, podiumFrame=0;
+var podiumDiscMat=null, podiumTopMat=null;
 var podiumChars=[], podiumActive=false, podiumT=0;
 function classBotType(id){
   return id==='tank'||id==='starship'?'tank':
@@ -10628,13 +10785,23 @@ function ensurePodiumScene(){
     new THREE.MeshBasicMaterial({map:bgTex,fog:false}));
   bg.position.set(0,10,-24); podiumScene.add(bg);
   /* zameen — gehra neela, halki chamak */
-  var floor=new THREE.Mesh(new THREE.CircleGeometry(30,48),
-    new THREE.MeshStandardMaterial({color:0x10264e,roughness:0.32,metalness:0.55,
-      envMapIntensity:0.7}));
+  var floorMat=new THREE.MeshStandardMaterial({color:0x10264e,
+    roughness:0.16,metalness:0.4,envMapIntensity:0.9});
+  /* Update 4.6 planar reflection + wave shader: podium ke farsh
+     par characters ki asal parchaai, halki lehar se tootti hui —
+     jeet wala pal showroom jaisa lage. Low-res (288), har doosra
+     frame, sirf podium khula ho tab; kamzor GPU par band. */
+  podiumRefl=isSoftwareGL?null:makePlanarReflector(288,288);
+  podiumReflUni=gfxWaterMaterial(floorMat,{wave:0.10,refl:podiumRefl,
+    reflStrength:0.55,reflBase:0.22});
+  var floor=new THREE.Mesh(new THREE.CircleGeometry(30,64),floorMat);
   floor.rotation.x=-Math.PI/2; floor.position.y=-0.02;
   floor.receiveShadow=true; podiumScene.add(floor);
-  podiumScene.add(new THREE.HemisphereLight(0xd8ecff,0x14263e,1.15));
-  var key=new THREE.DirectionalLight(0xffffff,3.1);
+  podiumFloor=floor;
+  /* Update 4.6 golden hour: garam key, thandi neeli background ke
+     saamne shaam wala contrast */
+  podiumScene.add(new THREE.HemisphereLight(0xe8dcc8,0x14263e,1.15));
+  var key=new THREE.DirectionalLight(0xffe8cc,3.1);
   key.position.set(6,11,9); key.castShadow=!isSoftwareGL;
   key.shadow.mapSize.set(1024,1024);
   key.shadow.camera.left=-9; key.shadow.camera.right=9;
@@ -10710,17 +10877,30 @@ function setupPodium(members){
     /* gol chabutra */
     var plat=new THREE.Group();
     plat.position.set(slot.x,0,slot.z);
-    var disc=new THREE.Mesh(new THREE.CylinderGeometry(1.32*slot.s,1.48*slot.s,0.26,36),
-      new THREE.MeshStandardMaterial({color:0x2c3a52,roughness:0.38,metalness:0.78,
-        envMapIntensity:0.9}));
+    /* Update 4.6 edge wear/layered/normal + high-poly: chabutra
+       ghisa hua dhaat lage, kinare sunahri roshni pakdein. Material
+       ek baar banke sab chabutron mein share hota hai. */
+    if(!podiumDiscMat){
+      podiumDiscMat=gfxEnhance(new THREE.MeshStandardMaterial(
+        {color:0x2c3a52,roughness:0.38,metalness:0.78,
+         envMapIntensity:0.9}),
+        {repeat:2,wear:0.8,layer:0.5,layerScale:1.3,layerMode:1,
+         normalScale:0.55});
+      podiumTopMat=gfxEnhance(new THREE.MeshStandardMaterial(
+        {color:0x46587a,roughness:0.3,metalness:0.8,
+         envMapIntensity:1.0}),
+        {repeat:2,wear:0.7,layer:0.4,layerScale:1.3,layerMode:1,
+         normalScale:0.5});
+    }
+    var disc=new THREE.Mesh(new THREE.CylinderGeometry(1.32*slot.s,1.48*slot.s,0.26,48),
+      podiumDiscMat);
     disc.position.y=0.13; disc.receiveShadow=true; disc.castShadow=true;
     plat.add(disc);
-    var top=new THREE.Mesh(new THREE.CircleGeometry(1.24*slot.s,36),
-      new THREE.MeshStandardMaterial({color:0x46587a,roughness:0.3,metalness:0.8,
-        envMapIntensity:1.0}));
+    var top=new THREE.Mesh(new THREE.CircleGeometry(1.24*slot.s,48),
+      podiumTopMat);
     top.rotation.x=-Math.PI/2; top.position.y=0.265; top.receiveShadow=true;
     plat.add(top);
-    var ring=new THREE.Mesh(new THREE.TorusGeometry(1.34*slot.s,0.045,10,48),
+    var ring=new THREE.Mesh(new THREE.TorusGeometry(1.34*slot.s,0.045,12,64), /* 4.6 high-poly */
       std(0x101820,0.3,0.3,accent,i===0?3.2:2.0));
     ring.rotation.x=Math.PI/2; ring.position.y=0.24;
     plat.add(ring);
@@ -10776,6 +10956,14 @@ function framePodiumCamera(){
 function updatePodium(dt){
   podiumT+=dt;
   if(podiumRays&&!reduced) podiumRays.rotation.z+=dt*0.07;
+  /* Update 4.6: farsh ki parchaai har doosra frame, low-res —
+     podium par lag ka koi matlab hi nahi banta */
+  podiumFrame++;
+  if(podiumReflUni) podiumReflUni.uWaveT.value=podiumT*0.8;
+  if(podiumRefl&&podiumFrame%2===0&&
+     podiumRefl.update(renderer,podiumScene,podiumCamera,-0.02,
+       [podiumFloor,podiumRays]))
+    podiumReflUni.uReflOn.value=1;
   podiumChars.forEach(function(c){
     c.rig.position.y=reduced?0:Math.sin(podiumT*1.6+c.phase)*0.022;
     c.group.rotation.y=c.baseRy+(reduced?0:Math.sin(podiumT*0.55+c.phase)*0.045);
@@ -11343,21 +11531,47 @@ var smokeTex=(function(){
   return new THREE.CanvasTexture(c);
 })();
 /* ── SUB-ROOM 24.1 — Grenade model + UI ── */
+var grenadeMats=null;
 function makeGrenadeMesh(){
+  /* Update 4.6 edge wear/layered/normal: grenade ghisa hua asal
+     saaman lage. Material ek baar banke poore pool mein share
+     hote hain — shader compile bhi ek hi baar. */
+  if(!grenadeMats){
+    function gm(color,rough,metal,wear,layer){
+      return gfxEnhance(new THREE.MeshStandardMaterial(
+        {color:color,roughness:rough,metalness:metal}),
+        {repeat:2,wear:wear,layer:layer,layerScale:1.4,layerMode:1,
+         normalScale:0.6});
+    }
+    grenadeMats={body:gm(0x4d6b35,0.55,0.35,0.8,0.55),
+      band:gm(0x2e4420,0.6,0.3,0.7,0.5),
+      cap:gm(0x26313f,0.4,0.7,0.85,0.45),
+      lever:gm(0xc9d6e2,0.35,0.8,0.9,0.35)};
+  }
   var grp=new THREE.Group();
-  var body=new THREE.Mesh(new THREE.SphereGeometry(0.15,18,14),
-    new THREE.MeshStandardMaterial({color:0x4d6b35,roughness:0.55,metalness:0.35}));
+  /* Update 4.6 high-poly: gol satah saaf, naali wale ghare aur
+     pin ki ring — paas se dikhe to asal grenade lage */
+  var body=new THREE.Mesh(new THREE.SphereGeometry(0.15,24,18),
+    grenadeMats.body);
   body.scale.y=1.18; body.castShadow=true; grp.add(body);
-  var band=new THREE.Mesh(new THREE.TorusGeometry(0.148,0.02,8,24),
-    new THREE.MeshStandardMaterial({color:0x2e4420,roughness:0.6,metalness:0.3}));
+  var band=new THREE.Mesh(new THREE.TorusGeometry(0.148,0.02,10,32),
+    grenadeMats.band);
   band.rotation.x=Math.PI/2; grp.add(band);
-  var cap=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.07,0.1,12),
-    new THREE.MeshStandardMaterial({color:0x26313f,roughness:0.4,metalness:0.7}));
+  [-0.08,0.08].forEach(function(gy){
+    var groove=new THREE.Mesh(new THREE.TorusGeometry(0.134,0.011,8,28),
+      grenadeMats.band);
+    groove.rotation.x=Math.PI/2; groove.position.y=gy; grp.add(groove);
+  });
+  var cap=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.07,0.1,16),
+    grenadeMats.cap);
   cap.position.y=0.2; grp.add(cap);
   var lever=new THREE.Mesh(new THREE.BoxGeometry(0.035,0.2,0.07),
-    new THREE.MeshStandardMaterial({color:0xc9d6e2,roughness:0.35,metalness:0.8}));
+    grenadeMats.lever);
   lever.position.set(0.09,0.14,0); lever.rotation.z=-0.5; grp.add(lever);
-  var lamp=new THREE.Mesh(new THREE.SphereGeometry(0.04,10,8),
+  var pin=new THREE.Mesh(new THREE.TorusGeometry(0.035,0.008,8,20),
+    grenadeMats.lever);
+  pin.position.set(0.075,0.24,0); pin.rotation.y=Math.PI/2; grp.add(pin);
+  var lamp=new THREE.Mesh(new THREE.SphereGeometry(0.04,14,10),
     new THREE.MeshBasicMaterial({color:0xff2d2d}));
   lamp.position.set(0,0.05,0.145); grp.add(lamp);
   grp.userData.lamp=lamp;
@@ -11436,10 +11650,10 @@ var blastPool=[];
 function getBlastFx(){
   var fx=blastPool.pop();
   if(fx) return fx;
-  var fire=new THREE.Mesh(new THREE.SphereGeometry(1,22,16),
+  var fire=new THREE.Mesh(new THREE.SphereGeometry(1,28,20), /* 4.6 high-poly */
     new THREE.MeshBasicMaterial({color:0xfff3c4,transparent:true,opacity:0.95,
       blending:THREE.AdditiveBlending,depthWrite:false}));
-  var ring=new THREE.Mesh(new THREE.RingGeometry(0.82,1,44),
+  var ring=new THREE.Mesh(new THREE.RingGeometry(0.82,1,56), /* 4.6 high-poly */
     new THREE.MeshBasicMaterial({color:0xffc46b,transparent:true,opacity:0.85,
       blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   ring.rotation.x=-Math.PI/2;
@@ -14683,6 +14897,7 @@ function updatePickups(dt){
     p.t+=dt; p.life-=dt;
     p.core.rotation.y+=dt*2.6; p.core.rotation.x+=dt*1.2;
     p.ring.rotation.z+=dt*1.8;
+    if(p.housing) p.housing.rotation.z-=dt*1.1; /* ghaira ulta ghume */
     p.group.position.y=(p.baseY||1.1)+Math.sin(p.t*2.6)*0.14;
     /* aana naram phool ke, jaana naram sikud ke — blink wala jhatka nahi */
     var pScale=easeOut(p.t/0.35)*
