@@ -75,15 +75,16 @@
         11.6  Capture point
         11.7  Map shuru / khatam
         11.8  Map lagana (apply)
+        11.9  Naye DAM ke hisse (kamre, seedhi, railing, model)
      ROOM 12 — MAP: DAM ROOM
         12.1  Mahaul (aasmaan, samundar, pahad)
-        12.2  Deck + railing
-        12.3  Powerhouse building
-        12.4  A / C platform
-        12.5  Uttar lane (pipe + container)
-        12.6  Container / crate cover
-        12.7  Tang galiyara + tower
-        12.8  Lift pad
+        12.2  Deck + level
+        12.3  Left Spawn
+        12.4  North Row + Melee Corridor
+        12.5  Centre Tower + Trench
+        12.6  South Deck + Waterfall
+        12.7  Right Spawn
+        12.8  Backdrop + detailing + pad
      ROOM 13 — GUN MODEL ROOM
         13.1  Gun model banana
         13.2  Haath wali gun (viewmodel)
@@ -1649,7 +1650,7 @@
     <button class="questRow" data-home-info="contracts"><span>Contracts</span><b id="contractCount">0 / 3</b></button>
   </aside>
 
-  <div class="verTag">v4.3</div>
+  <div class="verTag">v4.4</div>
   <div class="loadoutTag" id="homeLoadout">SOLDIER OF FORTUNE · <b>PLASMA RIFLE</b></div>
   <div class="homeBattleTag" id="homeBattleTag"></div>
   <div class="homeBottom">
@@ -2620,7 +2621,7 @@ var MODES=[
 ];
 /* ── SUB-ROOM 06.2 — Map list (MAPS) ── */
 var MAPS=[
- {id:'dam',name:'DAM',desc:'Industrial dam deck — sea on one side, mountains on the other. Yellow-black containers, big pipes, ramps and a high platform.'}
+ {id:'dam',name:'DAM',desc:'The DAM — Left Spawn and Right Spawn, melee corridor, central tower, trench, pylons and a waterfall. Every building can be entered.'}
 ];
 var selMode=0, selMap=0;
 function selectedMode(){ return MODES[selMode]; }
@@ -4182,6 +4183,151 @@ function buildWorldMats(){
       var x=Math.random()*w; g.beginPath(); g.moveTo(x,0); g.lineTo(x+rand(-14,14),h); g.stroke();
     }
   },1,2,1,0);
+  /* Update 4.4 (naya DAM): preview wale rang/texture, aur bareek —
+     cream panel deewaar, bandh ki concrete, peela panel, shutter
+     jaali, grate, hazard patti, andar ki deewaar/floor, baingani. */
+  function creamDraw(g,w,h){
+    g.fillStyle='#d8c9a4'; g.fillRect(0,0,w,h);
+    grime(g,w,h,70,0.13); speckle(g,w,h,2200,0.12);
+    for(var s3=0;s3<34;s3++){ g.fillStyle='rgba(120,102,66,0.13)';
+      g.fillRect(Math.random()*w,Math.random()*h*0.5,2+Math.random()*5,40+Math.random()*130); }
+    g.strokeStyle='rgba(90,78,52,0.55)'; g.lineWidth=3;
+    g.strokeRect(2,2,w-4,h-4);
+    g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2);
+    g.moveTo(w/2,0); g.lineTo(w/2,h); g.stroke();
+    g.fillStyle='rgba(90,78,52,0.8)';
+    [[18,18],[w-18,18],[18,h-18],[w-18,h-18],[w/2,18],[w/2,h-18],
+     [18,h/2],[w-18,h/2]].forEach(function(pt){
+      g.beginPath(); g.arc(pt[0],pt[1],4.5,0,7); g.fill(); });
+    crackLines(g,w,h,3,0.16);
+  }
+  WMAT.cream=texMat(creamDraw,4,2,0.85,0.05);
+  WMAT.creamLong=texMat(creamDraw,20,2,0.85,0.05);
+  WMAT.damWall=texMat(function(g,w,h){
+    g.fillStyle='#cfc0a0'; g.fillRect(0,0,w,h);
+    grime(g,w,h,80,0.15); speckle(g,w,h,3200,0.13);
+    for(var s4=0;s4<52;s4++){ g.fillStyle='rgba(96,84,58,0.16)';
+      g.fillRect(Math.random()*w,Math.random()*h*0.6,3+Math.random()*7,60+Math.random()*180); }
+    g.fillStyle='rgba(96,84,58,0.55)';
+    g.fillRect(0,h*0.24,w,9); g.fillRect(0,h*0.52,w,9); g.fillRect(0,h*0.8,w,9);
+    g.strokeStyle='rgba(96,84,58,0.42)'; g.lineWidth=3;
+    g.beginPath(); g.moveTo(w/2,0); g.lineTo(w/2,h);
+    g.moveTo(w/4,0); g.lineTo(w/4,h); g.moveTo(w*3/4,0); g.lineTo(w*3/4,h); g.stroke();
+    crackLines(g,w,h,5,0.2);
+  },10,3,0.95,0);
+  function yellowPanelDraw(g,w,h){
+    g.fillStyle='#e8a90c'; g.fillRect(0,0,w,h);
+    grime(g,w,h,56,0.16); speckle(g,w,h,1600,0.11);
+    for(var s5=0;s5<22;s5++){ g.strokeStyle='rgba(40,32,10,0.28)'; g.lineWidth=1.6;
+      var sx=Math.random()*w,sy=Math.random()*h;
+      g.beginPath(); g.moveTo(sx,sy);
+      g.lineTo(sx+(Math.random()-0.5)*90,sy+(Math.random()-0.5)*28); g.stroke(); }
+    g.strokeStyle='rgba(30,30,30,0.48)'; g.lineWidth=4;
+    for(var i=0;i<=2;i++){ g.beginPath(); g.moveTo(i*w/2,0); g.lineTo(i*w/2,h); g.stroke(); }
+    g.beginPath(); g.moveTo(0,h*0.42); g.lineTo(w,h*0.42); g.stroke();
+    g.fillStyle='rgba(30,30,30,0.82)';
+    for(var rx=20;rx<w;rx+=42){ g.beginPath(); g.arc(rx,18,4.5,0,7); g.fill();
+      g.beginPath(); g.arc(rx,h*0.42-16,4.5,0,7); g.fill(); }
+    g.fillStyle='rgba(51,51,51,0.9)'; g.fillRect(0,h*0.8,w,h*0.2);
+  }
+  WMAT.yellowPanel=texMat(yellowPanelDraw,3,1.4,0.55,0.28);
+  WMAT.yellowPanelLong=texMat(yellowPanelDraw,14,1.4,0.55,0.28);
+  WMAT.hazard=texMat(function(g,w,h){
+    g.fillStyle='#f5b800'; g.fillRect(0,0,w,h); g.fillStyle='#191919';
+    for(var x=-h;x<w+h;x+=64){ g.beginPath();
+      g.moveTo(x,h); g.lineTo(x+32,h); g.lineTo(x+32+h,0); g.lineTo(x+h,0);
+      g.closePath(); g.fill(); }
+    grime(g,w,h,36,0.18); speckle(g,w,h,500,0.1);
+  },6,1,0.68,0.14,null,256);
+  WMAT.shutter=texMat(function(g,w,h){
+    g.fillStyle='#33373c'; g.fillRect(0,0,w,h);
+    grime(g,w,h,50,0.18); speckle(g,w,h,1200,0.12);
+    for(var y=12;y<h;y+=44){
+      g.fillStyle='#454b52'; g.fillRect(10,y,w-20,27);
+      g.fillStyle='#5a626b'; g.fillRect(10,y,w-20,5);
+      g.fillStyle='rgba(0,0,0,0.4)'; g.fillRect(10,y+24,w-20,3);
+      g.fillStyle='#e8a90c';
+      for(var x=34;x<w-40;x+=56){ g.beginPath();
+        g.moveTo(x,y+21); g.lineTo(x+18,y+5); g.lineTo(x+36,y+21);
+        g.lineTo(x+26,y+21); g.lineTo(x+18,y+13); g.lineTo(x+10,y+21);
+        g.closePath(); g.fill(); }
+    }
+  },3,2,0.6,0.5,null,512);
+  WMAT.grate=texMat(function(g,w,h){
+    g.fillStyle='#4c5258'; g.fillRect(0,0,w,h);
+    for(var y=10;y<h;y+=30)for(var x=10;x<w;x+=30){
+      g.fillStyle='#22262a'; g.fillRect(x,y,17,11);
+      g.fillStyle='#646c74'; g.fillRect(x,y,17,3); }
+    speckle(g,w,h,700,0.12);
+  },5,5,0.8,0.42,null,256);
+  function deckDraw(g,w,h){
+    g.fillStyle='#767c82'; g.fillRect(0,0,w,h);
+    grime(g,w,h,64,0.14); speckle(g,w,h,4200,0.13);
+    for(var s2=0;s2<18;s2++){ g.fillStyle='rgba(40,44,48,0.10)';
+      g.beginPath(); g.ellipse(Math.random()*w,Math.random()*h,
+        22+Math.random()*70,13+Math.random()*38,Math.random()*3,0,7); g.fill(); }
+    crackLines(g,w,h,7,0.24);
+    g.strokeStyle='rgba(38,42,46,0.68)'; g.lineWidth=4;
+    for(var i=0;i<=4;i++){ g.beginPath(); g.moveTo(i*w/4,0); g.lineTo(i*w/4,h); g.stroke();
+      g.beginPath(); g.moveTo(0,i*h/4); g.lineTo(w,i*h/4); g.stroke(); }
+    g.strokeStyle='rgba(255,255,255,0.10)'; g.lineWidth=1.4;
+    for(var j=0;j<=4;j++){ g.beginPath(); g.moveTo(j*w/4+3,0); g.lineTo(j*w/4+3,h); g.stroke(); }
+    g.fillStyle='rgba(30,33,36,0.82)';
+    for(var bx=0;bx<=4;bx++)for(var by=0;by<=4;by++){
+      g.beginPath(); g.arc(bx*w/4,by*h/4,4.6,0,7); g.fill(); }
+  }
+  WMAT.deckFloor=texMat(deckDraw,1,1,0.92,0.06);
+  WMAT.deckBox=texMat(deckDraw,18,10,0.92,0.06);
+  WMAT.interior=texMat(function(g,w,h){
+    g.fillStyle='#c9ced1'; g.fillRect(0,0,w,h);
+    grime(g,w,h,40,0.1); speckle(g,w,h,1500,0.09);
+    g.strokeStyle='rgba(96,104,110,0.5)'; g.lineWidth=2.6;
+    g.strokeRect(2,2,w-4,h-4);
+    g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
+    g.fillStyle='rgba(70,78,84,0.65)'; g.fillRect(0,h-20,w,20);
+  },4,2,0.9,0.04);
+  WMAT.interiorFloor=texMat(function(g,w,h){
+    g.fillStyle='#5d646b'; g.fillRect(0,0,w,h);
+    grime(g,w,h,54,0.16); speckle(g,w,h,2400,0.12);
+    g.strokeStyle='rgba(34,38,42,0.66)'; g.lineWidth=3.4;
+    for(var i=0;i<=2;i++){ g.beginPath(); g.moveTo(i*w/2,0); g.lineTo(i*w/2,h); g.stroke();
+      g.beginPath(); g.moveTo(0,i*h/2); g.lineTo(w,i*h/2); g.stroke(); }
+    g.fillStyle='rgba(240,200,60,0.5)'; g.fillRect(0,h/2-3,w,6);
+  },5,5,0.86,0.16);
+  WMAT.greyWall=texMat(function(g,w,h){
+    g.fillStyle='#8b9096'; g.fillRect(0,0,w,h);
+    grime(g,w,h,58,0.14); speckle(g,w,h,2000,0.11);
+    for(var s6=0;s6<26;s6++){ g.fillStyle='rgba(52,58,64,0.14)';
+      g.fillRect(Math.random()*w,Math.random()*h*0.45,2+Math.random()*5,50+Math.random()*120); }
+    g.strokeStyle='rgba(58,64,70,0.52)'; g.lineWidth=3;
+    g.strokeRect(2,2,w-4,h-4);
+    g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2);
+    g.moveTo(w/2,0); g.lineTo(w/2,h); g.stroke();
+    g.fillStyle='rgba(52,58,64,0.78)';
+    [[16,16],[w-16,16],[16,h-16],[w-16,h-16]].forEach(function(pt){
+      g.beginPath(); g.arc(pt[0],pt[1],4.2,0,7); g.fill(); });
+    crackLines(g,w,h,3,0.15);
+  },4,2,0.86,0.14);
+  WMAT.greyWallLong=texMat(function(g,w,h){
+    g.fillStyle='#8b9096'; g.fillRect(0,0,w,h);
+    grime(g,w,h,58,0.14); speckle(g,w,h,2000,0.11);
+    g.strokeStyle='rgba(58,64,70,0.52)'; g.lineWidth=3;
+    g.strokeRect(2,2,w-4,h-4);
+    g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2);
+    g.moveTo(w/2,0); g.lineTo(w/2,h); g.stroke();
+  },20,2,0.86,0.14);
+  WMAT.steelDark=std(0x2c3036,0.5,0.7);
+  WMAT.steel=std(0x565e66,0.36,0.82);
+  WMAT.silver=std(0xb9c1c8,0.28,0.88);
+  WMAT.blackPanel=std(0x1e2124,0.55,0.45);
+  WMAT.concretePlain=std(0xa8a294,0.95,0);
+  WMAT.doorPanel=std(0x3a4046,0.55,0.5);
+  WMAT.purple=std(0x7b3fa0,0.45,0.3,0x3d1458,0.65);
+  WMAT.purplePipe=std(0x8e4fae,0.4,0.45);
+  WMAT.purpleSign=std(0x8a3ffc,0.5,0.2,0x4a1490,0.55);
+  WMAT.lampGlow=std(0xfff6d8,0.3,0,0xffe9a8,1.5);
+  WMAT.cyanScreen=std(0x9feaff,0.3,0,0x18b7d8,1.4);
+  WMAT.redGlowPanel=std(0x7a1616,0.6,0.1,0xb01a1a,0.9);
 }
 var cloudTex=canvasTex(256,128,function(g,w,h){
   g.clearRect(0,0,w,h);
@@ -4751,15 +4897,21 @@ function mRoad(x,z,len,wid,ry,y){
   buildCtx.group.add(m);
   return m;
 }
-function mBoundary(color){
-  /* khel ki seema: zameen par peeli ring hi kaafi hai — khadi
-     energy deewaar aasmaan mein ajeeb silo jaisi lagti thi */
-  var ring=new THREE.Mesh(new THREE.TorusGeometry(ARENA_R/MAP_SCALE,0.14,8,90),
-    new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.55}));
-  ring.rotation.x=Math.PI/2; ring.position.y=0.22;
-  buildCtx.group.add(ring);
+function mBoundary(minX,minZ,maxX,maxZ,color){
+  /* khel ki seema: deck ke kinare par halki chamakti lakeer */
+  var mat=new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.5});
+  var edges=[[minX,minZ,maxX,minZ],[maxX,minZ,maxX,maxZ],
+             [maxX,maxZ,minX,maxZ],[minX,maxZ,minX,minZ]];
+  var strips=[];
+  edges.forEach(function(e){
+    var len=Math.hypot(e[2]-e[0],e[3]-e[1]);
+    var m=new THREE.Mesh(boxGeo(len,0.07,0.22),mat);
+    m.position.set((e[0]+e[2])/2,1.06,(e[1]+e[3])/2);
+    m.rotation.y=Math.atan2(-(e[3]-e[1]),e[2]-e[0]);
+    buildCtx.group.add(m); strips.push(m);
+  });
   buildCtx.animated.push({fn:function(t){
-    ring.material.opacity=0.42+0.16*Math.sin(t*1.5); }});
+    mat.opacity=0.38+0.16*Math.sin(t*1.5); }});
 }
 function mLiftPad(x,z,y,color){
   /* uchhalne wala pad — main raaston par unchai ka shortcut */
@@ -4951,7 +5103,7 @@ function endMap(def){
   var ctx=buildCtx;
   ctx.pads=buildCtx.pads||[];
   ctx.spawnsBlue=def.spawnsBlue; ctx.spawnsRed=def.spawnsRed;
-  ctx.spawnsFFA=def.spawnsFFA; ctx.env=def.env;
+  ctx.spawnsFFA=def.spawnsFFA; ctx.env=def.env; ctx.bounds=def.bounds||null;
   /* Map ek baar banta hai, phir uska sthir hissa material ke hisaab
      se jud jata hai aur matrix freeze ho jati hai. Har frame sainkadon
      hisso ka hisaab/draw ki jagah mutthi-bhar bade hisse chalte hain.
@@ -4963,7 +5115,7 @@ function endMap(def){
     if(a.objs) a.objs.forEach(function(o){ keepSet.push(o); });
   });
   ctx.points.forEach(function(p){ keepSet.push(p.group); });
-  mergeStatic(ctx.group,{flatten:true,chunk:30,
+  mergeStatic(ctx.group,{flatten:true,chunk:55,
     keep:function(o){ return keepSet.indexOf(o)>=0; },
     keepOriginals:ctx.shootables});
   (function freeze(o,insideKept){
@@ -4992,6 +5144,10 @@ function endMap(def){
   ctx.points.forEach(function(pt){ pt.x*=MAP_SCALE; pt.z*=MAP_SCALE; pt.radius*=MAP_SCALE; });
   (ctx.pads||[]).forEach(function(pd){ pd.x*=MAP_SCALE; pd.z*=MAP_SCALE; });
   (ctx.cullSprites||[]).forEach(function(cs){ cs.x*=MAP_SCALE; cs.z*=MAP_SCALE; });
+  if(ctx.bounds){
+    ctx.bounds={minX:ctx.bounds.minX*MAP_SCALE,maxX:ctx.bounds.maxX*MAP_SCALE,
+      minZ:ctx.bounds.minZ*MAP_SCALE,maxZ:ctx.bounds.maxZ*MAP_SCALE};
+  }
   ctx.animated.forEach(function(an){
     if(an.x!=null) an.x*=MAP_SCALE;
     if(an.z!=null) an.z*=MAP_SCALE;
@@ -5043,31 +5199,519 @@ function applyMap(mapId,modeId){
 }
 
 
+/* ── SUB-ROOM 11.9 — Naye DAM ke hisse (kamre, seedhi, railing, model) ──
+   Update 4.4: approved preview wala DAM. Har kamra andar jaane wala
+   hai — deewarein, bada darwaza, andar ka floor, sheeshe ki khidki,
+   do-manzil walon mein andar ki seedhi. Har dikhne wali cheez ka
+   blocker bilkul usi aakar ka hai: deewaar paar nahi, darwaza khula.
+   Darwaze player (2.2m) se bade hain — sar takraye bina ghus jayega. */
+/* peeli railing: do salakhein + khambhe, blocker bilkul wahi */
+function mRailing(x1,z1,x2,z2,y,mat){
+  var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+  if(len<0.3) return;
+  var ry=Math.atan2(-dz,dx),cx=(x1+x2)/2,cz=(z1+z2)/2;
+  mBox(len,0.09,0.09,mat||WMAT.yellowPaint,cx,y+1.28,cz,
+    {ry:ry,shadow:false,block:true,bw:len,bd:0.18,top:y+1.34,bottom:y,navSkip:true});
+  mBox(len,0.07,0.07,mat||WMAT.yellowPaint,cx,y+0.69,cz,
+    {ry:ry,shadow:false});
+  var n=Math.max(1,Math.round(len/3.4));
+  for(var i=0;i<=n;i++)
+    mBox(0.1,1.3,0.1,WMAT.steelDark,x1+dx*i/n,y+0.65,z1+dz*i/n,{shadow:false});
+}
+/* seedhi/ramp ke side ki tedhi railing + solid blocker */
+function mSlopeRail(x,z,yBase,yTop,dir,len,width){
+  var rise=yTop-yBase;
+  var dv={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[dir];
+  var px=dv[1],pz=-dv[0];
+  [-1,1].forEach(function(side){
+    var off2=side*(width/2-0.09);
+    var bx=x-dv[0]*len/2+px*off2, bz=z-dv[1]*len/2+pz*off2;
+    /* upar wale sirre par rail thodi pehle khatm — landing se
+       side mein nikalne ka rasta khula rahe */
+    var endF=0.86;
+    var tx=bx+dv[0]*len*endF, tz=bz+dv[1]*len*endF;
+    var railTopY=yBase+rise*endF;
+    mPipe(bx,yBase+1.02,bz,tx,railTopY+1.02,tz,0.045,WMAT.yellowPaint,false);
+    var nPost=Math.max(2,Math.round(len/3.2));
+    for(var pi=0;pi<=nPost;pi++){
+      var f=pi/nPost;
+      mBox(0.09,1.05,0.09,WMAT.steelDark,
+        bx+(tx-bx)*f,yBase+rise*endF*f+0.52,bz+(tz-bz)*f,{shadow:false});
+    }
+    var nSeg=Math.max(2,Math.round(len/2.6));
+    for(var si=0;si<nSeg;si++){
+      var f0=si/nSeg, f1=(si+1)/nSeg;
+      var sx0=bx+(tx-bx)*f0, sz0=bz+(tz-bz)*f0;
+      var sx1=bx+(tx-bx)*f1, sz1=bz+(tz-bz)*f1;
+      var segLen=Math.hypot(sx1-sx0,sz1-sz0);
+      var segRy=Math.atan2(-(sz1-sz0),sx1-sx0);
+      addBlocker((sx0+sx1)/2,(sz0+sz1)/2,segLen,0.16,
+        yBase+rise*endF*f1+1.06,yBase+rise*endF*f0-0.05,true,segRy);
+    }
+  });
+}
+/* preview jaisi seedhi: solid kadam, side mein railing (chaaho to).
+   dir = upar ki disha ('n' -z, 's' +z, 'e' +x, 'w' -x).
+   (x,z) seedhi ke beech ka bindu hai, len poori lambai. */
+function mStairsP(x,z,yBase,yTop,dir,len,width,mat,rail){
+  var rise=yTop-yBase;
+  var steps=Math.max(3,Math.round(rise/0.36));
+  var stepRise=rise/steps, run=len/steps;
+  var dv={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[dir];
+  for(var i=0;i<steps;i++){
+    var top=yBase+stepRise*(i+1);
+    var off=-len/2+run*(i+0.5);
+    var cx=x+dv[0]*off, cz=z+dv[1]*off;
+    var horiz=dv[0]!==0;
+    mBox(horiz?run+0.05:width,top-yBase,horiz?width:run+0.05,
+      mat||WMAT.concrete,cx,yBase+(top-yBase)/2,cz,
+      {shoot:true,block:true,top:top,bottom:yBase,shadow:false});
+  }
+  if(rail!==false) mSlopeRail(x,z,yBase,yTop,dir,len,width);
+  return {x:x+dv[0]*len/2,z:z+dv[1]*len/2,y:yTop};
+}
+/* chauda ramp: kadam-dar-kadam solid, upar grate wali satah */
+function mRampP(x,z,yBase,yTop,dir,len,width,mat){
+  var rise=yTop-yBase;
+  var steps=Math.max(4,Math.round(rise/0.34));
+  var stepRise=rise/steps, run=len/steps;
+  var dv={n:[0,-1],s:[0,1],e:[1,0],w:[-1,0]}[dir];
+  for(var i=0;i<steps;i++){
+    var top=yBase+stepRise*(i+1);
+    var off=-len/2+run*(i+0.5);
+    var cx=x+dv[0]*off, cz=z+dv[1]*off;
+    var horiz=dv[0]!==0;
+    mBox(horiz?run+0.05:width,top-yBase,horiz?width:run+0.05,
+      mat||WMAT.grate,cx,yBase+(top-yBase)/2,cz,
+      {shoot:true,block:true,top:top,bottom:yBase,shadow:false});
+  }
+  mSlopeRail(x,z,yBase,yTop,dir,len,width);
+}
+/* deewaar ki kataar: darwaza aur/ya sheeshe ki khidki ke saath.
+   axis 'x' = deewaar x disha mein lambi, 'z' = z disha mein.
+   doorOff = beech se darwaze ka hatna (null = darwaza nahi). */
+function mWallRun(cx,cz,len,h,baseY,axis,mat,doorOff,doorW,doorH,outSign,win){
+  var T=0.68;
+  function seg(off,segLen,y0,y1,m,thick,navSkip){
+    if(segLen<=0.03||y1-y0<=0.03) return;
+    if(axis==='x')
+      mBox(segLen,y1-y0,thick||T,m,cx+off,baseY+(y0+y1)/2,cz,
+        {shoot:true,block:true,top:baseY+y1,bottom:baseY+y0,navSkip:!!navSkip});
+    else
+      mBox(thick||T,y1-y0,segLen,m,cx,baseY+(y0+y1)/2,cz+off,
+        {shoot:true,block:true,top:baseY+y1,bottom:baseY+y0,navSkip:!!navSkip});
+  }
+  if(doorOff!==null&&doorOff!==undefined){
+    var d0=doorOff-doorW/2, d1=doorOff+doorW/2;
+    seg((-len/2+d0)/2,d0+len/2,0,h,mat);
+    seg((d1+len/2)/2,len/2-d1,0,h,mat);
+    seg(doorOff,doorW,doorH,h,mat);
+    /* peeli chaukhat — darwaza door se dikhe */
+    seg(d0-0.16,0.32,0,doorH,WMAT.yellowPaint,T+0.24,true);
+    seg(d1+0.16,0.32,0,doorH,WMAT.yellowPaint,T+0.24,true);
+    seg(doorOff,doorW+0.64,doorH,doorH+0.32,WMAT.yellowPaint,T+0.24,true);
+    /* khula darwaza andar ki deewaar se sata hua (bade gate par nahi) */
+    if(doorW<=5.4){
+      var inw=-outSign*(T/2+0.16);
+      if(axis==='x')
+        mBox(doorW-0.2,doorH-0.14,0.14,WMAT.doorPanel,
+          cx+d0-doorW/2+0.2,baseY+doorH/2,cz+inw,
+          {shoot:true,block:true,top:baseY+doorH-0.07,bottom:baseY+0.07});
+      else
+        mBox(0.14,doorH-0.14,doorW-0.2,WMAT.doorPanel,
+          cx+inw,baseY+doorH/2,cz+d0-doorW/2+0.2,
+          {shoot:true,block:true,top:baseY+doorH-0.07,bottom:baseY+0.07});
+    }
+    if(win){
+      [-1,1].forEach(function(sgn){
+        var cOff=sgn>0?(d1+len/2)/2:(-len/2+d0)/2;
+        var wLen=(sgn>0?len/2-d1:d0+len/2)-1.9;
+        if(wLen>1.9){
+          if(axis==='x')
+            mBox(wLen,1.56,0.16,WMAT.glass,cx+cOff,baseY+2.31,cz+outSign*(T/2+0.03),
+              {shadow:false,block:true,top:baseY+3.09,bottom:baseY+1.53});
+          else
+            mBox(0.16,1.56,wLen,WMAT.glass,cx+outSign*(T/2+0.03),baseY+2.31,cz+cOff,
+              {shadow:false,block:true,top:baseY+3.09,bottom:baseY+1.53});
+        }
+      });
+    }
+  }else if(win){
+    var winTop=Math.min(h-0.88,4.13), winBot=Math.min(1.25,h*0.32);
+    seg(0,len,0,winBot,mat);
+    seg(0,len,winTop,h,mat);
+    seg(0,len,winBot,winTop,WMAT.glass,0.14);
+    var nP=Math.max(2,Math.round(len/5.8));
+    for(var i=0;i<=nP;i++) seg(-len/2+len*i/nP,0.6,winBot,winTop,mat);
+  }else{
+    seg(0,len,0,h,mat);
+  }
+}
+/* andar jaane wala kamra: chaar deewarein, andar ka floor, chhat,
+   chhat-light, darwaze ke bahar chauki. opts: baseY, doorSide,
+   doorOff, doorW, doorH, solid[], roofHole 'E'/'W', floorHole,
+   extraDoor{side,off}, noRoof, noFloor, roofMat, step */
+function mRoom(cx,cz,w,d,h,mat,opts){
+  opts=opts||{};
+  var baseY=opts.baseY||0, side=opts.doorSide||'S';
+  var doorOff=opts.doorOff||0, doorW=opts.doorW||3.42, doorH=opts.doorH||3.38;
+  var solid=opts.solid||[];
+  function winFor(sd){ return solid.indexOf(sd)<0; }
+  if(!opts.noFloor){
+    if(opts.floorHole==='E')
+      mBox(w-4.5,0.23,d-0.54,WMAT.interiorFloor,cx-2.25,baseY+0.11,cz,
+        {shoot:true,block:true,top:baseY+0.23,bottom:baseY});
+    else if(opts.floorHole==='W')
+      mBox(w-4.5,0.23,d-0.54,WMAT.interiorFloor,cx+2.25,baseY+0.11,cz,
+        {shoot:true,block:true,top:baseY+0.23,bottom:baseY});
+    else
+      mBox(w-0.54,0.23,d-0.54,WMAT.interiorFloor,cx,baseY+0.11,cz,
+        {shoot:true,block:true,top:baseY+0.23,bottom:baseY});
+  }
+  function doorFor(sd){
+    if(side===sd) return doorOff;
+    if(opts.extraDoor&&opts.extraDoor.side===sd) return opts.extraDoor.off||0;
+    return null;
+  }
+  mWallRun(cx,cz+d/2-0.34,w,h,baseY,'x',mat,doorFor('S'),doorW,doorH,1,winFor('S'));
+  mWallRun(cx,cz-d/2+0.34,w,h,baseY,'x',mat,doorFor('N'),doorW,doorH,-1,winFor('N'));
+  mWallRun(cx+w/2-0.34,cz,d-1.37,h,baseY,'z',mat,doorFor('E'),doorW,doorH,1,winFor('E'));
+  mWallRun(cx-w/2+0.34,cz,d-1.37,h,baseY,'z',mat,doorFor('W'),doorW,doorH,-1,winFor('W'));
+  if(!opts.noRoof){
+    var rm=opts.roofMat||WMAT.steelDark;
+    if(opts.roofHole==='E'){
+      mBox(w-4.5,0.44,d+1.26,rm,cx-2.25,baseY+h+0.21,cz,
+        {shoot:true,block:true,top:baseY+h+0.43,bottom:baseY+h});
+      mBox(0.32,0.63,d-0.72,WMAT.yellowPaint,cx+w/2-4.5,baseY+h+0.31,cz,
+        {block:false,navSkip:true});
+    }else if(opts.roofHole==='W'){
+      mBox(w-4.5,0.44,d+1.26,rm,cx+2.25,baseY+h+0.21,cz,
+        {shoot:true,block:true,top:baseY+h+0.43,bottom:baseY+h});
+      mBox(0.32,0.63,d-0.72,WMAT.yellowPaint,cx-w/2+4.5,baseY+h+0.31,cz,
+        {block:false,navSkip:true});
+    }else{
+      mBox(w+1.44,0.63,d+1.44,rm,cx,baseY+h+0.31,cz,
+        {shoot:true,block:true,top:baseY+h+0.63,bottom:baseY+h});
+      mBox(w+1.55,0.25,d+1.55,WMAT.yellowPaint,cx,baseY+h+0.03,cz,
+        {block:true,top:baseY+h+0.15,bottom:baseY+h-0.1,navSkip:true});
+    }
+  }
+  /* andar ki chhat-light (emissive patti) */
+  mBox(Math.min(w-4.3,10.8),0.15,0.99,WMAT.lampGlow,cx,baseY+h-0.28,cz,
+    {shadow:false,block:true,top:baseY+h-0.2,bottom:baseY+h-0.35,navSkip:true});
+  if(opts.step!==false){
+    if(side==='S') mBox(doorW+1.8,0.25,1.98,WMAT.concretePlain,cx+doorOff,baseY+0.12,cz+d/2+0.99,
+      {shoot:true,block:true,top:baseY+0.25,bottom:baseY});
+    if(side==='N') mBox(doorW+1.8,0.25,1.98,WMAT.concretePlain,cx+doorOff,baseY+0.12,cz-d/2-0.99,
+      {shoot:true,block:true,top:baseY+0.25,bottom:baseY});
+    if(side==='E') mBox(1.98,0.25,doorW+1.8,WMAT.concretePlain,cx+w/2+0.99,baseY+0.12,cz+doorOff,
+      {shoot:true,block:true,top:baseY+0.25,bottom:baseY});
+    if(side==='W') mBox(1.98,0.25,doorW+1.8,WMAT.concretePlain,cx-w/2-0.99,baseY+0.12,cz+doorOff,
+      {shoot:true,block:true,top:baseY+0.25,bottom:baseY});
+  }
+}
+/* aadha khula shutter gate — neeche se bada khula hissa, player
+   sar takraye bina andar jayega */
+function mOpenShutter(x,z,w,baseY,topY,openH){
+  mBox(w,topY-openH,0.58,WMAT.shutter,x,baseY+(topY+openH)/2,z,
+    {shoot:true,block:true,top:baseY+topY,bottom:baseY+openH});
+  var roller=mCyl(0.61,0.61,w,WMAT.steelDark,x,baseY+topY-0.27,z,
+    {seg:14,block:true,bw:w,bd:1.3,top:baseY+topY+0.34,bottom:baseY+topY-0.88,navSkip:true});
+  roller.rotation.z=Math.PI/2;
+  mBox(0.61,openH,0.9,WMAT.yellowPaint,x-w/2-0.31,baseY+openH/2,z,
+    {shoot:true,block:true,top:baseY+openH,bottom:baseY});
+  mBox(0.61,openH,0.9,WMAT.yellowPaint,x+w/2+0.31,baseY+openH/2,z,
+    {shoot:true,block:true,top:baseY+openH,bottom:baseY});
+  mBox(w+1.26,0.38,0.99,WMAT.yellowPaint,x,baseY+openH+0.15,z,
+    {block:true,top:baseY+openH+0.34,bottom:baseY+openH-0.04,navSkip:true});
+}
+/* kaala X dabba (cover) — preview wala, blocker bilkul wahi */
+function mXCrate(x,z,ry,y){
+  y=y||0;
+  var cs=Math.cos(ry||0),sn=Math.sin(ry||0);
+  function L(lx,ly,lz){ return [x+lx*cs+lz*sn, y+ly, z-lx*sn+lz*cs]; }
+  var main=mBox(11.16,3.0,4.68,WMAT.blackPanel,x,y+1.5,z,
+    {ry:ry||0,shoot:true,block:true,top:y+3.0,bottom:y});
+  var p=L(0,3.03,0);
+  mBox(11.43,0.28,4.95,WMAT.silver,p[0],p[1],p[2],
+    {ry:ry||0,block:true,top:y+3.17,bottom:y+2.89,navSkip:true});
+  p=L(0,0.2,0);
+  mBox(11.43,0.38,4.95,WMAT.steelDark,p[0],p[1],p[2],
+    {ry:ry||0,block:true,top:y+0.39,bottom:y+0.01,navSkip:true});
+  [-1,1].forEach(function(s){
+    [-3.42,0,3.42].forEach(function(px){
+      [0.72,-0.72].forEach(function(rz){
+        var q=L(px,1.56,s*2.41);
+        var d=mBox(4.5,0.38,0.18,WMAT.silver,q[0],q[1],q[2],
+          {ry:ry||0,shadow:false});
+        d.rotateZ(rz);
+      });
+    });
+    var q2=L(0,0.78,s*2.41);
+    mBox(11.34,0.33,0.18,WMAT.yellowPaint,q2[0],q2[1],q2[2],
+      {ry:ry||0,shadow:false});
+    [0.75,-0.75].forEach(function(rx){
+      var q3=L(s*5.65,1.56,0);
+      var e=mBox(0.18,0.38,4.68,WMAT.silver,q3[0],q3[1],q3[2],
+        {ry:ry||0,shadow:false});
+      e.rotateX(rx);
+    });
+  });
+  mContact(x,z,12.4,5.9,y,ry||0);
+  return main;
+}
+/* peela dabba + uska jhund */
+function mYellowCrate(x,z,y,s,ry){
+  s=s||2.25;
+  var m=mBox(s,s*0.72,s,WMAT.yellowPanel,x,y+s*0.36,z,
+    {ry:ry||0,shoot:true,block:true,top:y+s*0.72,bottom:y});
+  mBox(s*1.03,s*0.12,s*1.03,WMAT.steelDark,x,y+s*0.58,z,
+    {ry:ry||0,shadow:false,block:true,top:y+s*0.64,bottom:y+s*0.52,navSkip:true});
+  mBox(s*1.03,s*0.12,s*1.03,WMAT.steelDark,x,y+s*0.15,z,
+    {ry:ry||0,shadow:false,block:true,top:y+s*0.21,bottom:y+s*0.09,navSkip:true});
+  mContact(x,z,s*1.3,s*1.3,y,ry||0);
+  return m;
+}
+function mCrateStack(x,z,ry,y){
+  y=y||0;
+  mYellowCrate(x,z,y,2.34,ry);
+  mYellowCrate(x+2.61,z+0.36,y,2.34,(ry||0)+0.15);
+  mYellowCrate(x+1.26,z,y+1.69,2.25,(ry||0)-0.1);
+}
+/* peeli lamp post */
+function mLampPost(x,z,y,ry){
+  var cs=Math.cos(ry||0),sn=Math.sin(ry||0);
+  mCyl(0.13,0.18,5.75,WMAT.yellowPaint,x,y+2.88,z,
+    {seg:10,block:true,bw:0.44,bd:0.44,top:y+5.75,bottom:y});
+  var ax=x+1.62*cs, az=z-1.62*sn;
+  var arm=mBox(1.9,0.11,0.11,WMAT.yellowPaint,(x+ax)/2,y+5.95,(z+az)/2,
+    {ry:ry||0,shadow:false,block:true,bw:1.9,bd:0.3,top:y+6.05,bottom:y+5.8,navSkip:true});
+  arm.rotateZ(0.18);
+  var hx=x+1.89*cs, hz=z-1.89*sn;
+  mBox(0.99,0.2,0.54,WMAT.steelDark,hx,y+6.13,hz,
+    {ry:ry||0,shadow:false,block:true,top:y+6.23,bottom:y+6.03,navSkip:true});
+  mBox(0.81,0.09,0.4,WMAT.lampGlow,hx,y+6.0,hz,{ry:ry||0,shadow:false});
+  mContact(x,z,1.1,1.1,y,0);
+}
+/* peeli fin deewaar (melee corridor ke saamne) */
+function mFinWall(x1,z1,x2,z2,h,y){
+  y=y||0;
+  var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz),ang=Math.atan2(-dz,dx);
+  var n=Math.floor(len/5.58);
+  for(var i=0;i<=n;i++){
+    var t=n?i/n:0, px=x1+dx*t, pz=z1+dz*t;
+    mBox(0.99,h,3.06,WMAT.yellowPaint,px,y+h/2,pz,
+      {ry:ang,shoot:true,block:true,top:y+h,bottom:y});
+    mBox(0.72,h*1.02,0.9,WMAT.yellowPanel,px,y+h/2,pz,
+      {ry:ang,shadow:false,block:true,top:y+h*1.02,bottom:y,navSkip:true});
+  }
+  mBox(len,0.63,1.08,WMAT.steelDark,(x1+x2)/2,y+h+0.13,(z1+z2)/2,
+    {ry:ang,block:true,top:y+h+0.44,bottom:y+h-0.19,navSkip:true});
+  mBox(len,0.45,1.62,WMAT.greyWall,(x1+x2)/2,y+0.225,(z1+z2)/2,
+    {ry:ang,shoot:true,block:true,top:y+0.45,bottom:y});
+}
+/* board / sign — deewaar se sata, goli lagti hai */
+var signMatCache={};
+function mSign(text,w,h,bg,fg,x,y,z,ry){
+  var key=text+'|'+bg+'|'+fg;
+  var mat=signMatCache[key];
+  if(!mat){
+    var tex=canvasTex(512,160,function(g,gw,gh){
+      g.fillStyle=bg; g.fillRect(0,0,gw,gh);
+      g.strokeStyle=fg; g.lineWidth=7; g.strokeRect(8,8,gw-16,gh-16);
+      g.fillStyle=fg; g.font='900 96px Arial';
+      g.textAlign='center'; g.textBaseline='middle';
+      g.fillText(text,gw/2,gh/2+4);
+      speckle(g,gw,gh,260,0.08);
+    });
+    mat=new THREE.MeshStandardMaterial({map:tex,roughness:0.6,metalness:0.15});
+    signMatCache[key]=mat;
+  }
+  var m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
+  m.position.set(x,y,z); m.rotation.y=ry||0;
+  m.receiveShadow=true;
+  buildCtx.group.add(m); buildCtx.shootables.push(m);
+  return m;
+}
+/* baingani X nishan */
+function mPurpleX(x,y,z,s,ry){
+  [0.78,-0.78].forEach(function(rz){
+    var m=mBox(s,0.69,0.22,WMAT.purpleSign,x,y,z,{ry:ry||0,shadow:false});
+    m.rotateZ(rz);
+  });
+}
+/* jaali mast (radio / tower) — khambhe solid, baaki sajawat */
+function mMast(x,z,yBase,h,s){
+  s=s||2.07;
+  [[-s,-s],[s,-s],[-s,s],[s,s]].forEach(function(o){
+    var topX=x+o[0]*0.32, topZ=z+o[1]*0.32;
+    var leg=mCyl(0.16,0.2,h,WMAT.steelDark,(x+o[0]+topX)/2,yBase+h/2,(z+o[1]+topZ)/2,
+      {seg:8,block:true,bw:0.7,bd:0.7,top:yBase+h,bottom:yBase});
+    leg.rotation.z=Math.atan2(x+o[0]-topX,h);
+    leg.rotation.x=Math.atan2(topZ-(z+o[1]),h);
+  });
+  for(var i=1;i<=6;i++){
+    var yy=yBase+h*i/6, ss=s*(1-0.68*i/6);
+    mBox(ss*2,0.13,0.13,WMAT.steelDark,x,yy,z-ss,{shadow:false});
+    mBox(ss*2,0.13,0.13,WMAT.steelDark,x,yy,z+ss,{shadow:false});
+    mBox(0.13,0.13,ss*2,WMAT.steelDark,x-ss,yy,z,{shadow:false});
+    mBox(0.13,0.13,ss*2,WMAT.steelDark,x+ss,yy,z,{shadow:false});
+  }
+  mCyl(0.11,0.11,3.0,WMAT.steelDark,x,yBase+h+1.5,z,
+    {seg:8,block:true,bw:0.34,bd:0.34,top:yBase+h+3.0,bottom:yBase+h,navSkip:true});
+  mBox(3.42,0.15,0.15,WMAT.steelDark,x,yBase+h+2.0,z,{shadow:false});
+  mBox(0.15,0.15,2.52,WMAT.steelDark,x,yBase+h+1.13,z,{shadow:false});
+  mBox(0.54,0.54,0.54,MAT.redGlow,x,yBase+h+3.06,z,{shadow:false});
+}
+/* barrel ka jhund */
+function mBarrelP(x,z,y,color){
+  var mat=std(color||0x3f6d8c,0.52,0.62);
+  mCyl(0.61,0.61,1.23,mat,x,y+0.61,z,
+    {seg:18,shoot:true,block:true,bw:1.32,bd:1.32,top:y+1.23,bottom:y});
+  [0.32,0.91].forEach(function(ry){
+    var rib=new THREE.Mesh(cachedGeo('tor0.62,0.045,8,26',function(){
+      return new THREE.TorusGeometry(0.62,0.045,8,26); }),WMAT.rust);
+    rib.rotation.x=Math.PI/2; rib.position.set(x,y+ry,z);
+    rib.castShadow=true; buildCtx.group.add(rib);
+  });
+  mContact(x,z,1.7,1.7,y,0);
+}
+function mBarrels(x,z,y){
+  y=y||0;
+  mBarrelP(x,z,y,0xc78d06);
+  mBarrelP(x+1.53,z+0.54,y,0x2c3036);
+  mBarrelP(x+0.72,z-1.35,y,0x4a5058);
+}
+/* console (neeli screen wali machine) */
+function mConsoles(x,y,z,ry,n){
+  n=n||2;
+  var cs=Math.cos(ry||0),sn=Math.sin(ry||0);
+  for(var i=0;i<n;i++){
+    var cx=(i-(n-1)/2)*3.06;
+    var px=x+cx*cs, pz=z-cx*sn;
+    mBox(2.7,1.06,1.26,WMAT.greyWall,px,y+0.56,pz,
+      {ry:ry||0,shoot:true,block:true,top:y+1.09,bottom:y});
+    var sx=px-0.22*sn, sz=pz-0.22*cs;
+    var scr=mBox(2.34,0.81,0.14,WMAT.cyanScreen,sx,y+1.4,sz,
+      {ry:ry||0,shadow:false,block:true,top:y+1.85,bottom:y+1.0,navSkip:true});
+    scr.rotateX(-0.42);
+  }
+}
+/* pipe: do binduon ke beech; seedha (axis) pipe solid hai */
+function mPipe(x1,y1,z1,x2,y2,z2,r,mat,solid){
+  var a=new THREE.Vector3(x1,y1,z1),b=new THREE.Vector3(x2,y2,z2);
+  var len=a.distanceTo(b);
+  var m=new THREE.Mesh(cylGeo(r,r,len,14),mat||WMAT.steel);
+  m.position.copy(a).lerp(b,0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),
+    b.clone().sub(a).normalize());
+  m.castShadow=true; m.receiveShadow=true;
+  buildCtx.group.add(m); buildCtx.shootables.push(m);
+  if(solid){
+    var ry=Math.atan2(-(z2-z1),x2-x1);
+    var horiz=Math.hypot(x2-x1,z2-z1);
+    if(horiz>0.1&&Math.abs(y2-y1)<0.6)
+      addBlocker((x1+x2)/2,(z1+z2)/2,horiz,r*2,
+        Math.max(y1,y2)+r,Math.min(y1,y2)-r,false,ry);
+    else if(horiz<=0.1)
+      addBlockerCirc(x1,z1,r,Math.max(y1,y2),Math.min(y1,y2));
+  }
+  return m;
+}
+/* taar (cable) — sirf dikhawat, uncha hai */
+function mCable(x1,y1,z1,x2,y2,z2,sag){
+  var pts=[],n=20;
+  for(var i=0;i<=n;i++){ var t=i/n;
+    pts.push(new THREE.Vector3(x1+(x2-x1)*t,
+      y1+(y2-y1)*t-Math.sin(t*Math.PI)*(sag||1.5),z1+(z2-z1)*t)); }
+  var line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),
+    cachedMat('cableWire',function(){
+      return new THREE.LineBasicMaterial({color:0x22262b}); }));
+  buildCtx.group.add(line);
+  return line;
+}
+/* Kenney CC0 model (crate/container) — assets/map-*.b64, gzip+base64.
+   Blocker pehle se hai; model load ho to sajawat wala dabba badal
+   jata hai, na ho to haath wala dabba hi rehta hai — map pura. */
+var kenneyTemplates={},kenneyLoading={};
+function loadKenney(key,cb){
+  if(kenneyTemplates[key]){ cb(kenneyTemplates[key]); return; }
+  if(kenneyLoading[key]){ kenneyLoading[key].push(cb); return; }
+  kenneyLoading[key]=[cb];
+  var done=function(tpl){
+    var cbs=kenneyLoading[key]||[]; delete kenneyLoading[key];
+    cbs.forEach(function(f){ try{f(tpl);}catch(e){} });
+  };
+  try{
+    fetch('assets/map-'+key+'.b64').then(function(res){
+      if(!res.ok) throw new Error('model '+res.status);
+      return res.text();
+    }).then(function(txt){
+      var bytes=decodeB64Bytes(txt);
+      var stream=new Blob([bytes]).stream()
+        .pipeThrough(new DecompressionStream('gzip'));
+      return new Response(stream).arrayBuffer();
+    }).then(function(buf){
+      new THREE.GLTFLoader().parse(buf,'',function(g){
+        g.scene.traverse(function(o){
+          if(o.isMesh){ o.castShadow=true; o.receiveShadow=true; }
+        });
+        kenneyTemplates[key]=g.scene;
+        done(g.scene);
+      },function(){ done(null); });
+    }).catch(function(){ done(null); });
+  }catch(e){ done(null); }
+}
+function mKenney(key,x,z,ry,y,sx,sy,sz,fallbackMat){
+  var ctx=buildCtx;
+  var fb=mBox(sx,sy,sz,fallbackMat||WMAT.yellowPanel,x,y+sy/2,z,
+    {ry:ry||0,shoot:true,block:true,top:y+sy,bottom:y});
+  /* model aane par ye dabba chhupega — merge mein mat jodo */
+  buildCtx.animated.push({objs:[fb],fn:function(){}});
+  loadKenney(key,function(tpl){
+    if(!tpl) return;
+    var m=tpl.clone(true);
+    var bb=new THREE.Box3().setFromObject(m);
+    var nw=Math.max(0.01,bb.max.x-bb.min.x),
+        nh=Math.max(0.01,bb.max.y-bb.min.y),
+        nd=Math.max(0.01,bb.max.z-bb.min.z);
+    m.scale.set(sx/nw,sy/nh,sz/nd);
+    m.position.set(x-(bb.min.x+bb.max.x)/2*sx/nw,
+                   y-bb.min.y*sy/nh,
+                   z-(bb.min.z+bb.max.z)/2*sz/nd);
+    var wrap=new THREE.Group();
+    wrap.position.set(x,0,z); wrap.rotation.y=ry||0;
+    m.position.x-=x; m.position.z-=z;
+    wrap.add(m);
+    ctx.group.add(wrap);
+    m.traverse(function(o){ if(o.isMesh) ctx.shootables.push(o); });
+    fb.visible=false;
+  });
+  mContact(x,z,sx*1.25,sz*1.25,y,ry||0);
+  return fb;
+}
+
+
 /* ══════════════════════════════════════════════════════════════════════════
    ROOM 12 — MAP: DAM ROOM
-   Asli DAM map: deck, powerhouse, platform, pipe
-   Sub-room: 12.1 Mahaul (aasmaan, samundar, pahad)  ·  12.2 Deck + railing  ·  12.3 Powerhouse building  ·  12.4 A / C platform  ·  12.5 Uttar lane (pipe + container)  ·  12.6 Container / crate cover  ·  12.7 Tang galiyara + tower  ·  12.8 Lift pad
+   Asli DAM map: dono spawn, beech tower, corridor, waterfall
+   Sub-room: 12.1 Mahaul (aasmaan, samundar, pahad)  ·  12.2 Deck + level  ·  12.3 Left Spawn  ·  12.4 North Row + Melee Corridor  ·  12.5 Centre Tower + Trench  ·  12.6 South Deck + Waterfall  ·  12.7 Right Spawn  ·  12.8 Backdrop + detailing + pad
    NIYAM: is cheez ko theek karna ho to sirf isi room mein haath lagao,
    dusre room ko mat chhedo — tabhi dusri cheez nahi bigdegi.
    ══════════════════════════════════════════════════════════════════════════ */
-/* ================= MAP: DAM (v3.5 — duniya 2x badi) =================
-   Bandh ke upar industrial deck: ek taraf samundar (uttar, -z),
-   dusri taraf pahad (dakshin, +z). Peela-kaala-grey rang, peeli
-   railing, bade pipe, container/crate jinpar chadh sakte ho,
-   ramp + seedhiyan upar platform tak, beech mein tang galiyara.
-   Har dikhne wali cheez solid hai — blocker bilkul usi aakar ka. */
+/* ================= MAP: DAM (Update 4.4 — naya DAM) =================
+   Approved preview wala design bilkul waisa hi: lamba map, baayein
+   Left Spawn (TTR gate), upar lambi building + melee corridor,
+   beech mein Central Tower, trench, pylon + waterfall, daayein
+   Right Spawn (E3/A3 gate, Radio Tower, Sniper building), peeche
+   badi dam deewar, saamne paani. Saare kamre andar jaane wale hain,
+   darwaze bade hain (player 2.2m, darwaza 3.4m uncha, 3.9m chauda).
+   Ground dono taraf utha hua, beech mein neeche, corridor wali
+   side bhi uthi hui — chaudi seedhiyan level jodti hain.
+   Preview ke naap yahan SX/SY se badle jate hain taaki map game ke
+   dayre mein fit ho; design, jagah aur rang bilkul preview wale. */
 mapBuilders.dam=function(){
   beginMap('dam');
-  /* Update 3.5: duniya 2x badi. Deck, powerhouse, A/C platform aur
-     control tower dugne aakar ke, unki jagah bhi dugni doori par,
-     solid blocker bilkul saath dugna — aar-paar wala bug nahi.
-     Container, dabbe, barrier, bade pipe, jumping mat aur lamp
-     bilkul purane aakar ke (sirf nayi jagah par rakhe hain).
-     Faltu box/obstacle hata diye, sirf zaruri cover bacha hai.
-     Khel ki seema aur bot ke raaste ki jaali bhi dugne dayre ki,
-     warna naya hissa pahunch se bahar reh jata. Graphics waisi
-     hi hain jaisi set thi — rang, roshni, texture sab purana,
-     sirf texture ki dohraai dugni taaki bareeki wahi rahe. */
   ARENA_R=136;
   NAV_HALF=140; NAV_N=140;
   if(navG.length!==NAV_N*NAV_N){
@@ -5077,472 +5721,703 @@ mapBuilders.dam=function(){
     navHeap=new Int32Array(NAV_N*NAV_N);
     navHeapF=new Float32Array(NAV_N*NAV_N);
   }
+  /* preview naap -> game naap (chaudaai SX, unchai SY, deck BY par) */
+  var SX=1.8, SY=1.25, BY=1.0, RAISED=1.7;
+  function X(v){ return v*SX; }
+  function Y(v){ return BY+v*SY; }
+  function W(v){ return v*SX; }
+  function H(v){ return v*SY; }
+  function GY(x,z){
+    if(z>20.5) return 0;
+    if(z<-15) return RAISED;
+    if(x<-26||x>28) return RAISED;
+    return 0;
+  }
+  var shiftOff=false;
+  function gS(x,z){ return shiftOff?0:GY(x,z); }
+  var M={
+    floor:WMAT.deckBox, cream:WMAT.cream, creamLong:WMAT.creamLong,
+    dam:WMAT.damWall, yellow:WMAT.yellowPanel, yellowLong:WMAT.yellowPanelLong,
+    yellowPlain:WMAT.yellowPaint, yellowDark:std(0xc78d06,0.55,0.3),
+    steel:WMAT.steel, steelDark:WMAT.steelDark, black:WMAT.blackPanel,
+    silver:WMAT.silver, greyWall:WMAT.greyWall, greyWallLong:WMAT.greyWallLong,
+    greyDark:std(0x4a5058,0.7,0.4), glass:WMAT.glass, hazard:WMAT.hazard,
+    grate:WMAT.grate, shutter:WMAT.shutter, purple:WMAT.purple,
+    purplePipe:WMAT.purplePipe, purpleSign:WMAT.purpleSign,
+    rock:WMAT.rock, hill:cachedMat('hillMat',function(){
+      return new THREE.MeshStandardMaterial({color:0x66796a,roughness:1,flatShading:true}); }),
+    lamp:WMAT.lampGlow, cyan:WMAT.cyanScreen, redGlow:WMAT.redGlowPanel,
+    white:WMAT.whitePaint, concrete:WMAT.concretePlain,
+    interiorFloor:WMAT.interiorFloor, doorPanel:WMAT.doorPanel
+  };
+  function pBox(w,h,d,mat,x,y,z,o){
+    o=o||{};
+    var gy=gS(x,z);
+    return mBox(W(w),H(h),W(d),mat,X(x),Y(y+gy),X(z),
+      {ry:o.ry||0,rx:o.rx,rz:o.rz,shoot:o.shoot!==false,
+       block:!o.nb,navSkip:o.navSkip,shadow:o.shadow,
+       top:Y(y+gy)+H(h)/2,bottom:Y(y+gy)-H(h)/2});
+  }
+  function pCyl(rt,rb,h,mat,x,y,z,o){
+    o=o||{};
+    var gy=gS(x,z);
+    return mCyl(W(rt),W(rb),H(h),mat,X(x),Y(y+gy),X(z),
+      {seg:o.seg||18,shoot:o.shoot!==false,block:!o.nb,
+       bw:o.bw?W(o.bw):W(Math.max(rt,rb)*2),
+       top:Y(y+gy)+H(h)/2,bottom:Y(y+gy)-H(h)/2,
+       navSkip:o.navSkip,shadow:o.shadow});
+  }
+  function pPipe(x1,y1,z1,x2,y2,z2,r,mat,solid){
+    var gy=gS((x1+x2)/2,(z1+z2)/2);
+    return mPipe(X(x1),Y(y1+gy),X(z1),X(x2),Y(y2+gy),X(z2),W(r),mat,solid);
+  }
+  function pCable(x1,y1,z1,x2,y2,z2,sag){
+    mCable(X(x1),Y(y1),X(z1),X(x2),Y(y2),X(z2),H(sag||1.2));
+  }
+  function pStairs(x,z,yBase,yTop,dir,len,width,mat,rail){
+    var gy=gS(x,z);
+    mStairsP(X(x),X(z),Y(yBase+gy),Y(yTop+gy),dir.toLowerCase(),
+      W(len),W(width),mat,rail);
+  }
+  function pRamp(x,z,yBase,yTop,dir,len,width,mat){
+    var gy=gS(x,z);
+    mRampP(X(x),X(z),Y(yBase+gy),Y(yTop+gy),dir.toLowerCase(),
+      W(len),W(width),mat);
+  }
+  function pRailing(x1,z1,x2,z2,y,mat){
+    var gy=gS((x1+x2)/2,(z1+z2)/2);
+    mRailing(X(x1),X(z1),X(x2),X(z2),Y(y+gy),mat);
+  }
+  function pWallRun(cx,cz,len,h,baseY,axis,mat,doorOff,doorW,doorH,outSign,win){
+    var gy=GY(cx,cz);
+    mWallRun(X(cx),X(cz),W(len),H(h),Y(baseY+gy),axis,mat,
+      doorOff===null||doorOff===undefined?null:W(doorOff),
+      W(doorW||1.9),H(doorH||2.7),outSign,win);
+  }
+  function pRoom(cx,cz,w,d,h,mat,opts){
+    opts=opts||{};
+    var gy=GY(cx,cz);
+    var o={baseY:Y((opts.baseY||0)+gy),doorSide:opts.doorSide,
+      doorOff:W(opts.doorOff||0),doorW:W(opts.doorW||1.9),
+      doorH:H(opts.doorH||2.7),solid:opts.solid,
+      roofHole:opts.roofHole,floorHole:opts.floorHole,
+      noRoof:opts.noRoof,noFloor:opts.noFloor,step:opts.step,
+      roofMat:opts.roofMat};
+    if(opts.extraDoor) o.extraDoor={side:opts.extraDoor.side,
+      off:W(opts.extraDoor.off||0)};
+    mRoom(X(cx),X(cz),W(w),W(d),H(h),mat,o);
+  }
+  function pSign(text,w,h,bg,fg,x,y,z,ry){
+    mSign(text,W(w),H(h),bg,fg,X(x),Y(y+gS(x,z)),X(z),ry);
+  }
+  function pXCrate(x,z,ry,y){ return mXCrate(X(x),X(z),ry,Y((y||0)+GY(x,z))); }
+  function pYellowCrate(x,z,y,s,ry){
+    mYellowCrate(X(x),X(z),Y(y+GY(x,z)),W(s||1.25),ry); }
+  function pCrateStack(x,z,ry,y){ mCrateStack(X(x),X(z),ry,Y((y||0)+GY(x,z))); }
+  function pLampPost(x,z,y,ry){ mLampPost(X(x),X(z),Y(y+gS(x,z)),ry); }
+  function pBarrels(x,z,y){ mBarrels(X(x),X(z),Y((y||0)+GY(x,z))); }
+  function pConsoles(x,y,z,ry,n){ mConsoles(X(x),Y(y+GY(x,z)),X(z),ry,n); }
+  function pMast(x,z,yBase,h,s){ mMast(X(x),X(z),Y(yBase+gS(x,z)),H(h),W(s||1.15)); }
+  function pFinWall(x1,z1,x2,z2,h,y){
+    mFinWall(X(x1),X(z1),X(x2),X(z2),H(h),Y((y||0)+GY((x1+x2)/2,(z1+z2)/2))); }
+  function pPurpleX(x,y,z,s,ry){ mPurpleX(X(x),Y(y+GY(x,z)),X(z),W(s),ry); }
+  function pOpenShutter(x,z,w,topY,openH){
+    mOpenShutter(X(x),X(z),W(w),Y(GY(x,z)),H(topY),H(openH)); }
+
 /* ── SUB-ROOM 12.1 — Mahaul (aasmaan, samundar, pahad) ── */
-  /* ---- mahaul: saaf daylight ---- */
-  mSky([[0,'#1c6fc4'],[0.45,'#4aa8e8'],[0.72,'#a8dcf5'],[0.9,'#e6f3e4'],[1,'#d8e8cc']],
+  mSky([[0,'#2a7cc4'],[0.42,'#6db3e6'],[0.72,'#a8d4f0'],[0.9,'#e2f0e2'],[1,'#d8e8cc']],
     {clouds:14,cloudColor:0xffffff,cloudSpeed:0.004,
-     sunSprite:{pos:new THREE.Vector3(190,150,-120),color:0xfff2c0,size:110}});
-  /* dakshin mein door ki ridge: chaudi, neechi, halki neeli-hari —
-     deck dugna hua to pahad bhi dugni doori par, aakar bhi dugna,
-     taaki dikhai waisa hi de jaisa pehle deta tha. */
-  var ridgeMat=texMat(function(g,w,h){
-    g.fillStyle='#5d7268'; g.fillRect(0,0,w,h);
-    for(var i=0;i<90;i++){
-      g.fillStyle='rgba('+(58+Math.random()*40|0)+','+(86+Math.random()*42|0)+','+(70+Math.random()*34|0)+',0.5)';
-      g.beginPath();
-      var x=Math.random()*w,y=Math.random()*h;
-      g.moveTo(x,y); g.lineTo(x+rand(-52,52),y+rand(-14,26)); g.lineTo(x+rand(-34,34),y+rand(16,52));
-      g.closePath(); g.fill();
-    }
-    speckle(g,w,h,1200,0.12);
-  },8,4,0.98,0,{flatShading:true});
-  var ridgeFarMat=std(0x7d99a8,0.98,0);
-  for(var mi=0;mi<11;mi++){
-    var mx=-500+mi*100+rand(-20,20), mz=rand(380,470), mh=rand(92,150), mw=rand(120,180);
-    var mtn=new THREE.Mesh(new THREE.ConeGeometry(mw,mh,9),ridgeMat);
-    mtn.position.set(mx,mh/2-34,mz); mtn.rotation.y=rand(0,3);
-    mtn.scale.set(1.55,1,0.72); /* chaudi ridge, nok-daar shanku nahi */
-    buildCtx.group.add(mtn);
-  }
-  for(var fi2=0;fi2<8;fi2++){
-    var fx2=-540+fi2*154+rand(-26,26), fh=rand(130,196), fw=rand(168,244);
-    var far=new THREE.Mesh(new THREE.ConeGeometry(fw,fh,9),ridgeFarMat);
-    far.position.set(fx2,fh/2-40,rand(510,600)); far.rotation.y=rand(0,3);
-    far.scale.set(1.7,1,0.7);
-    buildCtx.group.add(far);
-  }
-  /* dakshin ghaati (hari zameen, bahut neeche) */
-  var valley=new THREE.Mesh(new THREE.PlaneGeometry(980,520),
-    texMat(function(g,w,h){
-      g.fillStyle='#66755c'; g.fillRect(0,0,w,h);
-      grime(g,w,h,80,0.2); speckle(g,w,h,2400,0.14);
-    },28,28,1,0));
-  valley.rotation.x=-Math.PI/2; valley.position.set(0,-31.6,350);
-  buildCtx.group.add(valley);
-  /* uttar mein samundar */
-  var waterTex=canvasTex(256,256,function(g,w,h){
-    g.fillStyle='#1d7fb8'; g.fillRect(0,0,w,h);
-    for(var i=0;i<240;i++){
-      g.strokeStyle='rgba(255,255,255,'+(0.05+Math.random()*0.22)+')';
+     sunSprite:{pos:new THREE.Vector3(190,150,120),color:0xfff2c0,size:110}});
+  var waterTex=canvasTex(512,512,function(g,w,h){
+    g.fillStyle='#1d5f86'; g.fillRect(0,0,w,h);
+    for(var i=0;i<700;i++){
+      g.strokeStyle=Math.random()<0.5?'rgba(170,220,248,0.5)':'rgba(20,70,105,0.6)';
       g.lineWidth=1+Math.random()*2;
-      var x=Math.random()*w,y=Math.random()*h,len=14+Math.random()*46;
-      g.beginPath(); g.moveTo(x,y);
-      g.quadraticCurveTo(x+len/2,y+rand(-4,4),x+len,y); g.stroke();
+      var yy=Math.random()*h,xx=Math.random()*w,ll=12+Math.random()*42;
+      g.beginPath(); g.moveTo(xx,yy);
+      g.quadraticCurveTo(xx+ll/2,yy-3+Math.random()*6,xx+ll,yy); g.stroke();
     }
-    for(var j=0;j<60;j++){
+    for(var j=0;j<70;j++){
       g.fillStyle='rgba(8,60,100,'+(0.1+Math.random()*0.2)+')';
-      g.beginPath(); g.ellipse(Math.random()*w,Math.random()*h,16+Math.random()*36,4+Math.random()*8,0,0,7); g.fill();
+      g.beginPath(); g.ellipse(Math.random()*w,Math.random()*h,
+        16+Math.random()*36,4+Math.random()*8,0,0,7); g.fill();
     }
   });
   waterTex.wrapS=waterTex.wrapT=THREE.RepeatWrapping;
-  waterTex.repeat.set(40,18);
+  waterTex.repeat.set(30,16);
   waterTex.anisotropy=isSoftwareGL?1:Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  var sea=new THREE.Mesh(new THREE.PlaneGeometry(1020,540),
-    new THREE.MeshPhysicalMaterial({map:waterTex,roughness:0.1,metalness:0.15,
-      transparent:true,opacity:0.95,envMapIntensity:1.5,clearcoat:0.6,clearcoatRoughness:0.15}));
-  sea.rotation.x=-Math.PI/2; sea.position.set(0,-31,-350);
-  buildCtx.group.add(sea);
-  buildCtx.animated.push({objs:[sea],fn:function(t,dt){
-    waterTex.offset.x+=dt*0.01; waterTex.offset.y+=dt*0.0035;
+  var waterMat=new THREE.MeshPhysicalMaterial({map:waterTex,color:0xa8d4ec,
+    roughness:0.14,metalness:0.08,transparent:true,opacity:0.96,
+    envMapIntensity:1.5,clearcoat:0.55,clearcoatRoughness:0.16});
+  shiftOff=true;
+  var water=new THREE.Mesh(new THREE.PlaneGeometry(1500,620),waterMat);
+  water.rotation.x=-Math.PI/2; water.position.set(0,Y(-18.5),430);
+  water.receiveShadow=true; buildCtx.group.add(water);
+  var sea2=new THREE.Mesh(new THREE.PlaneGeometry(620,900),waterMat);
+  sea2.rotation.x=-Math.PI/2; sea2.position.set(-430,Y(-18.5),60);
+  buildCtx.group.add(sea2);
+  var sea3=new THREE.Mesh(new THREE.PlaneGeometry(620,900),waterMat);
+  sea3.rotation.x=-Math.PI/2; sea3.position.set(430,Y(-18.5),60);
+  buildCtx.group.add(sea3);
+  buildCtx.animated.push({objs:[water,sea2,sea3],fn:function(t,dt){
+    waterTex.offset.x+=dt*0.008; waterTex.offset.y+=dt*0.003;
   }});
+  shiftOff=false;
 
-/* ── SUB-ROOM 12.2 — Deck + railing ── */
-  /* ---- bandh ka deck (gol, uncha) + uski deewaar: sab 2x ---- */
-  var deckSide=new THREE.Mesh(
-    new THREE.CylinderGeometry(126,114,34,88,1,true),WMAT.concreteDark);
-  deckSide.position.y=-17; deckSide.receiveShadow=true;
-  buildCtx.group.add(deckSide); buildCtx.shootables.push(deckSide);
-  /* uttar ki taraf buttress fins (bandh ki pehchan) */
-  for(var fi=-6;fi<=6;fi++){
-    var fa=fi*0.105, fx=Math.sin(fa)*121, fz=-Math.cos(fa)*121;
-    mBox(4.4,32,10,WMAT.concrete,fx,-16,fz,{ry:-fa,shoot:true,navSkip:true});
-  }
-  mGround(126,texMat(function(g,w,h){
-    g.fillStyle='#525b64'; g.fillRect(0,0,w,h);
-    grime(g,w,h,44,0.09); speckle(g,w,h,1100,0.08);
-    g.strokeStyle='rgba(66,72,78,0.6)'; g.lineWidth=2;
-    g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2);
-    g.moveTo(w/2,0); g.lineTo(w/2,h); g.stroke();
-    crackLines(g,w,h,3,0.13);
-  },40,40,0.92,0.02),0);
-  /* crest road: purab-paschim main raasta + beech wala, 2x */
-  mRoad(0,4,224,18,Math.PI/2,0);
-  mRoad(0,12,208,16,0,0);
-  for(var lx=-96;lx<=96;lx+=8){
-    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,-6.8,{shadow:false});
-    mBox(3.6,0.03,0.4,WMAT.yellowPaint,lx,0.03,14.8,{shadow:false});
-  }
+/* ── SUB-ROOM 12.2 — Deck + level ── */
+  /* deck ki slab (trench ke liye khula hissa) + upar panel wala floor */
+  shiftOff=true;
+  pBox(70.4,2.2,58,WMAT.concreteDark,-23.8,-1.1,0);
+  pBox(34.4,2.2,58,WMAT.concreteDark,41.8,-1.1,0);
+  pBox(13.2,2.2,39.8,WMAT.concreteDark,18,-1.1,-9.1);
+  pBox(13.2,2.2,8.8,WMAT.concreteDark,18,-1.1,24.6);
+  var deckShape=new THREE.Shape();
+  deckShape.moveTo(X(-59),X(-29)); deckShape.lineTo(X(59),X(-29));
+  deckShape.lineTo(X(59),X(29)); deckShape.lineTo(X(-59),X(29));
+  deckShape.closePath();
+  var trenchHole=new THREE.Path();
+  trenchHole.moveTo(X(11.4),X(-20.2)); trenchHole.lineTo(X(24.6),X(-20.2));
+  trenchHole.lineTo(X(24.6),X(-10.8)); trenchHole.lineTo(X(11.4),X(-10.8));
+  trenchHole.closePath();
+  deckShape.holes.push(trenchHole);
+  var deckTex=WMAT.deckFloor.map.clone();
+  deckTex.wrapS=deckTex.wrapT=THREE.RepeatWrapping;
+  deckTex.repeat.set(1/9,1/9); deckTex.needsUpdate=true;
+  var deckTopMat=new THREE.MeshStandardMaterial({map:deckTex,
+    bumpMap:deckTex,bumpScale:0.035,roughness:0.92,metalness:0.06});
+  var deckTop=new THREE.Mesh(new THREE.ShapeGeometry(deckShape),deckTopMat);
+  deckTop.rotation.x=-Math.PI/2; deckTop.position.y=BY+0.02;
+  deckTop.receiveShadow=true;
+  buildCtx.group.add(deckTop); buildCtx.shootables.push(deckTop);
+  /* dono taraf uthe hue platform aur seedhi/corridor wali uthi side */
+  pBox(33,RAISED,39.5,M.floor,-42.5,RAISED/2,-9.25);
+  pBox(31,RAISED,10,M.floor,-43.5,RAISED/2,15.5);
+  pBox(31,RAISED,49.5,M.floor,43.5,RAISED/2,-4.25);
+  pBox(54,RAISED,14,M.floor,1,RAISED/2,-22);
+  /* sniper building ke neeche ki chauki (building platform se aage hai) */
+  pBox(15,RAISED,11.6,M.concrete,49,RAISED/2,16.6);
+  /* kinaron par hazard patti taaki level saaf dikhe */
+  pBox(0.7,0.14,49.5,M.hazard,-26,RAISED+0.07,-4.25,{nb:true,shadow:false});
+  pBox(0.7,0.14,49.5,M.hazard,28,RAISED+0.07,-4.25,{nb:true,shadow:false});
+  pBox(54,0.14,0.7,M.hazard,1,RAISED+0.07,-15,{nb:true,shadow:false});
+  pBox(31,0.14,0.7,M.hazard,-43.5,RAISED+0.07,20.5,{nb:true,shadow:false});
+  pBox(31,0.14,0.7,M.hazard,43.5,RAISED+0.07,20.5,{nb:true,shadow:false});
+  pBox(118,0.26,1,M.hazard,0,0.13,28.4,{nb:true,shadow:false});
+  /* deck ke kinare ki patti — seema saaf dikhe */
+  pBox(118,0.1,0.8,M.hazard,0,0.05,-28.6,{nb:true,shadow:false});
+  pBox(0.8,0.1,58,M.hazard,-58.6,0.05,0,{nb:true,shadow:false});
+  pBox(0.8,0.1,58,M.hazard,58.6,0.05,0,{nb:true,shadow:false});
+  pBox(0.32,0.06,34,M.yellowPlain,-31,RAISED+0.05,2,{nb:true,shadow:false});
+  pBox(0.32,0.06,34,M.yellowPlain,29,RAISED+0.05,2,{nb:true,shadow:false});
+  pBox(110,0.06,0.32,M.white,0,0.05,19,{nb:true,shadow:false});
+  /* level badalne ki chaudi seedhiyan */
+  pStairs(25.7,4,0,RAISED,'E',4.6,7,M.concrete);
+  pStairs(25.7,-9,0,RAISED,'E',4.6,6,M.concrete);
+  pStairs(-16.2,-12.7,0,RAISED,'N',4.6,5.5,M.concrete);
+  pStairs(5.8,-12.7,0,RAISED,'N',4.6,5.5,M.concrete);
+  pStairs(-35.5,22.8,0,RAISED,'N',4.6,6,M.concrete);
+  pStairs(32.5,22.8,0,RAISED,'N',4.6,6,M.concrete);
+  shiftOff=false;
 
-  /* ---- shared rang / texture: peela-kaala hazard, crate ---- */
-  var hazardMat=texMat(function(g,w,h){
-    g.fillStyle='#f5a800'; g.fillRect(0,0,w,h);
-    g.fillStyle='#191c20';
-    for(var sx=-h;sx<w;sx+=64){
-      g.beginPath();
-      g.moveTo(sx,h); g.lineTo(sx+32,h); g.lineTo(sx+32+h,0); g.lineTo(sx+h,0);
-      g.closePath(); g.fill();
-    }
-    grime(g,w,h,36,0.18); speckle(g,w,h,500,0.1);
-  },2,1,0.65,0.15,null,256);
-  function crateMat(base,frame){
-    return texMat(function(g,w,h){
-      g.fillStyle=base; g.fillRect(0,0,w,h);
-      g.strokeStyle=frame; g.lineWidth=16;
-      g.strokeRect(8,8,w-16,h-16);
-      g.lineWidth=10;
-      g.beginPath(); g.moveTo(10,10); g.lineTo(w-10,h-10);
-      g.moveTo(w-10,10); g.lineTo(10,h-10); g.stroke();
-      grime(g,w,h,44,0.2); speckle(g,w,h,700,0.12);
-    },1,1,0.7,0.2,null,256);
+/* ── SUB-ROOM 12.3 — Left Spawn ── */
+  /* TTR shutter gate building — andar jaane wala, andar se chhat tak seedhi */
+  pRoom(-47.5,-21.5,19,13,6.8,M.cream,
+    {doorSide:'S',doorW:5.5,doorH:4.4,roofHole:'E',solid:['N']});
+  pOpenShutter(-47.5,-14.75,5.5,6.1,4.4);
+  pBox(19.2,1.0,0.3,M.yellow,-47.5,6.25,-14.8,{nb:true});
+  pSign('TTR',5,1.55,'#e8a90c','#222222',-47.5,6.25,-14.58,0);
+  pCrateStack(-52,-24.5,0.1,0.18);
+  pConsoles(-43,0.18,-25,0,2);
+  pBarrels(-53,-18,0.18);
+  pStairs(-39.5,-21.5,0.18,6.95,'N',9,1.9,M.greyDark);
+  pBox(4.5,0.3,1.2,M.greyDark,-40.45,6.8,-26.6); /* seedhi-sirra landing */
+  pRailing(-56.5,-27.6,-38.5,-27.6,7.15);
+  pRailing(-56.5,-15.4,-38.5,-15.4,7.15);
+  /* do-manzil building, paschim kinara — neeche khula, upar kamra */
+  [[-56.5,-11.5],[-56.5,1.5],[-47.5,-11.5],[-47.5,1.5]].forEach(function(p){
+    pBox(0.7,3.9,0.7,M.steelDark,p[0],1.95,p[1]); });
+  pBox(11.2,0.5,15.2,M.yellow,-52,3.65,-5);
+  pRoom(-52,-5,11,15,3.4,M.greyWall,{baseY:3.9,doorSide:'E',doorOff:0});
+  pStairs(-42.75,-5,0,3.9,'W',5.5,3,M.greyDark);
+  pBox(0.9,0.3,3.6,M.greyDark,-45.95,3.75,-5);
+  pPipe(-40.2,1,-6.6,-46,4.9,-6.6,0.055,M.yellowPlain,false);
+  pConsoles(-54.5,4.08,-8.5,Math.PI/2,2);
+  pYellowCrate(-55,-1.5,4.08,1.25,0.2);
+  pRailing(-57,-12.2,-47,-12.2,7.8);
+  pRailing(-47,-12.2,-47,2.2,7.8);
+  pPipe(-50,1.1,-9,-40,1.1,-9,0.42,M.purplePipe,true);
+  pPipe(-50,1.9,-9.8,-41,1.9,-9.8,0.34,M.purplePipe,true);
+  pPipe(-40,1.1,-9,-40,0.3,-9,0.42,M.purplePipe,true);
+  pCrateStack(-43.5,-10.5,0.1);
+  pCrateStack(-38.5,-11,-0.15);
+  /* maidan ke X dabbe: T shape + bagal wala joda + kone ka stack */
+  pXCrate(-41,3.5,0); pXCrate(-41,9.8,Math.PI/2);
+  pYellowCrate(-36.6,6.6,0,1.35,0.2);
+  pXCrate(-28.5,11.5,-0.05);
+  pXCrate(-50,19.5,0); pXCrate(-50,19.5,0,2.55); pXCrate(-42.5,21,0.12);
+  pCrateStack(-54,12,0.3);
+  pBarrels(-35,16.5);
+  /* peela-kaala spawn block — dono manzil andar, andar ki seedhi */
+  pRoom(-33,-5,13,10,3.4,M.yellow,{doorSide:'S',doorOff:-3,roofHole:'E'});
+  pRoom(-33,-5,13,10,3.1,M.greyWall,{baseY:3.75,doorSide:'S',doorOff:2.5,noFloor:true});
+  pStairs(-27.7,-5,0.18,3.75,'N',7,2,M.greyDark);
+  pBox(4.8,0.3,1.2,M.greyDark,-28.8,3.6,-9.1); /* seedhi-sirra landing */
+  pCrateStack(-36,-7.5,0.1,0.18);
+  pConsoles(-33,3.93,-7.5,0,2);
+  pYellowCrate(-37,-2,3.93,1.2,-0.15);
+  pBox(5,0.3,2.2,M.greyDark,-30.5,3.6,1.15);
+  pRailing(-33,2.2,-28,2.2,3.75);
+  pRailing(-28,2.2,-28,0.2,3.75);
+  pBox(0.55,3.4,1.25,M.yellowPlain,-39.2,1.7,0.55);
+  pBox(0.55,3.4,1.25,M.yellowPlain,-26.8,1.7,0.55);
+  pPipe(-38,2.6,-11.5,-28,2.6,-11.5,0.34,M.purplePipe,true);
+  /* bridge deewar: spawn block se samundar wali building tak, darwaza */
+  pBox(1,4.4,7,M.greyWall,-25.8,2.2,3.5);
+  pBox(1,0.8,4.4,M.greyWall,-25.8,4.0,9.2);
+  pBox(1.15,0.55,4.6,M.yellowPlain,-25.8,4.65,9.2);
+  pSign('TTR',2.6,0.8,'#8b9096','#222222',-25.2,4.0,9.2,Math.PI/2);
+  shiftOff=true;
+  pStairs(-24.2,9.2,0,RAISED,'W',3.6,3.6,M.concrete);
+  shiftOff=false;
+  /* samundar wali gol-kone building — dono manzil andar */
+  pRoom(-20,17,15,12,3.7,M.greyWall,{doorSide:'S',doorOff:3,roofHole:'W',extraDoor:{side:'E',off:3}});
+  pRoom(-20,17,15,12,3.5,M.greyWall,{baseY:4.05,doorSide:'S',doorOff:-4,noFloor:true,step:false});
+  shiftOff=true;
+  pStairs(-25.58,17,0.18,4.05,'N',8,1.1,M.greyDark,false);
+  pBox(2.4,0.3,1.2,M.greyDark,-25.58,3.9,12.4); /* seedhi-sirra landing */
+  shiftOff=false;
+  pConsoles(-18,4.23,13.5,0,2);
+  pCrateStack(-22,14.5,0.15,0.18);
+  pBarrels(-14,13,0.18);
+  pBox(15.2,0.8,0.25,M.yellow,-20,2.1,23.05,{nb:true});
+  pBox(15.2,0.8,0.25,M.yellow,-20,2.1,10.95,{nb:true});
+  /* gol kamra (round bay) — khokhla, dakshin-purab se khula darwaza.
+     Deewaar ke hisse solid hain, darwaze ki jagah khuli hai. */
+  var shellMat=cachedMat('bayShell',function(){
+    return new THREE.MeshStandardMaterial({color:0x8b9096,roughness:0.85,
+      metalness:0.15,side:THREE.DoubleSide}); });
+  var shell=new THREE.Mesh(
+    new THREE.CylinderGeometry(W(6),W(6),H(7.55),30,1,true,0.88,Math.PI*2-0.58),
+    shellMat);
+  shell.position.set(X(-13.5),Y(3.77),X(20));
+  shell.castShadow=true; shell.receiveShadow=true;
+  buildCtx.group.add(shell); buildCtx.shootables.push(shell);
+  for(var ba=0;ba<22;ba++){
+    var ang=0.88+0.29+(ba/21)*(Math.PI*2-0.58-0.58);
+    var bx=-13.5+Math.sin(ang)*6, bz=20+Math.cos(ang)*6;
+    /* bay ka jo hissa sea building ke andar hai woh deewaar nahi —
+       dono kamre ek hain, andar rasta band nahi hoga */
+    if(bx>=-12.8)
+      addBlocker(X(bx),X(bz),W(1.75),W(0.5),Y(7.55),Y(0),false,ang);
   }
-  var terraceMat=texMat(function(g,w,h){
-    g.fillStyle='#5b6570'; g.fillRect(0,0,w,h);
-    grime(g,w,h,60,0.16); speckle(g,w,h,1500,0.13);
-    g.strokeStyle='rgba(40,46,52,0.65)'; g.lineWidth=3;
-    g.beginPath(); g.moveTo(0,2); g.lineTo(w,2); g.moveTo(0,h-2); g.lineTo(w,h-2);
-    g.moveTo(2,0); g.lineTo(2,h); g.stroke();
-    crackLines(g,w,h,5,0.3);
-  },12,3,0.92,0.02);
-  var panelMat=texMat(function(g,w,h){
-    g.fillStyle='#3f5468'; g.fillRect(0,0,w,h);
-    for(var x=0;x<w;x+=32){
-      g.fillStyle='rgba(255,255,255,0.10)'; g.fillRect(x,0,3,h);
-      g.fillStyle='rgba(0,0,0,0.28)'; g.fillRect(x+26,0,5,h);
-    }
-    grime(g,w,h,50,0.18); speckle(g,w,h,600,0.1);
-  },16,4,0.55,0.6,null,256);
-  var crateY=crateMat('#e8a812','#8a5c00');
-  var crateB=crateMat('#26292e','#0e1013');
-  var crateG=crateMat('#828b93','#4a5158');
+  var bayRoof=new THREE.Mesh(new THREE.CircleGeometry(W(6.45),30),M.steelDark);
+  bayRoof.rotation.x=-Math.PI/2;
+  bayRoof.position.set(X(-13.5),Y(7.85),X(20));
+  bayRoof.castShadow=true; bayRoof.receiveShadow=true;
+  buildCtx.group.add(bayRoof); buildCtx.shootables.push(bayRoof);
+  addBlockerCirc(X(-13.5),X(20),W(6.45),Y(7.95),Y(7.7));
+  pCyl(6,6,0.24,M.interiorFloor,-13.5,0.12,20,{seg:30});
+  pYellowCrate(-10,16.5,0.12,1.3,0.3);
+  pConsoles(-15.5,0.12,17.5,-Math.PI/2,1);
+  pRailing(-27.4,11.2,-13,11.2,8.05);
+  pRailing(-27.4,11.2,-27.4,22.8,8.05);
+  /* bahar ki seedhi seedha upar wale darwaze tak */
+  pStairs(-24,26.25,0,4.05,'N',3.7,3.4,M.greyDark);
+  pBox(6,0.35,1.3,M.greyDark,-24,3.87,23.75);
+  pRailing(-26.9,24.9,-26.9,23.1,4.05);
+  pRailing(-21.1,24.9,-21.1,23.1,4.05);
+  pLampPost(-36,14,0,-0.6);
+  pLampPost(-45,-1,0,0.8);
 
-  /* peeli railing: do salakhein + khambhe, blocker bilkul wahi.
-     Unchai wahi purani (khiladi ke naap ki), sirf ghaira dugna. */
-  function railRun(x1,z1,x2,z2,y){
-    var dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
-    var ry=Math.atan2(-dz,dx),cx=(x1+x2)/2,cz=(z1+z2)/2;
-    mBox(len,0.09,0.09,WMAT.yellowPaint,cx,y+1.08,cz,{ry:ry,shadow:false});
-    mBox(len,0.07,0.07,WMAT.yellowPaint,cx,y+0.58,cz,{ry:ry,shadow:false});
-    var n=Math.max(1,Math.round(len/2.8));
-    for(var i=0;i<=n;i++){
-      mBox(0.09,1.12,0.09,MAT.darkMetal,
-        x1+dx*i/n,y+0.56,z1+dz*i/n,{shadow:false});
-    }
-    addBlockerRot(cx,cz,len,0.16,ry,y+1.14,y,true);
+/* ── SUB-ROOM 12.4 — North Row + Melee Corridor ── */
+  /* lambi building = andar jaane wala hall (melee corridor) + upar manzil */
+  pBox(51,0.18,8,M.interiorFloor,-10,0.09,-24.6);
+  pWallRun(-10,-28.66,52,5.6,0,'x',M.creamLong,null,0,0,-1,false);
+  pWallRun(-35.8,-24.6,7.7,5.6,0,'z',M.cream,0,2.2,3.2,-1,true);
+  pWallRun(15.8,-24.6,7.7,5.6,0,'z',M.cream,0,2.2,3.2,1,true);
+  [[-36,-19],[-13.5,3],[8.5,16]].forEach(function(seg){
+    var len=seg[1]-seg[0], cx=(seg[0]+seg[1])/2;
+    pWallRun(cx,-20.54,len,5.6,0,'x',M.greyWallLong,null,0,0,1,false);
+    pBox(len*0.82,3.5,0.2,M.shutter,cx,1.85,-20.28,{nb:true});
+    pBox(len,0.5,0.3,M.yellowPlain,cx,5.35,-20.35,{nb:true});
+  });
+  [-19,-13.5,3,8.5].forEach(function(x){
+    pBox(0.4,5.6,0.55,M.yellowPlain,x,2.8,-20.4); });
+  pSign('TTR',4,1.25,'#33373c','#ffffff',-16.2,4.9,-20.2,0);
+  /* upar wali manzil ka floor, purab sirre par seedhi ka khula hissa */
+  pBox(42.5,0.35,8.5,M.greyDark,-14.75,5.77,-24.6);
+  /* darwaze tak landing patti — seedhi wala khula hissa peeche */
+  pBox(7.5,0.35,2.15,M.greyDark,10.25,5.77,-21.4);
+  pRailing(6.5,-22.5,14,-22.5,5.95);
+  pStairs(10.5,-27,0.18,5.95,'W',7.5,2.2,M.greyDark);
+  pRailing(6.5,-25.85,15.5,-25.85,5.95);
+  pRailing(6.5,-25.6,6.5,-22.5,5.95);
+  pWallRun(-10,-28.66,52,2.7,5.95,'x',M.creamLong,null,0,0,-1,false);
+  pWallRun(-35.8,-24.6,7.7,2.7,5.95,'z',M.cream,null,0,0,-1,true);
+  pWallRun(15.8,-24.6,7.7,2.7,5.95,'z',M.cream,null,0,0,1,true);
+  pWallRun(-13,-20.54,46,2.7,5.95,'x',M.creamLong,null,0,0,1,true);
+  pWallRun(15,-20.54,2,2.7,5.95,'x',M.cream,null,0,0,1,false);
+  pBox(4,0.55,0.38,M.cream,12,8.38,-20.54);
+  pBox(0.3,2.2,0.5,M.yellowPlain,10.1,7.05,-20.54);
+  pBox(0.3,2.2,0.5,M.yellowPlain,13.9,7.05,-20.54);
+  pBox(3.6,0.45,1.4,M.concrete,12,6.0,-19.7);
+  pBox(52.8,0.6,9.3,M.steelDark,-10,8.95,-24.6);
+  pBox(52.86,0.22,9.36,M.yellowPlain,-10,8.6,-24.6,{nb:true});
+  for(var fx=-32;fx<=14;fx+=7.5){
+    pBox(0.55,2.2,0.45,M.yellowPlain,fx+3.7,7.9,-20.25,{nb:true});
+    pBox(0.4,1,0.2,M.lamp,fx,5.6,-20.3,{nb:true,shadow:false});
   }
-  /* deck kinare ki poori railing */
-  var railPts=96;
-  for(var ri=0;ri<railPts;ri++){
-    var a1=ri/railPts*Math.PI*2,a2=(ri+1)/railPts*Math.PI*2;
-    railRun(Math.cos(a1)*115,Math.sin(a1)*115,
-            Math.cos(a2)*115,Math.sin(a2)*115,0);
-  }
-  /* hazard barrier (cover) — aakar purana wala hi */
-  function barrier(x,z,ry,y){
-    y=y||0;
-    mBox(3.2,1.05,0.55,hazardMat,x,y+0.58,z,
-      {ry:ry||0,shoot:true,block:true,top:y+1.1,bottom:y});
-    var cs=Math.cos(ry||0),sn=Math.sin(ry||0);
-    [-1.25,1.25].forEach(function(off){
-      mBox(0.5,0.14,0.95,MAT.darkMetal,
-        x+off*cs,y+0.07,z-off*sn,{ry:ry||0,shadow:false});
-    });
-    mContact(x,z,3.7,1.3,y,ry||0);
-  }
-  /* chauda ramp (kadam-dar-kadam solid, side cheek rail ke saath):
-     x0 par zameen, x1 par unchai — pair har jagah satah par.
-     Kadam dugne, taaki har kadam ki unchai purani jitni hi rahe. */
-  function rampX(x0,x1,z,width,rise){
-    var steps=30,depth=(x1-x0)/steps,r=rise/steps;
-    for(var i=0;i<steps;i++){
-      var top=r*(i+1),cx=x0+depth*(i+0.5);
-      mBox(Math.abs(depth)+0.04,top,width,WMAT.concrete,cx,top/2,z,
-        {shoot:true,block:true,top:top,bottom:0,shadow:false});
-      mBox(0.16,0.05,width,hazardMat,
-        x0+depth*(i+0.92),top+0.01,z,{shadow:false});
-    }
-    var dirS=x1>x0?1:-1;
-    [-1,1].forEach(function(side){
-      var ax=x0,az=z+side*(width/2-0.07);
-      var bx=x0-dirS*3.4,bz=z+side*(width/2+2.3);
-      var mx=(ax+bx)/2,mz=(az+bz)/2;
-      var gdx=bx-ax,gdz=bz-az,glen=Math.hypot(gdx,gdz);
-      var gry=Math.atan2(-gdz,gdx);
-      mBox(glen,1.5,0.16,WMAT.concreteDark,mx,0.75,mz,
-        {ry:gry,shoot:true,block:true,top:1.5,bottom:0,navSkip:true,shadow:false});
-      mBox(glen,0.09,0.22,WMAT.yellowPaint,mx,1.545,mz,
-        {ry:gry,block:true,top:1.59,bottom:1.5,navSkip:true,shadow:false});
-      for(var j=0;j<steps;j+=3){
-        var j2=Math.min(j+2,steps-1);
-        var segTop=r*(j2+1),segBot=r*(j+1)-0.06,railTop=segTop+0.95;
-        var cx2=x0+depth*(j+j2+1)/2,segLen=Math.abs(depth)*(j2-j+1);
-        mBox(segLen,railTop-segBot,0.14,WMAT.concreteDark,
-          cx2,(railTop+segBot)/2,z+side*(width/2-0.07),
-          {shoot:true,block:true,top:railTop,bottom:segBot,navSkip:true,shadow:false});
-        mBox(segLen,0.09,0.2,WMAT.yellowPaint,
-          cx2,railTop+0.045,z+side*(width/2-0.07),
-          {block:true,top:railTop+0.09,bottom:railTop,navSkip:true,shadow:false});
-      }
-    });
-  }
-  /* floodlight tower — ye bhi 2x (lamp alag hai, woh purana) */
-  function floodTower(x,z){
-    mBox(3.4,1.6,3.4,WMAT.concreteDark,x,0.8,z,
-      {shoot:true,block:true,top:1.6,bottom:0});
-    mCyl(0.32,0.48,17.2,MAT.darkMetal,x,10.2,z,
-      {seg:10,block:true,bw:1,bd:1,top:18.8,bottom:1.6});
-    mBox(4.4,0.36,0.36,MAT.darkMetal,x,18.6,z,
-      {block:true,top:18.8,bottom:18.4,navSkip:true});
-    [-1.5,0,1.5].forEach(function(off){
-      var head=mBox(1.1,0.8,0.6,MAT.whiteGlow,x+off,18.1,z,
-        {shadow:false,block:true,top:18.5,bottom:17.7,navSkip:true});
-      head.rotation.x=0.5;
-    });
-    mContact(x,z,4.8,4.8,0,0);
-  }
+  pPipe(-35,6.2,-20.1,15,6.2,-20.1,0.2,M.steel,false);
+  /* peeli fin deewaar aage, darwazon ki jagah khuli */
+  pFinWall(-35.5,-19.2,-19,-19.2,4.4);
+  pFinWall(-13.5,-19.2,3,-19.2,4.4);
+  pFinWall(8.5,-19.2,16,-19.2,4.4);
+  /* laal roshni wala hissa + tedha dabba */
+  pBox(5.5,4.6,0.5,M.redGlow,-23.5,2.3,-19.95,{nb:true,shadow:false});
+  var tilt=pXCrate(-23.5,-16.8,0.5); tilt.rotation.z=0.16;
+  pCrateStack(-29,-16.5,0.2);
+  pBarrels(-16.5,-16.8);
+  /* hall ke andar ka saaman */
+  for(var lx=-28;lx<=12;lx+=6.5)
+    pBox(2.6,0.14,1.1,M.lamp,lx,5.4,-24.6,{shadow:false});
+  pCrateStack(-26,-26.5,0.05,0.18);
+  pCrateStack(-2,-26.5,-0.1,0.18);
+  pCrateStack(20,-23.8,0.15);
+  pYellowCrate(-26,-26.5,2.73,1.25,0.1);
+  pBox(6.5,4.4,0.35,M.shutter,-8,2.2,-28.3,{nb:true});
+  pSign('TTR',4,1.25,'#33373c','#ffffff',-16,4.4,-28.35,0);
+  pConsoles(2,0.18,-27,0,2);
+  pBarrels(-32,-22.5,0.18);
+  pPipe(-34,4.9,-27.9,14,4.9,-27.9,0.3,M.purplePipe,true);
+  pConsoles(-18,5.95,-22,Math.PI,2);
+  pCrateStack(-28,-26,0.1,5.95);
+  /* upar wali walkway + seedhi */
+  pBox(48.9,0.5,2.8,M.greyDark,-10.55,6.15,-18.6);
+  pRailing(-34.5,-17.3,13.9,-17.3,6.4);
+  for(var px=-32;px<=14;px+=11.5) pBox(0.5,6.15,0.5,M.steelDark,px,3.07,-17.6);
+  pStairs(18.5,-18.6,0,6.4,'W',8.5,2.8,M.greyDark);
 
-/* ── SUB-ROOM 12.3 — Powerhouse building ── */
-  /* ---- beech mein powerhouse / control building: 2x bada ---- */
-  mBox(48,13.6,20,panelMat,0,6.8,-28,
-    {shoot:true,block:true,bw:48,bd:20,top:13.6});
-  mBox(48.24,1.4,20.24,hazardMat,0,0.7,-28,
-    {shadow:false,block:true,top:1.4,bottom:0,navSkip:true});
-  mBox(50,1,22,WMAT.concreteDark,0,13.7,-28,
-    {shoot:true,block:true,bw:50,bd:22,top:14.2,bottom:13.2});
-  mBox(40,3.2,0.48,WMAT.glass,0,9.4,-17.9,
-    {shadow:false,block:true,top:11,bottom:7.8,navSkip:true});
-  mBox(40,3.2,0.48,WMAT.glass,0,9.4,-38.1,
-    {shadow:false,block:true,top:11,bottom:7.8,navSkip:true});
-  for(var wx=-18;wx<=18;wx+=6){
-    mBox(0.6,3.2,0.6,MAT.darkMetal,wx,9.4,-17.9,{shadow:false});
-    mBox(0.6,3.2,0.6,MAT.darkMetal,wx,9.4,-38.1,{shadow:false});
-  }
-  [-12,12].forEach(function(dx){
-    mBox(5.2,6.8,0.6,MAT.darkMetal,dx,3.4,-17.84,
-      {shoot:true,block:true,top:6.8,bottom:0,navSkip:true});
-    mBox(5.2,0.7,0.68,hazardMat,dx,7.1,-17.84,{shadow:false});
+/* ── SUB-ROOM 12.5 — Centre Tower + Trench ── */
+  var cx=0,cz=-3;
+  /* beech wala kamra — chauki par, seedhi se darwaze tak, andar ki
+     seedhi se upar control room tak. Dono manzil khokhli hain. */
+  pBox(12.6,1.0,11.6,M.concrete,cx,0.5,cz);
+  pRoom(cx,cz,12,11,3.6,M.cream,
+    {baseY:1.0,doorSide:'S',doorOff:-2.5,roofHole:'E'});
+  pRoom(cx,cz,10.5,9.5,2.9,M.greyWall,
+    {baseY:4.95,doorSide:'W',doorOff:1,extraDoor:{side:'E',off:-1},
+     noFloor:true,noRoof:true});
+  pStairs(4.7,cz,1.18,4.95,'N',8,2.2,M.greyDark,false);
+  pBox(4.8,0.3,0.95,M.greyDark,3.7,4.8,cz-4.45); /* seedhi-sirra landing */
+  pRailing(3.5,cz+3.6,5.9,cz+3.6,4.95);
+  pBox(10.7,0.8,0.25,M.yellow,cx,5.35,cz+4.85,{nb:true});
+  pBox(10.7,0.8,0.25,M.yellow,cx,5.35,cz-4.85,{nb:true});
+  pBox(0.25,0.8,9.7,M.yellow,cx+5.35,5.35,cz,{nb:true});
+  pBox(0.25,0.8,9.7,M.yellow,cx-5.35,5.35,cz,{nb:true});
+  pConsoles(cx-4.2,1.18,cz-2,Math.PI/2,2);
+  pCrateStack(cx-3.5,cz-3.8,0.1,1.18);
+  pBarrels(cx+1.5,cz-3.9,1.18);
+  pConsoles(cx-2.6,4.95,cz+3.2,Math.PI,2);
+  pConsoles(cx+1.8,4.95,cz-3.8,0,2);
+  pBox(5.5,0.7,0.15,M.cyan,cx,7.25,cz+4.55,{nb:true,shadow:false});
+  [[-6.2,5.7],[6.2,5.7],[-6.2,-5.7],[6.2,-5.7]].forEach(function(o){
+    pCyl(0.3,0.3,4.6,M.purplePipe,cx+o[0],2.3,cz+o[1],{seg:12}); });
+  /* chhat: overhang slab, machine, jaali mast, spotlight */
+  pBox(13.6,0.5,12.6,M.steelDark,cx,8.35,cz);
+  pBox(13.7,0.28,12.7,M.yellowPlain,cx,8.02,cz,{nb:true});
+  pBox(5.5,1.5,4,M.greyDark,cx-1.5,9.35,cz-1);
+  pCyl(0.85,0.95,1.7,M.steelDark,cx+3.2,9.45,cz-2.4,{seg:14});
+  pCyl(0.7,0.8,1.4,M.greyDark,cx+4.6,9.3,cz-0.6,{seg:14});
+  [[-5.8,5.2],[5.8,5.2],[-5.8,-5.2],[5.8,-5.2]].forEach(function(o){
+    pBox(0.55,0.4,0.55,M.black,cx+o[0],8.85,cz+o[1]);
+    pBox(0.4,0.25,0.1,M.lamp,cx+o[0],8.85,cz+o[1]+(o[1]>0?0.32:-0.32),
+      {nb:true,shadow:false});
   });
-  /* bada DAM board */
-  var signTex=canvasTex(512,128,function(g,w,h){
-    g.fillStyle='#191c20'; g.fillRect(0,0,w,h);
-    g.fillStyle='#f5a800';
-    for(var sx=-h;sx<w;sx+=56){
-      g.beginPath();
-      g.moveTo(sx,h); g.lineTo(sx+20,h); g.lineTo(sx+20+26,h-26); g.lineTo(sx+26,h-26);
-      g.closePath(); g.fill();
-    }
-    g.fillStyle='#ffffff'; g.font='900 74px Arial';
-    g.textAlign='center'; g.textBaseline='middle';
-    g.fillText('DAM',w/2,h/2-12);
-  });
-  var sign=new THREE.Mesh(new THREE.PlaneGeometry(20,5),
-    new THREE.MeshStandardMaterial({map:signTex,roughness:0.6,metalness:0.2}));
-  sign.position.set(0,12,-16.84); buildCtx.group.add(sign);
-  addBlocker(0,-16.84,20,0.32,14.5,9.5,true);
-  /* chhat: dabbe purane aakar ke, chimney dugni, lamp purana */
-  mCrate(-12,-28,2,14.2,crateY); mCrate(12,-32,1.8,14.2,crateB);
-  [-18,18].forEach(function(cx){
-    mCyl(1.7,2.1,6.8,WMAT.concreteDark,cx,17.6,-34,
-      {seg:14,shoot:true,block:true,bw:4.2,bd:4.2,top:21,bottom:14.2});
-    mCyl(1.9,1.9,1.4,hazardMat,cx,20.4,-34,{seg:14,shadow:false});
-    mSteam(cx,21.4,-34,1.6);
-  });
-  mLamp(0,-22,4.4,0xffe6b0,14.2);
-  mFlag(-22,14.2,-36,0x1597ff,1.1);
-  mFlag(22,14.2,-36,0xff8c1a,1.1);
-  railRun(-24.4,-18.4,24.4,-18.4,14.2);
-  /* dono taraf seedhiyan chhat tak + landing (kadam dugne,
-     har kadam ki unchai purani jitni) */
-  [-1,1].forEach(function(side){
-    mStairs(side*30.4,12,0,14.2,38,'n',6.4,WMAT.concrete);
-    mBox(9.2,1,5.6,WMAT.concreteDark,side*27.6,13.7,-27,
-      {shoot:true,block:true,top:14.2,bottom:13.2});
-    mCyl(0.6,0.76,13.2,MAT.darkMetal,side*31.2,6.6,-27.2,
-      {seg:10,block:true,bw:1.6,bd:1.6,top:13.2,bottom:0});
-    railRun(side*32,-29.6,side*32,-24.6,14.2);
-  });
+  pMast(cx,cz-3.4,8.6,8.5,1.0);
+  /* bahar ki seedhiyan aur ramp */
+  pStairs(cx-2.5,cz+9.8,0,1.18,'N',4.6,3.6,M.concrete);
+  pBox(4,0.25,2.1,M.concrete,cx-2.5,1.05,cz+6.4);
+  pStairs(cx-10.1,cz+1,0,4.95,'E',6,3.2,M.greyDark);
+  pBox(1.8,0.3,4.2,M.greyDark,cx-6.2,4.8,cz+1);
+  pRailing(cx-11.8,cz-0.4,cx-6,cz-0.4,5.1);
+  pRamp(cx+10.8,cz-1,0,4.95,'W',5.4,3.6,M.grate);
+  pBox(3.2,0.3,4.2,M.greyDark,cx+6.6,4.8,cz-1);
+  pBox(3.75,0.3,2.2,M.greyDark,cx+3.4,4.8,cz-1); /* darwaze ke andar landing */
+  /* tower ke aas-paas X dabbe */
+  pXCrate(-13.5,7.5,0.08); pXCrate(-13.5,12.8,-0.05);
+  pXCrate(13,-11,0.18); pXCrate(12.5,7,-0.12); pXCrate(-12.5,-12.5,0.1);
+  pXCrate(6.5,13.5,0.4);
+  pCrateStack(-18.5,-8,0.25);
+  pCrateStack(18,-4.5,-0.3);
+  pBarrels(8.5,-8.5);
+  pLampPost(-9,13,0,-0.4);
+  pLampPost(10,12,0,2.6);
+  /* dhansa hua trench / gaddha */
+  var tx=18,tz=15.5;
+  shiftOff=true;
+  pBox(12,0.3,8.6,M.steelDark,tx,-0.95,tz);
+  pBox(3,1.15,0.55,M.concrete,tx-4.5,-0.35,tz-4.1);
+  pBox(3,1.15,0.55,M.concrete,tx+4.5,-0.35,tz-4.1);
+  pBox(12,1.15,0.55,M.concrete,tx,-0.35,tz+4.1);
+  pBox(0.55,1.15,8.6,M.concrete,tx-6,-0.35,tz);
+  pBox(0.55,1.15,8.6,M.concrete,tx+6,-0.35,tz);
+  pBox(3.3,0.85,1,M.concrete,tx-4.65,0.42,tz-4.7);
+  pBox(3.3,0.85,1,M.concrete,tx+4.65,0.42,tz-4.7);
+  pBox(12.6,0.85,1,M.concrete,tx,0.42,tz+4.7);
+  pBox(1,0.85,10.4,M.concrete,tx-6.6,0.42,tz);
+  pBox(1,0.85,10.4,M.concrete,tx+6.6,0.42,tz);
+  pBox(7,0.7,0.8,M.concrete,tx-1,0.35,tz);
+  shiftOff=false;
+  pXCrate(tx-2.5,tz-1.8,0,-0.8);
+  pYellowCrate(tx+3.6,tz+2.2,-0.8,1.35,0.2);
+  pPipe(tx+5.2,0.4,tz-4.4,tx+5.2,0.4,tz+4.4,0.3,M.purplePipe,true);
+  pRamp(tx-4,tz+2.2,-0.8,0.85,'S',3.4,3,M.grate);
+  pStairs(tx,tz-2.6,-0.8,0,'N',4.2,3,M.grate,false);
+  pBox(9.4,0.14,0.6,M.hazard,-2,0.07,14.6,{nb:true,shadow:false});
 
-/* ── SUB-ROOM 12.4 — A / C platform ── */
-  /* ---- A / C unche platform (dono taraf): 2x bade ---- */
-  [-1,1].forEach(function(side){
-    var px=side*76;
-    mTerrace(px,-4,36,32,9,terraceMat);
-    mBox(36.4,1.1,32.4,hazardMat,px,0.56,-4,
-      {shadow:false,block:true,top:1.1,bottom:0,navSkip:true});
-    /* beech se ramp, dakshin se seedhi */
-    rampX(side*40,side*58,-4,14,9);
-    mStairs(px,36.8,0,9,26,'n',8.4,WMAT.concrete);
-    /* kinare ki peeli railing (raaston par khula) */
-    railRun(px-17.4,-19.4,px+17.4,-19.4,9);
-    railRun(px+side*17.4,-19.4,px+side*17.4,11.4,9);
-    railRun(px-17.4,11.4,px-5.2,11.4,9);
-    railRun(px+5.2,11.4,px+17.4,11.4,9);
-    railRun(px-side*17.4,-19.4,px-side*17.4,-11.6,9);
-    railRun(px-side*17.4,3.6,px-side*17.4,11.4,9);
-    /* platform par cover: container/dabba/barrier purane aakar ke */
-    mContainer(px+side*6,-12,0,side<0?'#e8a812':'#26292e',9);
-    mCrate(px-side*10,4.8,2,9,side<0?crateB:crateY);
-    barrier(px-side*3,-16.4,0,9);
-    mFlag(px+side*15.2,9,9.2,side<0?0x1597ff:0xff8c1a,1);
-    mLamp(px-side*15.6,-17.2,4.6,0xffe6b0,9);
+/* ── SUB-ROOM 12.6 — South Deck + Waterfall ── */
+  shiftOff=true;
+  /* dakshin kinara deewaar — sea seedhi ke neeche gap */
+  pBox(33,0.9,1.1,M.concrete,-42.5,0.45,28.2);
+  pBox(81,0.9,1.1,M.concrete,18.5,0.45,28.2);
+  pRailing(-57,28.2,-26,28.2,0.9);
+  pRailing(-22,28.2,-14,28.2,0.9);
+  pRailing(14,28.2,57,28.2,0.9);
+  [-50,-36,-14,8,46,54].forEach(function(x){ pLampPost(x,25.8,0,Math.PI); });
+  /* do unche kaale pylon */
+  [[24,24.5],[37,24.5]].forEach(function(p){
+    var py=pCyl(1.5,2.4,17,M.steelDark,p[0],8.5,p[1],
+      {seg:4,bw:3.4});
+    py.rotation.y=Math.PI/4; py.scale.z=0.52;
+    pBox(4.8,1.2,3.8,M.greyDark,p[0],0.6,p[1]);
+    pBox(4.9,0.55,3.9,M.hazard,p[0],1.45,p[1]);
+    pBox(0.45,2.4,0.3,M.lamp,p[0],13.8,p[1]-1.35,{nb:true,shadow:false});
+    pSign('09',1.6,0.55,'#2c3036','#e8a90c',p[0],5.5,p[1]-1.62,Math.PI);
   });
-
-/* ── SUB-ROOM 12.5 — Uttar lane (pipe + container) ── */
-  /* ---- uttar lane: bade pipe purane aakar ke, sirf lambai
-     deck ke hisaab se, jagah dugni doori par ---- */
-  [-69,-76].forEach(function(pz,pi){
-    var pipe=mCyl(1.15,1.15,180,pi?WMAT.rust:WMAT.metalPanel,0,2.3,pz,
-      {seg:20,shoot:true});
-    pipe.rotation.z=Math.PI/2;
-    for(var bx=-81;bx<=81;bx+=9){
-      var band=mCyl(1.24,1.24,0.55,hazardMat,bx,2.3,pz,{seg:20,shadow:false});
-      band.rotation.z=Math.PI/2;
-      mBox(0.55,1.5,0.55,MAT.darkMetal,bx,0.75,pz,
-        {block:true,top:1.5,bottom:0,navSkip:true});
-    }
-    for(var sx2=-77;sx2<=77;sx2+=11)
-      addBlocker(sx2,pz,11,2.4,3.45,1.15);
-    [-90,90].forEach(function(ex){
-      var cap=mSph(1.15,WMAT.rust,ex,2.3,pz,{seg:16});
-      addBlockerCirc(ex,pz,1.2,3.45,1.15);
-    });
+  pCable(24,16.6,24.5,37,16.6,24.5,1.6);
+  pCable(24,16.6,24.5,0,16.2,-6.4,2.2);
+  pCable(37,16.6,24.5,43,21.2,1,1.8);
+  /* waterfall ke peeche dam ki deewaar + buttress 02 / 03 */
+  pBox(46,26,4,M.dam,30.5,-7,38,{nb:true});
+  [[16,'03'],[30.5,''],[45,'02']].forEach(function(b){
+    var bt=pBox(6,24,5,M.concrete,b[0],-6,35.2,{nb:true});
+    bt.rotation.x=0.1;
+    if(b[1]) pSign(b[1],4.4,1.5,'#a8a294','#f5ead0',b[0],3.8,32.55,Math.PI);
   });
-  /* powerhouse se pipe tak upar wale pipe (sar ke upar) */
-  [-16,16].forEach(function(px2){
-    var bp=mCyl(0.7,0.7,32,WMAT.rust,px2,5.6,-53,{seg:16,shoot:true});
-    bp.rotation.x=Math.PI/2;
-    addBlocker(px2,-53,1.5,32,6.3,4.9,true);
-    mCyl(0.28,0.36,4.9,MAT.darkMetal,px2,2.45,-53.5,
-      {seg:10,block:true,bw:0.75,bd:0.75,top:4.9,bottom:0});
-    var valve=new THREE.Mesh(cachedGeo('tor0.55,0.09,8,24',function(){
-      return new THREE.TorusGeometry(0.55,0.09,8,24); }),WMAT.yellowPaint);
-    valve.position.set(px2,2.2,-52.7); valve.castShadow=true;
-    buildCtx.group.add(valve);
-    addBlocker(px2,-52.95,1.2,0.9,2.8,1.85,true);
-  });
-  /* spillway gate + girta paani (uttar beech): gate 2x bada */
-  mBox(24,6,3.2,WMAT.metalPanel,0,3,-110,
-    {shoot:true,block:true,top:6,bottom:0});
-  mBox(24.4,1,3.6,hazardMat,0,6.4,-110,
-    {block:true,top:6.9,bottom:5.9,navSkip:true});
-  [-8,0,8].forEach(function(gx){
-    mBox(5.2,4.4,0.6,MAT.darkMetal,gx,2.8,-108.2,
-      {shadow:false,block:true,top:5,bottom:0.6,navSkip:true});
-  });
-  var fallTex=canvasTex(128,256,function(g,w,h){
-    g.clearRect(0,0,w,h);
-    for(var i=0;i<90;i++){
-      var x=Math.random()*w;
-      g.strokeStyle='rgba(255,255,255,'+(0.14+Math.random()*0.5)+')';
-      g.lineWidth=1+Math.random()*2.6;
-      g.beginPath(); g.moveTo(x,Math.random()*h*0.4);
-      g.lineTo(x+rand(-3,3),h*(0.55+Math.random()*0.45)); g.stroke();
+  var fallsTex=canvasTex(512,1024,function(g,w,h){
+    g.fillStyle='#b9d9e8'; g.fillRect(0,0,w,h);
+    for(var i=0;i<1100;i++){
+      var xx=Math.random()*w;
+      g.strokeStyle=Math.random()<0.55?'rgba(255,255,255,0.75)':'rgba(90,150,185,0.6)';
+      g.lineWidth=1+Math.random()*3;
+      g.beginPath(); g.moveTo(xx,Math.random()*h*0.4);
+      g.lineTo(xx+(Math.random()-0.5)*8,h); g.stroke();
     }
   });
-  fallTex.wrapS=fallTex.wrapT=THREE.RepeatWrapping;
-  fallTex.repeat.set(6,4);
-  var fallMat=new THREE.MeshBasicMaterial({map:fallTex,color:0xd8f4ff,
-    transparent:true,opacity:0.6,depthWrite:false,side:THREE.DoubleSide});
-  var fall=new THREE.Mesh(new THREE.PlaneGeometry(22,32),fallMat);
-  fall.position.set(0,-15.2,-123); fall.rotation.x=0.06;
-  buildCtx.group.add(fall);
-  var foam=mSph(8.4,std(0xeaf7ff,0.7,0),0,-30.2,-128,
-    {scale:[1.5,0.2,1],shadow:false});
-  buildCtx.animated.push({objs:[fall,foam],x:0,z:-120,dist:220,fn:function(t,dt){
-    fallTex.offset.y-=dt*1.4;
-    fallMat.opacity=0.52+0.12*Math.sin(t*7);
-    foam.scale.set(1.5+Math.sin(t*3.1)*0.1,0.2,1+Math.cos(t*2.7)*0.1);
+  fallsTex.wrapS=fallsTex.wrapT=THREE.RepeatWrapping;
+  fallsTex.repeat.set(2,2);
+  var fallsMat=new THREE.MeshStandardMaterial({map:fallsTex,roughness:0.25,
+    metalness:0,transparent:true,opacity:0.94,
+    emissive:0x39596b,emissiveIntensity:0.35,side:THREE.DoubleSide});
+  var falls=new THREE.Mesh(new THREE.PlaneGeometry(W(11.5),H(25)),fallsMat);
+  falls.position.set(X(30.5),Y(-5.5),X(40.8)); falls.rotation.x=-0.06;
+  buildCtx.group.add(falls);
+  pBox(13,1.4,3,M.white,30.5,-17.6,41.2,{nb:true,shadow:false});
+  buildCtx.animated.push({objs:[falls],x:X(30.5),z:X(40),dist:260,fn:function(t,dt){
+    fallsTex.offset.y-=dt*0.55;
+    fallsMat.opacity=0.9+0.05*Math.sin(t*7);
   }});
-
-/* ── SUB-ROOM 12.6 — Container / crate cover ── */
-  /* ---- container / dabba / barrier cover: aakar purana,
-     jagah dugni doori par, faltu wale hata diye — sirf zaruri ---- */
-  [-1,1].forEach(function(side){
-    /* uttar lane ke stacked container + chadhne ka ek dabba */
-    mContainer(side*48,-50,0,side<0?'#e8a812':'#26292e');
-    mContainer(side*48,-50,0,side<0?'#26292e':'#e8a812',2.7);
-    mCrate(side*37.2,-50,2.4,0,crateG);
-    /* dakshin lane ka container */
-    mContainer(side*36,34,Math.PI/2,side<0?'#26292e':'#e8a812');
-    /* spawn ke paas cover */
-    mContainer(side*98,24,0,'#e8a812');
-    mContainer(side*98,-30,0,'#26292e');
-    /* zaruri barrier, baaki kataar hata di */
-    barrier(side*22,6,0);
-    barrier(side*44,17,Math.PI/2);
-    barrier(side*28,-61,0);
-    /* floodlight (2x) + lamp (purana aakar) */
-    floodTower(side*54,-36);
-    floodTower(side*54,46);
-    mLamp(side*42,20,5.2,0xffe6b0);
-    mLamp(side*68,-28,5.2,0xffe6b0);
-    mLamp(side*16,38,5.2,0xffe6b0);
-    /* do barrel, bas — cone aur dabbon ke dher hata diye */
-    mBarrel(side*26,-16,0,0xe8a812);
-    mBarrel(side*60,36,0,0x828b93);
-    mFlag(side*109,0,0,side<0?0x1597ff:0xff8c1a,1.2);
+  /* waterfall ke upar gantry bridge + jaali mast */
+  pBox(30,0.8,2.6,M.steelDark,30.5,8.2,40.2,{nb:true});
+  pBox(30,0.35,0.35,M.yellowPlain,30.5,9.5,39.1,{nb:true});
+  for(var gx=17;gx<=44;gx+=4.5) pBox(0.35,1.6,0.35,M.steelDark,gx,9,39.1,{nb:true});
+  pMast(20,31.5,0,13,1.2);
+  /* kinare ke neeche deewaar */
+  pBox(118,17,3.5,M.dam,0,-10,30.5,{nb:true});
+  for(var bx=-52;bx<=52;bx+=13) pBox(3,17,2.4,M.greyDark,bx,-10,32.4,{nb:true});
+  [[-108,58,18,13],[-140,96,26,18],[104,66,16,11],[150,110,24,16]].forEach(function(a){
+    var mtn=new THREE.Mesh(new THREE.ConeGeometry(W(a[2]),H(a[3]),8),M.rock);
+    mtn.position.set(X(a[0]),Y(a[3]/2-18),X(a[1]));
+    mtn.rotation.y=Math.random()*3;
+    buildCtx.group.add(mtn);
   });
-  barrier(0,31,0); barrier(0,-46,0);
+  shiftOff=false;
 
-/* ── SUB-ROOM 12.7 — Tang galiyara + tower ── */
-  /* ---- tang galiyara (beech-dakshin) + control tower 2x ---- */
-  mContainer(-3.6,50,Math.PI/2,'#e8a812');
-  mContainer(3.6,50,Math.PI/2,'#26292e');
-  /* tower: shareer, cabin, chhat — sab dugna, blocker saath */
-  mBox(14,13.4,14,WMAT.concrete,0,6.7,76,
-    {shoot:true,block:true,bw:14,bd:14,top:13.4});
-  mBox(14.24,1.2,14.24,hazardMat,0,0.6,76,
-    {shadow:false,block:true,top:1.2,bottom:0,navSkip:true});
-  mBox(15.2,1,15.2,WMAT.concreteDark,0,13.6,76,
-    {shoot:true,block:true,bw:15.2,bd:15.2,top:14.1,bottom:13.1});
-  mBox(8,4.6,8,WMAT.metalPanel,-2,16.4,76,
-    {shoot:true,block:true,bw:8,bd:8,top:18.7,bottom:14.1});
-  mBox(8.4,2.2,8.4,WMAT.glass,-2,17.4,76,
-    {shadow:false,block:true,top:18.5,bottom:16.3,navSkip:true});
-  mBox(9,0.7,9,WMAT.concreteDark,-2,19,76,
-    {shoot:true,block:true,top:19.35,bottom:18.65});
-  mCyl(0.1,0.16,6.8,MAT.darkMetal,-2,22.8,76,
-    {seg:8,block:true,bw:0.4,bd:0.4,top:26.2,bottom:19.35,navSkip:true});
-  mSph(0.32,MAT.redGlow,-2,26.4,76,{shadow:false,seg:10});
-  mBox(4.4,6.4,0.6,MAT.darkMetal,0,3.2,68.8,
-    {shoot:true,block:true,top:6.4,bottom:0,navSkip:true});
-  mCrate(4.4,81,1.6,14.1,crateY);
-  railRun(-7.2,68.8,7.2,68.8,14.1);
-  railRun(-7.2,83.2,7.2,83.2,14.1);
-  railRun(-7.2,68.8,-7.2,83.2,14.1);
-  /* tower ki seedhi (purab side) + walkway chhat tak */
-  mStairs(14.8,90,0,14.1,38,'n',6.4,WMAT.concrete);
-  mBox(8.8,1,18,WMAT.concreteDark,10.8,13.6,63,
-    {shoot:true,block:true,top:14.1,bottom:13.1});
-  [[8.4,57],[13.2,69]].forEach(function(p){
-    mCyl(0.64,0.84,13.1,MAT.darkMetal,p[0],6.55,p[1],
-      {seg:10,block:true,bw:1.7,bd:1.7,top:13.1,bottom:0});
+/* ── SUB-ROOM 12.7 — Right Spawn ── */
+  /* baingani X wala bada hall — E3/A3 shutter aadhe khule, andar
+     mezzanine manzil seedhi se */
+  pBox(33,0.18,7.4,M.interiorFloor,39,0.09,-24.8);
+  pWallRun(39,-28.61,34,8.2,0,'x',M.greyWallLong,null,0,0,-1,false);
+  pWallRun(22.19,-24.8,7.2,8.2,0,'z',M.greyWall,0,2.2,3.2,-1,true);
+  pWallRun(55.81,-24.8,7.2,8.2,0,'z',M.greyWall,null,0,0,1,true);
+  [[22,31],[38,41.75],[52.25,56]].forEach(function(seg){
+    var len=seg[1]-seg[0], cx2=(seg[0]+seg[1])/2;
+    pWallRun(cx2,-20.99,len,8.2,0,'x',M.greyWallLong,null,0,0,1,false);
+    pBox(len,1.15,0.25,M.purple,cx2,1.6,-20.72,{nb:true});
   });
-  railRun(15,54.4,15,71.6,14.1);
-  mLamp(-16,66,5.2,0xffe6b0);
-  mLamp(22,76,5.2,0xffe6b0);
+  pBox(7,2.6,0.38,M.greyWall,34.5,6.9,-20.99);
+  pBox(10.5,2.6,0.38,M.greyWall,47,6.9,-20.99);
+  pPurpleX(26.5,5.6,-20.7,3.6,0);
+  pPurpleX(39.9,5.6,-20.7,3.2,0);
+  pPurpleX(54.1,5.6,-20.7,3.2,0);
+  for(var ex=25;ex<=53;ex+=7)
+    pBox(0.4,1,0.2,M.lamp,ex,7.6,-20.72,{nb:true,shadow:false});
+  pOpenShutter(34.5,-20.85,7,5.6,3.9);
+  pOpenShutter(47,-20.85,10.5,5.6,4.1);
+  pBox(8,1.8,0.45,M.purpleSign,34.5,6.9,-20.7,{nb:true});
+  pSign('A3',4.6,1.6,'#8a3ffc','#ffffff',34.5,6.9,-20.42,0);
+  pBox(11.5,2.1,0.45,M.purpleSign,47,6.95,-20.7,{nb:true});
+  pSign('E3',6,1.9,'#8a3ffc','#ffffff',47,6.95,-20.42,0);
+  pPipe(24,7.6,-20.3,55,7.6,-20.3,0.24,M.purplePipe,true);
+  pBox(34.8,0.7,8.8,M.steelDark,39,8.55,-24.8);
+  /* hall ke andar: mezzanine, seedhi, dabbe, console, light */
+  /* mezzanine slab — seedhi ke upar notch, sir na takraye */
+  pBox(25.9,0.35,3.6,M.greyDark,42.55,4.35,-26.9);
+  pBox(7.1,0.35,2.1,M.greyDark,26.05,4.35,-27.65);
+  pRailing(29.6,-25.1,55,-25.1,4.52);
+  pRailing(29.6,-26.6,29.6,-25.1,4.52);
+  pStairs(28.5,-24.2,0.18,4.52,'N',4.6,2.2,M.greyDark);
+  pCrateStack(30,-26.8,0.1,0.18);
+  pCrateStack(50,-26.8,-0.1,0.18);
+  pConsoles(40,0.18,-27.2,0,3);
+  pBarrels(53,-22.5,0.18);
+  pCrateStack(45,-27,0.15,4.52);
+  pConsoles(34,4.52,-27.4,0,2);
+  for(var ex2=26;ex2<=52;ex2+=6.5)
+    pBox(2.6,0.14,1.1,M.lamp,ex2,7.95,-24.8,{shadow:false});
+  pPipe(24,6.8,-27.9,54,6.8,-27.9,0.3,M.purplePipe,true);
+  pLampPost(26,-17.5,0,Math.PI/2);
+  pLampPost(44,-17.5,0,Math.PI/2);
+  /* upar wali walkway + seedhi */
+  /* walkway slab — seedhi ke upar notch + landing, sir na takraye */
+  pBox(19.6,0.5,2.8,M.greyDark,34.8,6.15,-18.2);
+  pBox(7.6,0.5,2.8,M.greyDark,51.2,6.15,-18.2);
+  pBox(2.8,0.5,2.0,M.greyDark,46,6.15,-18.6);
+  pRailing(25.5,-16.9,44.6,-16.9,6.4);
+  pRailing(47.4,-16.9,54.5,-16.9,6.4);
+  for(var px2=27;px2<=53;px2+=8.5) pBox(0.5,6.15,0.5,M.steelDark,px2,3.07,-17.2);
+  pStairs(46,-13,0,6.4,'N',8.5,2.8,M.greyDark);
+  /* radio tower: andar jaane wala cabin + chhat par jaali mast */
+  pRoom(43,1,6.4,5.4,3.4,M.greyWall,{doorSide:'S',doorOff:-1.5});
+  pConsoles(44.5,0.18,-0.6,0,2);
+  pYellowCrate(40.4,0.1,0.18,1.1,0.2);
+  pBox(3.4,1.1,2.6,M.greyDark,44.6,4.45,-0.4);
+  pBox(1.8,1.2,0.15,M.cyan,43,2.4,3.78,{nb:true,shadow:false});
+  pConsoles(39.8,0,4.6,Math.PI,2);
+  pMast(43,1,3.9,13.5,1.5);
+  [[37.5,-3.5],[48.5,-3.5],[37.5,5.5],[48.5,5.5]].forEach(function(p){
+    pCyl(0.32,0.38,5.6,M.yellowPlain,p[0],2.8,p[1],{seg:12}); });
+  pXCrate(35.5,-7,0.15); pXCrate(35.5,-7,0.15,2.55);
+  pCrateStack(50,-8,-0.2);
+  pBarrels(38,9.5);
+  /* sniper wali building — dono manzil andar, andar + bahar seedhi */
+  pRoom(49,16.5,14,11,3.6,M.cream,{doorSide:'S',doorOff:-3.5,roofHole:'E'});
+  pRoom(49,16.5,14,11,3.1,M.greyWall,{baseY:3.95,doorSide:'W',doorOff:0,noFloor:true,step:false});
+  pStairs(54.7,16.5,0.18,3.95,'N',8,2,M.greyDark);
+  pBox(4.9,0.3,1.2,M.greyDark,53.75,3.8,11.9); /* seedhi-sirra landing */
+  pConsoles(52,3.95,13.2,Math.PI,2);
+  pCrateStack(45,19.5,0.1,0.18);
+  pBarrels(52,20,0.18);
+  pBox(14.2,0.8,0.25,M.yellow,49,4.35,22.05,{nb:true});
+  pBox(14.2,0.8,0.25,M.yellow,49,4.35,10.95,{nb:true});
+  pStairs(39.5,16.5,0,3.95,'E',5,3.2,M.grate);
+    pRailing(42.2,11.2,55.8,11.2,7.55);
+  pRailing(55.8,11.2,55.8,21.8,7.55);
+  pCrateStack(53,6.5,0.3);
+  pYellowCrate(56,9.5,0,1.4,0.1);
+  pLampPost(33,11,0,-2.2);
+  pLampPost(54,-13,0,2.4);
 
-/* ── SUB-ROOM 12.8 — Lift pad ── */
-  /* jumping mat purane aakar ka, jagah dugni doori par */
-  mLiftPad(0,-55,0,0xffb300);
-  mLiftPad(-40,54,0,0x00c8ff);
-  mLiftPad(40,54,0,0x00c8ff);
-  mBirds(6,80,168,0x2c3a44);
-  mBoundary(0xffc400);
+/* ── SUB-ROOM 12.8 — Backdrop + detailing + pad ── */
+  /* peeche badi golai wali dam deewaar + pahadi */
+  shiftOff=true;
+  var segs=15;
+  for(var i=0;i<segs;i++){
+    var t=(i/(segs-1)-0.5), wx=18+t*210, wz=-56-(1-Math.abs(t)*2)*8;
+    var segM=pBox(16.2,31,3.4,M.dam,wx,13.5,wz,{nb:true});
+    segM.rotation.y=t*0.55;
+    var cap=pBox(16.2,1.1,4.1,M.greyDark,wx,29.4,wz,{nb:true});
+    cap.rotation.y=t*0.55;
+    if(i%2===0){
+      var bt2=pBox(3.2,24,3,M.concrete,wx,10,wz+3.4,{nb:true});
+      bt2.rotation.y=t*0.55;
+    }
+  }
+  pBox(96,0.6,3.4,M.greyDark,26,17.5,-52.8,{nb:true});
+  pRailing(-20,-51.3,72,-51.3,17.8);
+  pSign('31',5.5,1.9,'#cfc0a0','#6b5d3f',52,21,-52.2,0);
+  [[-150,-70,52,38,M.hill],[-190,-10,65,46,M.rock],[-120,-120,70,48,M.rock],
+   [190,-110,80,52,M.rock],[260,-40,95,58,M.hill],[-210,120,90,46,M.rock],
+   [230,140,95,50,M.rock],[40,470,230,105,M.rock],[-260,420,180,86,M.hill],
+   [320,430,200,96,M.rock]].forEach(function(a){
+    var mtn=new THREE.Mesh(new THREE.ConeGeometry(W(a[2]),H(a[3]),11),a[4]);
+    mtn.position.set(X(a[0]),Y(a[3]/2-19),X(a[1]));
+    mtn.rotation.y=Math.random()*3; mtn.scale.z=0.72;
+    buildCtx.group.add(mtn);
+  });
+  shiftOff=false;
+  /* chhoti detailing: roof vent, drain, manhole, junction box */
+  [[-28,9.55,-24.6],[-10,9.55,-24.6],[8,9.55,-24.6],
+   [30,9.2,-24.8],[48,9.2,-24.8]].forEach(function(v){
+    pBox(2.4,0.65,1.7,M.greyDark,v[0],v[1],v[2]);
+    pCyl(0.55,0.55,0.3,M.steelDark,v[0]-0.55,v[1]+0.45,v[2],{seg:16});
+    pCyl(0.55,0.55,0.3,M.steelDark,v[0]+0.55,v[1]+0.45,v[2],{seg:16});
+    pBox(2.5,0.12,1.8,M.yellowPlain,v[0],v[1]-0.36,v[2],{nb:true});
+  });
+  [[-18,10],[16,2],[-4,17.5],[24,-2.5]].forEach(function(v){
+    pBox(2.2,0.07,1.1,M.grate,v[0],0.04,v[1],{nb:true,shadow:false});
+    pBox(2.35,0.05,1.25,M.steelDark,v[0],0.02,v[1],{nb:true,shadow:false});
+  });
+  [[-22,-8],[20.5,9.5],[-19.5,-13]].forEach(function(v){
+    pCyl(0.72,0.72,0.07,M.steelDark,v[0],0.04,v[1],{seg:20,nb:true,shadow:false});
+    pCyl(0.5,0.5,0.09,M.greyDark,v[0],0.05,v[1],{seg:20,nb:true,shadow:false});
+  });
+  [[-6.35,2.6,1.5],[6.35,2.6,-7.5]].forEach(function(v){
+    pBox(0.22,0.85,0.65,M.yellowDark,v[0],v[1],v[2]);
+    pPipe(v[0],v[1]+0.4,v[2],v[0],4.4,v[2],0.06,M.steelDark,false);
+  });
+  [[26,3.4,-20.55],[52,3.4,-20.55],[-30,3.2,-20.3]].forEach(function(v){
+    pBox(0.7,0.95,0.22,M.greyDark,v[0],v[1],v[2]);
+    pBox(0.5,0.14,0.26,M.lamp,v[0],v[1]+0.28,v[2],{nb:true,shadow:false});
+    pPipe(v[0],v[1]+0.5,v[2],v[0],v[1]+2.6,v[2],0.06,M.steelDark,false);
+  });
+  /* Kenney CC0 3D model — sajawat ke dabbe/container, wahi jagah
+     jahan preview mein the */
+  [[-36.6,4.2,0,0.4],[-36.6,4.2,0.75,0.15],[-44,-13.5,0,-0.2],
+   [-20,-23.4,0,0.1],[6,-23.4,0,-0.15],[24,-23.4,0,0.2],
+   [-9.5,11.5,0,0.7],[9.5,-13,0,-0.4],[21.5,11.8,-0.8,0.3],
+   [46.5,7.5,0,-0.3],[46.5,7.5,0.75,0.1],[-54.5,8,0,0.5],
+   [14.5,20.5,0,-0.6],[-27.5,-14.5,0,0.25]].forEach(function(p){
+    mKenney('crate',X(p[0]),X(p[1]),p[3],Y(p[2]+GY(p[0],p[1])),
+      2.2,0.75,2.2,M.yellowPanel);
+  });
+  [[-50,24.8,0,Math.PI/2],[53.5,-13.5,0,0],[30.5,-13,0,0.12]].forEach(function(p){
+    mKenney('container',X(p[0]),X(p[1]),p[3],Y(p[2]+GY(p[0],p[1])),
+      2.4,2.6,5.6,M.yellowPanel);
+  });
+  /* lift pad: main raaston par unchai ka shortcut */
+  mLiftPad(X(0),X(22),Y(0),0xffb300);
+  mLiftPad(X(-33),X(14),Y(RAISED),0x00c8ff);
+  mLiftPad(X(33),X(14),Y(RAISED),0x00c8ff);
+  mBoundary(X(-59),X(-29),X(59),X(29),0xffc400);
 
-  addCapturePoint('A',-76,9,-2,6.5);
-  addCapturePoint('B',0,0,14,5.8);
-  addCapturePoint('C',76,9,-2,6.5);
+  addCapturePoint('A',X(-41),Y(RAISED),X(6.5),5);
+  addCapturePoint('B',X(0),Y(0),X(14),5);
+  addCapturePoint('C',X(43),Y(RAISED),X(8.5),5);
+  function spawnP(x,z,y){ return {x:X(x),z:X(z),y:Y(y===undefined?GY(x,z):y)}; }
   endMap({
-    spawnsBlue:[{x:-104,z:32,y:0},{x:-104,z:44,y:0},{x:-104,z:-40,y:0},{x:-104,z:-52,y:0}],
-    spawnsRed:[{x:104,z:32,y:0},{x:104,z:44,y:0},{x:104,z:-40,y:0},{x:104,z:-52,y:0}],
-    spawnsFFA:[{x:-104,z:32,y:0},{x:104,z:-40,y:0},{x:-76,z:6,y:9},{x:76,z:6,y:9},
-      {x:0,z:-28,y:14.2},{x:4.4,z:72,y:14.1},{x:0,z:50,y:0},{x:0,z:-60,y:0}],
-    env:{fog:0xcfe4f2,fogDensity:0.00028,exposure:1.05,
-      sunColor:0xfff3da,sunInt:3.15,sunPos:new THREE.Vector3(55,82,-34),
-      hemiSky:0xd4ecff,hemiGround:0x5d6b52,hemiInt:1.0,
-      rimColor:0x9fd4ff,rimInt:0.35,rimPos:new THREE.Vector3(-50,34,40),
-      coreColor:0xbfe8ff,corePos:new THREE.Vector3(0,40,-60),coreInt:0,
-      warmColor:0xffd9a0,warmPos:new THREE.Vector3(0,20,52),warmInt:0}
+    spawnsBlue:[spawnP(-52,6.5),spawnP(-47.5,-11),spawnP(-38,14),spawnP(-44,2)],
+    spawnsRed:[spawnP(52,8.5),spawnP(44,-13),spawnP(36,12),spawnP(55,-2)],
+    spawnsFFA:[spawnP(-52,6.5),spawnP(52,8.5),spawnP(0,-3,4.95),
+      spawnP(-10,-18.6,6.4+RAISED),spawnP(39,-26.9,4.52+RAISED),
+      spawnP(-20,17,4.05),spawnP(49,16.5,3.95+RAISED),spawnP(18,15.5,-0.8)],
+    bounds:{minX:X(-59),maxX:X(59),minZ:X(-29),maxZ:X(29)},
+    env:{fog:0xcfe4f2,fogDensity:0.00028,exposure:1.08,
+      sunColor:0xfff1d6,sunInt:3.0,sunPos:new THREE.Vector3(60,90,45),
+      hemiSky:0xd6e9ff,hemiGround:0x5c5a4c,hemiInt:1.05,
+      rimColor:0x9fd4ff,rimInt:0.35,rimPos:new THREE.Vector3(-60,40,-50),
+      coreColor:0xffd9a0,corePos:new THREE.Vector3(-20.4,9.25,-50.2),coreInt:300,
+      warmColor:0xffd9a0,warmPos:new THREE.Vector3(79.6,11.9,-50.6),warmInt:300}
   });
 };
 
@@ -7852,8 +8727,8 @@ function showNameNotification(){
 function showUpdateNotification(){
   var close=showNotify(
     '<button class="notifyClose" aria-label="Dismiss">✕</button>'+
-    '<h2>UPDATE 4.3</h2>'+
-    '<p>Improvements</p>'+
+    '<h2>UPDATE 4.4</h2>'+
+    '<p>New DAM map</p>'+
     '<div class="notifyBtns"><button class="claimBtn" id="notifyUpdateOk">LET\'S GO</button></div>',
     showNameNotification);
   $('notifyUpdateOk').addEventListener('click',function(){
@@ -10889,6 +11764,15 @@ function physicsStep(p,dt,r,stepUp){
     if(pd<penD){ penD=pd; penB=pb; }
     if(pd<r&&pb.top>p.pos.y&&(!upB||pb.top<upB.top)) upB=pb;
   }
+  /* map ki chaukor seema (naya DAM): deck ke bahar koi nahi jayega,
+     player bhi nahi, bot bhi nahi — dono ke liye ek hi niyam */
+  if(curMap&&curMap.bounds){
+    var bd=curMap.bounds;
+    if(p.pos.x<bd.minX+0.45){ p.pos.x=bd.minX+0.45; if(p.vel.x<0)p.vel.x=0; }
+    if(p.pos.x>bd.maxX-0.45){ p.pos.x=bd.maxX-0.45; if(p.vel.x>0)p.vel.x=0; }
+    if(p.pos.z<bd.minZ+0.45){ p.pos.z=bd.minZ+0.45; if(p.vel.z<0)p.vel.z=0; }
+    if(p.pos.z>bd.maxZ-0.45){ p.pos.z=bd.maxZ-0.45; if(p.vel.z>0)p.vel.z=0; }
+  }
   if(penB){
     var cleanX=prevX,cleanZ=prevZ;
     var testPen=function(tx,tz){
@@ -11378,9 +12262,27 @@ function botGoal(bot){
     else if(botsHostile(bot,a)) foesAlive++;
   });
   bot.outnumbered=bot.team!=='ffa'&&(matesAlive+1<foesAlive);
+  /* pehchan: dushman tabhi nishana bane jab dikha ho, paas se
+     awaaz aayi ho, goli maari ho, ya saathi ne callout diya ho.
+     Deewaar ke paar exact jagah jaanna band — asli player jaisa. */
+  if(!bot.known) bot.known={};
+  var heardShot=null;
   enemies.forEach(function(o){
     if(o.dead||!botsHostile(bot,o)) return;
     var d=bot.pos.distanceTo(o.pos);
+    var seesNow=d<58&&losClear(bot.pos.x,bot.pos.y+1.55,bot.pos.z,
+      o.pos.x,o.pos.y+1.35,o.pos.z);
+    if(seesNow) bot.known[o.name]=game.time;
+    var known=seesNow||(bot.known[o.name]&&game.time-bot.known[o.name]<7)||
+      d<13||(bot.lastAttacker===o&&game.time-bot.lastHurtT<5)||
+      (o.lastShotT&&game.time-o.lastShotT<2.2&&d<42);
+    if(!known&&bot.team!=='ffa') enemies.forEach(function(a){
+      if(a!==bot&&!a.dead&&a.team===bot.team&&
+         a.targetBot===o&&a.seesTarget) known=true; /* callout */
+    });
+    if(o.lastShotT&&game.time-o.lastShotT<2.2&&d<42&&
+       (!heardShot||d<heardShot.d)) heardShot={o:o,d:d};
+    if(!known&&mode!=='survival') return;
     var score=d-(1-o.hp/o.maxHp)*22;      /* kamzor ko pehle khatm karo */
     if(o.hp<o.maxHp*0.3) score-=10;       /* ek goli wala shikaar sabse pehle */
     if(bot.lastAttacker===o&&game.time-bot.lastHurtT<4.5) score-=20;
@@ -11395,6 +12297,18 @@ function botGoal(bot){
   });
   var playerD=bot.pos.distanceTo(player.pos);
   var playerHostile=hostileToPlayer(bot)&&!player.dead;
+  if(playerHostile&&mode!=='survival'){
+    var pSees=playerD<58&&losClear(bot.pos.x,bot.pos.y+1.55,bot.pos.z,
+      player.pos.x,player.pos.y+1.25,player.pos.z);
+    if(pSees) bot.known.player=game.time;
+    var pKnown=pSees||(bot.known.player&&game.time-bot.known.player<7)||
+      playerD<13||(bot.lastAttacker==='player'&&game.time-bot.lastHurtT<5);
+    if(!pKnown&&bot.team!=='ffa') enemies.forEach(function(a){
+      if(a!==bot&&!a.dead&&a.team===bot.team&&
+         a.targetIsPlayer&&a.seesTarget) pKnown=true; /* callout */
+    });
+    if(!pKnown) playerHostile=false;
+  }
   var playerScore=playerD-(1-player.hp/Math.max(1,player.maxHp))*17;
   if(player.hp<player.maxHp*0.32) playerScore-=9;
   if(bot.lastAttacker==='player'&&game.time-bot.lastHurtT<4.5) playerScore-=20;
@@ -11431,6 +12345,12 @@ function botGoal(bot){
       if(foes>friends+1&&bot.type!=='tank') score+=12;
       if(p.contested&&friends<=foes) score-=13; /* ladai wale point par madad */
       score+=((bot.seed*7)%9);
+      /* role: tank point pakde, saboteur peeche se ghuse (flank),
+         trooper jahan zaroorat wahan */
+      if(bot.type==='tank'&&(p.owner===teamNum||p.contested)) score-=13;
+      if(bot.type==='saboteur'&&p.owner!==teamNum) score-=11;
+      if(bot.type==='saboteur'&&p.owner===teamNum&&
+         Math.abs(p.progress)>=100&&!p.contested) score+=16;
       if(score<bestScore){ bestScore=score; bestPoint=p; }
     });
     bot.objective=bestPoint;
@@ -11500,6 +12420,21 @@ function botGoal(bot){
     bot.tPrevX=tx; bot.tPrevZ=tz;
   }else bot.seesTarget=false;
   bot.tX=tx; bot.tY=ty; bot.tZ=tz;
+  /* lane/flank: door ke point tak sab beech se ek line mein nahi
+     ghusenge — saboteur corridor/dakshin lane se, baaki kabhi-kabhi
+     side se. Lane par pahunche to asal point ki taraf badho. */
+  if(mode==='capture'&&bot.goalKind==='point'&&!bot.seesTarget&&
+     Math.hypot(bot.goalX-bot.pos.x,bot.goalZ-bot.pos.z)>52){
+    var lanePick=(bot.type==='saboteur')?
+      ((bot.deaths||0)%2?0:2):(Math.floor(bot.seed)%3);
+    var laneZ=[-50,26,49][lanePick];
+    var laneX=clamp((bot.pos.x+bot.goalX)/2,-70,70);
+    if(Math.abs(bot.pos.z-laneZ)>17){
+      bot.goalX=laneX; bot.goalZ=laneZ;
+      bot.goalY=groundHeightAt(laneX,laneZ,bot.pos.y+3,0.55);
+      bot.goalKind='lane'; bot.atGoal=false;
+    }
+  }
   /* point pakka apna hai aur dushman dikh raha hai — point par
      khade hoke intezaar nahi, aage badh ke roko (defend push).
      Point contested/adhoora ho to wahi ruk ke capture karo. */
@@ -11513,8 +12448,22 @@ function botGoal(bot){
   if(mode!=='capture'){
     if(tx!=null){
       var huntX=tx,huntZ=tz,huntY=ty-1.25;
-      if(!bot.seesTarget&&bot.lastSeenT>0&&game.time-bot.lastSeenT<6){
-        huntX=bot.lastSeenX; huntZ=bot.lastSeenZ; huntY=bot.lastSeenY;
+      if(!bot.seesTarget){
+        if(bot.lastSeenT>0&&game.time-bot.lastSeenT<9){
+          huntX=bot.lastSeenX; huntZ=bot.lastSeenZ; huntY=bot.lastSeenY;
+          /* aakhri jagah pahunch gaya par dushman nahi — aas-paas
+             kone-kone dhoondho, wahi khade mat raho */
+          if(Math.hypot(huntX-bot.pos.x,huntZ-bot.pos.z)<3.4&&
+             game.time-bot.lastSeenT>1.2){
+            var sa=bot.seed+Math.floor(game.time/2.4)*2.4;
+            huntX+=Math.cos(sa)*8.5; huntZ+=Math.sin(sa)*8.5;
+            huntY=groundHeightAt(huntX,huntZ,bot.pos.y+3,0.55);
+          }
+        }else if(heardShot){
+          /* goli ki awaaz suni — us disha mein jaake dekho */
+          huntX=heardShot.o.pos.x; huntZ=heardShot.o.pos.z;
+          huntY=heardShot.o.pos.y;
+        }
       }
       bot.goalX=huntX; bot.goalZ=huntZ; bot.goalY=huntY; bot.goalKind='hunt';
     }else if(bot.isAlly&&!player.dead){
@@ -11580,6 +12529,53 @@ function botGoal(bot){
   if(bot.coverT>0&&!bot.healGoal){
     bot.goalX=bot.coverX; bot.goalZ=bot.coverZ; bot.goalY=bot.coverY;
     bot.atGoal=false; bot.goalKind='cover';
+  }
+  /* peek: cover se nikla to kinare se jhaank ke phir ladho —
+     cover mein chhup ke baithe rehna band */
+  if(bot.wasCover&&bot.coverT<=0&&tx!=null&&bot.coverX!=null&&
+     game.time-bot.lastSeenT<4&&!bot.healGoal){
+    var pdx=bot.lastSeenX-bot.coverX, pdz=bot.lastSeenZ-bot.coverZ;
+    var pd=Math.hypot(pdx,pdz)||1;
+    bot.goalX=bot.coverX+pdx/pd*2.6; bot.goalZ=bot.coverZ+pdz/pd*2.6;
+    bot.goalY=groundHeightAt(bot.goalX,bot.goalZ,bot.pos.y+3,0.55);
+    bot.goalKind='peek'; bot.atGoal=false;
+  }
+  bot.wasCover=bot.coverT>0;
+  /* bahut ghayal + health nahi mili: saathiyon ki taraf peeche
+     hato — akele marne aage mat badho */
+  if(bot.hp<bot.maxHp*0.28&&mode!=='survival'&&!bot.healGoal&&
+     bot.coverT<=0&&tx!=null&&bot.seesTarget&&bot.team!=='ffa'){
+    var mateX=0,mateZ=0,mateN=0;
+    enemies.forEach(function(a){
+      if(a!==bot&&!a.dead&&a.team===bot.team){
+        mateX+=a.pos.x; mateZ+=a.pos.z; mateN++;
+      }
+    });
+    if(mateN&&Math.hypot(mateX/mateN-bot.pos.x,mateZ/mateN-bot.pos.z)>9){
+      bot.goalX=mateX/mateN; bot.goalZ=mateZ/mateN;
+      bot.goalY=groundHeightAt(bot.goalX,bot.goalZ,bot.pos.y+3,0.55);
+      bot.goalKind='retreat'; bot.atGoal=false;
+    }
+  }
+  /* goli lagi aur marne wala dikha nahi: disha ki taraf ghumo,
+     side mein hato — khade-khade goli mat khao. Jagah andaze se,
+     exact nahi (insaan jaisa). */
+  if(bot.lastHurtT&&bot.prevHurtT!==bot.lastHurtT){
+    bot.prevHurtT=bot.lastHurtT;
+    if(!bot.seesTarget&&bot.lastAttacker){
+      var atk=bot.lastAttacker==='player'?player:bot.lastAttacker;
+      if(atk&&atk.pos){
+        bot.lastSeenX=atk.pos.x+rand(-7,7);
+        bot.lastSeenZ=atk.pos.z+rand(-7,7);
+        bot.lastSeenY=atk.pos.y; bot.lastSeenT=game.time;
+        var adx=bot.pos.x-atk.pos.x, adz=bot.pos.z-atk.pos.z;
+        var ad=Math.hypot(adx,adz)||1;
+        bot.dodgeX=-adz/ad*(bot.strafeDir||1);
+        bot.dodgeZ=adx/ad*(bot.strafeDir||1);
+        bot.dodgeT=Math.max(bot.dodgeT||0,0.5);
+        bot.reactionT=Math.min(bot.reactionT||0.3,0.22);
+      }
+    }
   }
 }
 /* ── SUB-ROOM 31.4 — Bot ki takkar ── */
@@ -11678,42 +12674,54 @@ function buildNav(def){
   var h=new Float32Array(NAV_N*NAV_N);
   var stand=new Uint8Array(NAV_N*NAV_N);
   var bl=def.blockers;
+  /* Update 4.4: kamre andar jaane wale hain, isliye har cell mein
+     woh sabse neechi satah chuno jahan khade hone ki jagah (sar ke
+     upar 2m khali) sach mein hai — kamre ke andar ka floor, hall ka
+     ground floor, walkway ke neeche ka raasta. Chhat/mezzanine tab
+     hi aata hai jab neeche khade hone ki jagah hi na ho. Isse bot
+     darwaze se andar jata hai, deewaar par dhakka nahi marta. */
+  var cand={};
   for(var bi=0;bi<bl.length;bi++){
     var b=bl[bi];
     if(!navSolid(b)) continue;
-    /* bot ki chaudaai jitna faila ke likho: patli deewaar (0.9m)
-       bhi jaali mein dikhe, warna bot usi mein ghusta rahega */
-    var x0=navIndex(b.minX-0.55), x1=navIndex(b.maxX+0.55);
-    var z0=navIndex(b.minZ-0.55), z1=navIndex(b.maxZ+0.55);
+    var x0=navIndex(b.minX), x1=navIndex(b.maxX);
+    var z0=navIndex(b.minZ), z1=navIndex(b.maxZ);
     for(var cz=z0;cz<=z1;cz++)for(var cx=x0;cx<=x1;cx++){
       var px=navCenter(cx), pz=navCenter(cz);
-      if(px<b.minX-0.55||px>b.maxX+0.55||pz<b.minZ-0.55||pz>b.maxZ+0.55) continue;
+      if(!shapeContains(b,px,pz,0)) continue;
       var idx=cz*NAV_N+cx;
-      if(b.top>h[idx]) h[idx]=b.top;
-    }
-  }
-  /* khade hone layak jagah: cell ka beech sach mein us satah par
-     ho. Kinare wali cell unchai to dikhati hai par wahan pair
-     nahi tikta — guard wali jagah wahi chunenge jahan khada
-     ho sake, warna bot chhat ke kinare se gir-gir ke loop karega. */
-  for(var bj=0;bj<bl.length;bj++){
-    var bb=bl[bj];
-    if(!navSolid(bb)) continue;
-    var bx0=navIndex(bb.minX), bx1=navIndex(bb.maxX);
-    var bz0=navIndex(bb.minZ), bz1=navIndex(bb.maxZ);
-    for(var cz2=bz0;cz2<=bz1;cz2++)for(var cx2=bx0;cx2<=bx1;cx2++){
-      var px2=navCenter(cx2), pz2=navCenter(cz2);
-      if(px2<bb.minX||px2>bb.maxX||pz2<bb.minZ||pz2>bb.maxZ) continue;
-      var idx3=cz2*NAV_N+cx2;
-      if(bb.top>=h[idx3]-0.01) stand[idx3]=1;
+      if(!cand[idx]) cand[idx]=[];
+      cand[idx].push(b);
     }
   }
   for(var gz=0;gz<NAV_N;gz++)for(var gx=0;gx<NAV_N;gx++){
     var idx2=gz*NAV_N+gx;
-    if(Math.hypot(navCenter(gx),navCenter(gz))>ARENA_R-0.6){
+    var px2=navCenter(gx), pz2=navCenter(gz);
+    if(def.bounds&&(px2<def.bounds.minX||px2>def.bounds.maxX||
+       pz2<def.bounds.minZ||pz2>def.bounds.maxZ)){
       h[idx2]=1e4; stand[idx2]=0; continue;
     }
-    if(h[idx2]<=0) stand[idx2]=1;
+    if(Math.hypot(px2,pz2)>ARENA_R-0.6){
+      h[idx2]=1e4; stand[idx2]=0; continue;
+    }
+    var list=cand[idx2];
+    if(!list||!list.length){ h[idx2]=0; stand[idx2]=1; continue; }
+    var best=null,bestTop=1e9,highTop=-1e9;
+    for(var ci=0;ci<list.length;ci++){
+      var cb=list[ci];
+      if(cb.top>highTop) highTop=cb.top;
+      if(cb.top>=bestTop) continue;
+      var blocked=false;
+      for(var oi=0;oi<list.length;oi++){
+        var ob=list[oi];
+        if(ob===cb) continue;
+        if(ob.bottom>=cb.top-0.05&&ob.bottom<cb.top+2.0&&
+           ob.top>cb.top+0.5){ blocked=true; break; }
+      }
+      if(!blocked){ best=cb; bestTop=cb.top; }
+    }
+    if(best){ h[idx2]=bestTop; stand[idx2]=1; }
+    else{ h[idx2]=highTop; stand[idx2]=0; }
   }
   def.navH=h; def.navStand=stand;
   return h;
@@ -11729,7 +12737,7 @@ var navIter=0;
 var navHeap=new Int32Array(NAV_N*NAV_N);
 var navHeapF=new Float32Array(NAV_N*NAV_N);
 /* ── SUB-ROOM 32.3 — Raasta dhundhna (path) ── */
-function navFindPath(sx,sz,sy,gx,gz,gy){
+function navFindPath(sx,sz,sy,gx,gz,gy,seed){
   var h=navGrid(); if(!h) return null;
   var scx=navIndex(sx), scz=navIndex(sz);
   var gcx=navIndex(gx), gcz=navIndex(gz);
@@ -11818,6 +12826,9 @@ function navFindPath(sx,sz,sy,gx,gz,gy){
         if(h[o1]-hc>NAV_JUMP||h[o2]-hc>NAV_JUMP) continue;
       }
       var cost=(dx&&dz)?2.83:2;
+      /* raasta variety: har bot aur har life mein halka alag
+         raasta — poori team ek hi line mein nahi ghusegi */
+      if(seed) cost+=(((n*2654435761^(seed*40503))>>>8)%100)/100*0.6;
       if(dh>NAV_WALK) cost+=dh>NAV_SMALL?6+dh*6:5; /* seedhi mile to seedhi, jump aakhri raasta */
       else if(dh>0.4) cost+=dh*0.3;
       if(dh<-2.2) cost+=1.2+(-dh)*0.12; /* kudna chalega, seedhi behtar */
@@ -12087,7 +13098,8 @@ function updateEnemies(dt){
          (e.pathCd<=0||goalMovedFar)&&navBudget>0){
         navBudget--;
         var newPath=navFindPath(e.pos.x,e.pos.z,e.pos.y,
-          e.goalX,e.goalZ,e.goalY);
+          e.goalX,e.goalZ,e.goalY,
+          Math.floor(e.seed*31+(e.deaths||0)*17));
         e.pathGoalX=e.goalX; e.pathGoalZ=e.goalZ; e.pathGoalY=e.goalY;
         e.pathAge=0;
         if(newPath&&newPath.length){
@@ -12218,6 +13230,7 @@ function updateEnemies(dt){
       /* focus fire mein side se ghero (flank), akele mein aam strafe.
          Zor behta hua badalta hai, palatna jhatka nahi khata. */
       var orbit=e.focusFire?0.92:0.62;
+      if(e.reloadT>0) orbit=1.05; /* reload mein tez strafe, khade mat raho */
       moveX+=-fz*e.strafeBlend*orbit;
       moveZ+=fx*e.strafeBlend*orbit;
       moving=Math.max(moving,orbit*Math.abs(e.strafeBlend));
@@ -12339,6 +13352,12 @@ function updateEnemies(dt){
        Koi hover nahi: tap par impulse, baaki samay gravity kheenchti
        hai, land karte hi chhoti jump phir taiyaar. */
     var groundY=groundHeightAt(e.pos.x,e.pos.z,e.pos.y,0.85);
+    /* unchai ka fayda: dushman upar hai aur paas hai to jetpack
+       se usi level par jaake ladho, neeche se goli mat khao */
+    if(hasTarget&&e.seesTarget&&ty-1.25-e.pos.y>3.5&&targetDist<22&&
+       e.jetCd<=0&&e.onGround&&Math.random()<dt*0.3){
+      if(botJetPress(e,true)) e.jumpCd=Math.max(e.jumpCd,1.0);
+    }
     /* ghayal hai to boost se jagah badlo (recharge ke niyam ke andar) */
     if(e.hp<e.maxHp*0.3&&e.seesTarget&&e.escapeCd<=0&&
        Math.random()<dt*0.5){
@@ -12470,10 +13489,14 @@ function updateEnemies(dt){
     else if(mLen>0.01) desiredYaw=Math.atan2(moveX,moveZ);
     else if(e.guardStand&&hasTarget)
       desiredYaw=Math.atan2(tx-e.pos.x,tz-e.pos.z);
-    else if(hasTarget&&game.time-e.lastSeenT<1.2)
+    else if(hasTarget&&game.time-e.lastSeenT<3.2)
+      /* pre-aim: jahan dushman aakhri dikha, nazar wahin rakho */
       desiredYaw=Math.atan2(e.lastSeenX-e.pos.x,e.lastSeenZ-e.pos.z);
     else if(e.atGoal&&match.mode==='capture')
-      desiredYaw=(e.team==='blue'?Math.PI:0)+Math.sin(e.seed)*0.5;
+      /* point par khada bot nazar ghumata rahe — kone-kone dekhe,
+         ek disha ghoorta khada na rahe */
+      desiredYaw=(e.team==='blue'?Math.PI:0)+Math.sin(e.seed)*0.5+
+        Math.sin(game.time*0.65+e.seed*2.1)*0.95;
     /* mudna spring se: raftaar bhi behti hai, palatna jhatka nahi */
     e.yaw=springAngle(e.yaw,desiredYaw,e.yawSpring,
       e.onGround?12:9,dt);
@@ -12583,11 +13606,26 @@ function updateEnemies(dt){
        khatm ho, aur poori match ka gate khula ho (ek samay par ek
        hi bot phenkega, phir 11-18s ki chuppi). */
     if(e.grenadeCd>0) e.grenadeCd-=dt;
+    /* grenade samajh ke: dushman cover ke peeche chhupa ho ya
+       do-teen ek saath khade hon tab phenko, khule akele par
+       barbaad mat karo */
+    var foeCluster=0;
+    if(hasTarget) enemies.forEach(function(o){
+      if(o!==e&&!o.dead&&botsHostile(e,o)&&
+         Math.hypot(o.pos.x-tx,o.pos.z-tz)<6.5) foeCluster++;
+    });
+    var nadeSmart=(!e.seesTarget&&game.time-e.lastSeenT<2.5)||
+      foeCluster>=1||(e.targetIsPlayer&&player.hp>player.maxHp*0.6&&
+      e.hp<e.maxHp*0.5);
     if(state==='playing'&&e.spawnT>3&&e.grenades>0&&e.grenadeCd<=0&&
        botGrenadeGateT<=0&&hasTarget&&targetDist>9&&targetDist<27&&
-       (e.seesTarget||game.time-e.lastSeenT<1.6)&&e.coverT<=0&&
-       Math.random()<dt*0.35){
-      if(botThrowGrenade(e,tx,ty,tz)){
+       (e.seesTarget||game.time-e.lastSeenT<2.5)&&e.coverT<=0&&
+       Math.random()<dt*(nadeSmart?0.85:0.12)){
+      /* na dikhe to aakhri dekhi jagah par phenko, exact par nahi */
+      var nadeX=e.seesTarget?tx:e.lastSeenX;
+      var nadeZ=e.seesTarget?tz:e.lastSeenZ;
+      var nadeY=e.seesTarget?ty:e.lastSeenY+1.25;
+      if(botThrowGrenade(e,nadeX,nadeY,nadeZ)){
         e.grenades--;
         e.grenadeCd=rand(34,52);
         botGrenadeGateT=rand(11,18);
@@ -12632,6 +13670,7 @@ function botShoot(e,tx,ty,tz,dist){
   if(e.reloadT>0) return;      /* reload mein goli nahi chalti */
   if(e.ammo<=0){ startBotReload(e); return; }
   e.ammo--;
+  e.lastShotT=game.time; /* goli ki awaaz — dusre bot sun sakte hain */
   var from=tmpV2;
   e.tip.getWorldPosition(from);
   var target=tmpV3.set(tx,ty,tz);
